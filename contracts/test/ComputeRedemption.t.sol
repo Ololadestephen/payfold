@@ -4,8 +4,6 @@ pragma solidity 0.8.26;
 import {Composite, ComputeFixture, Token} from "./ComputeFixture.sol";
 
 contract ComputeRedemptionTest is ComputeFixture {
-    // Existing holder from Montra's public holders API. Only impersonated in Forge.
-    address constant HOLDER = 0x545cdEDE2D7793A88a9D0f2818C01398aa1DFbfF;
     address constant RECIPIENT = address(0xCAFE);
     uint256 constant HOLDER_SHARES = 2264515936767817698;
 

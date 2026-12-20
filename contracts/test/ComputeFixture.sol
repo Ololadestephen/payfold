@@ -29,6 +29,8 @@ interface Token {
 interface Composite is Token {
     error UnderMin(address asset, uint256 amount, uint256 min);
 
+    function previewMint(uint256 shares) external view returns (uint256[] memory);
+    function mint(uint256 shares, address to, uint256[] calldata maxIn) external returns (uint256[] memory);
     function redeem(uint256 shares, address to, uint256 skipMask, uint256[] calldata minOut)
         external
         returns (uint256[] memory);
@@ -49,6 +51,8 @@ interface ForkVm {
 abstract contract ComputeFixture {
     ForkVm internal constant VM = ForkVm(address(uint160(uint256(keccak256("hevm cheat code")))));
     Composite internal constant COMPUTE = Composite(0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1);
+    // Existing holder from Montra's public holders API. Only impersonated in Forge.
+    address internal constant HOLDER = 0x545cdEDE2D7793A88a9D0f2818C01398aa1DFbfF;
     uint256 internal constant SHARE = 1e18;
 
     function setUp() public view virtual {
