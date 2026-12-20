@@ -1,8 +1,9 @@
 import { maxUint256 } from "viem";
+import { LOCAL_CHAIN_ID } from "./localChain";
 import type { Config } from "./protocol";
 
 export function invoiceLink(config: Config, id: bigint) {
-  return `#/invoice/31337/${config.address}/${config.genesisHash}/${id}`;
+  return `#/invoice/${LOCAL_CHAIN_ID}/${config.address}/${config.genesisHash}/${id}`;
 }
 
 export type Route =
@@ -13,14 +14,15 @@ export function routeFor(config: Config, hash: string): Route {
   if (!hash) return { page: "invoice", id: BigInt(config.invoiceId) };
   if (hash === "#/create") return { page: "create" };
   const match = hash.match(
-    /^#\/invoice\/31337\/(0x[a-fA-F0-9]{40})\/(0x[a-fA-F0-9]{64})\/([1-9]\d{0,77})(\/replace)?$/,
+    /^#\/invoice\/([1-9]\d*)\/(0x[a-fA-F0-9]{40})\/(0x[a-fA-F0-9]{64})\/([1-9]\d{0,77})(\/replace)?$/,
   );
   if (
     !match ||
-    match[1].toLowerCase() !== config.address.toLowerCase() ||
-    match[2] !== config.genesisHash ||
-    BigInt(match[3]) > maxUint256
+    match[1] !== String(LOCAL_CHAIN_ID) ||
+    match[2].toLowerCase() !== config.address.toLowerCase() ||
+    match[3] !== config.genesisHash ||
+    BigInt(match[4]) > maxUint256
   )
     return { page: "invalid" };
-  return { page: match[4] ? "replace" : "invoice", id: BigInt(match[3]) };
+  return { page: match[5] ? "replace" : "invoice", id: BigInt(match[4]) };
 }

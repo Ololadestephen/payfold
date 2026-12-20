@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { connectBrowser, localAccount } from "../src/account";
+import { config } from "./localFixture";
+import { LOCAL_CHAIN_ID } from "../src/localChain";
+
+afterEach(vi.unstubAllGlobals);
+
+describe("wallet connection", () => {
+  it("reports a missing or empty wallet", async () => {
+    await expect(connectBrowser(config)).rejects.toThrow(/No browser wallet/);
+    vi.stubGlobal("ethereum", { request: vi.fn().mockResolvedValue([]) });
+    await expect(connectBrowser(config)).rejects.toThrow(
+      /No authorized wallet/,
+    );
+  });
+
+  it("requires the exact Anvil deployment before connecting", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce([config.payer])
+      .mockResolvedValueOnce("0x1")
+      .mockResolvedValueOnce([config.payer])
+      .mockResolvedValueOnce(LOCAL_CHAIN_ID)
+      .mockResolvedValueOnce({ hash: config.codeHash })
+      .mockResolvedValueOnce([config.payer])
+      .mockResolvedValueOnce(LOCAL_CHAIN_ID)
+      .mockResolvedValueOnce({ hash: config.genesisHash });
+    vi.stubGlobal("ethereum", { request });
+    await expect(connectBrowser(config)).rejects.toThrow(/Wrong network/);
+    expect(request).toHaveBeenCalledTimes(2);
+    await expect(connectBrowser(config)).rejects.toThrow(/Wrong deployment/);
+    await expect(connectBrowser(config)).resolves.toMatchObject({
+      address: config.payer,
+      local: false,
+    });
+    expect(request).toHaveBeenLastCalledWith({
+      method: "eth_getBlockByNumber",
+      params: ["0xa", false],
+    });
+  });
+
+  it("keeps local roles distinct and accepts only the selected sender", async () => {
+    const payer = localAccount(config, "payer");
+    const recipient = localAccount(config, "recipient");
+    expect(await payer.provider.request({ method: "eth_accounts" })).toEqual([
+      config.payer,
+    ]);
+    expect(
+      await recipient.provider.request({ method: "eth_accounts" }),
+    ).toEqual([config.recipient]);
+    await expect(
+      payer.provider.request({
+        method: "eth_sendTransaction",
+        params: [{ from: config.recipient, to: config.address, data: "0x" }],
+      }),
+    ).rejects.toThrow(/Invalid local transaction/);
+  });
+});

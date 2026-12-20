@@ -2,12 +2,14 @@ import {
   createWalletClient,
   http,
   getAddress,
+  isAddress,
   isAddressEqual,
   type Hex,
   type EIP1193Provider,
   type Address,
 } from "viem";
 import { client, compute, type Config } from "./protocol";
+import { LOCAL_CHAIN_ID, LOCAL_RPC_URL } from "./localChain";
 
 export type Account = {
   address: Address;
@@ -23,7 +25,7 @@ export function localAccount(
   const address = config[role];
   // No signing keys. Anvil impersonates these two throwaway accounts on loopback.
   const local = createWalletClient({
-    transport: http("http://127.0.0.1:8547", {
+    transport: http(LOCAL_RPC_URL, {
       retryCount: 0,
       fetchOptions: { redirect: "error" },
     }),
@@ -52,7 +54,7 @@ export function localAccount(
       !/^anvil\//i.test(
         await client.request({ method: "web3_clientVersion" }),
       ) ||
-      (await client.getChainId()) !== 31337
+      (await client.getChainId()) !== LOCAL_CHAIN_ID
     )
       throw Error("Invalid local transaction.");
     return local.request(input, { retryCount: 0 });
@@ -73,8 +75,12 @@ export async function connectBrowser(config: Config): Promise<Account> {
   const provider = injected();
   if (!provider) throw Error("No browser wallet detected.");
   const [account] = await provider.request({ method: "eth_requestAccounts" });
+  if (!account || !isAddress(account))
+    throw Error(
+      "No authorized wallet account. Check this site’s wallet permissions.",
+    );
   const chain = await provider.request({ method: "eth_chainId" });
-  if (Number(chain) !== 31337)
+  if (Number(chain) !== LOCAL_CHAIN_ID)
     throw Error("Wrong network. Select local Anvil (31337) in your wallet.");
   const block = await provider.request({
     method: "eth_getBlockByNumber",
