@@ -11,12 +11,11 @@ import {
 import { client, compute, type Config } from "./protocol";
 import { LOCAL_CHAIN_ID, LOCAL_RPC_URL } from "./localChain";
 
-export type Account = {
-  address: Address;
-  name: string;
-  provider: EIP1193Provider;
-  local: boolean;
-};
+export type WalletRequests = Pick<EIP1193Provider, "request">;
+export type Account = { address: Address; name: string } & (
+  | { local: true; provider: WalletRequests }
+  | { local: false; provider: EIP1193Provider }
+);
 
 export function localAccount(
   config: Config,
@@ -63,7 +62,7 @@ export function localAccount(
     address,
     name: role === "payer" ? "Test payer" : "Test recipient",
     local: true,
-    provider: { request } as EIP1193Provider,
+    provider: { request: request as WalletRequests["request"] },
   };
 }
 

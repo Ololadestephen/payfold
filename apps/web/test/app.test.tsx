@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { config, openInvoice } from "./localFixture";
+import { installDialogShim } from "./dom";
+import { compute } from "../src/protocol";
+import { App } from "../src/app";
+
+const mocks = vi.hoisted(() => ({ loadConfig: vi.fn(), useInvoice: vi.fn() }));
+vi.mock("../src/protocol", async (actual) => ({
+  ...(await actual<typeof import("../src/protocol")>()),
+  loadConfig: mocks.loadConfig,
+}));
+vi.mock("../src/useInvoice", async (actual) => ({
+  ...(await actual<typeof import("../src/useInvoice")>()),
+  useInvoice: mocks.useInvoice,
+}));
+
+beforeAll(installDialogShim);
+beforeEach(() => {
+  history.replaceState(null, "", "/");
+  mocks.loadConfig.mockReset().mockResolvedValue(config);
+  mocks.useInvoice.mockReset().mockReturnValue({
+    data: { invoice: openInvoice(compute), block: 10n },
+  });
+});
+afterEach(cleanup);
+
+it("shows a recoverable startup error when the local deployment is unavailable", async () => {
+  mocks.loadConfig.mockRejectedValueOnce(
+    new Error("Local configuration unavailable."),
+  );
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /Start the local fork and reload/,
+  );
+  expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
+});
+
+it("keeps the invoice available walletless and passes the selected account to its view", async () => {
+  render(<App />);
+  await screen.findByRole("heading", { name: "Invoice #0001" });
+  expect(mocks.useInvoice).toHaveBeenLastCalledWith(config, 1n, undefined, 0);
+  fireEvent.click(screen.getByRole("navigation").querySelector("button")!);
+  fireEvent.click(screen.getByRole("button", { name: /Test payer/ }));
+  expect(mocks.useInvoice).toHaveBeenLastCalledWith(
+    config,
+    1n,
+    config.payer,
+    0,
+  );
+});
+
+it("never presents payment controls for an invalid fork URL", async () => {
+  history.replaceState(null, "", "/#/invoice/1/invalid");
+  render(<App />);
+  await screen.findByRole("heading", { name: "Invoice unavailable" });
+  expect(screen.queryByRole("button", { name: "Pay invoice" })).toBeNull();
+  expect(mocks.useInvoice).toHaveBeenLastCalledWith(
+    config,
+    undefined,
+    undefined,
+    0,
+  );
+});

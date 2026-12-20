@@ -9,13 +9,15 @@ import {
 import { abi } from "../src/abi";
 import { type Config } from "../src/protocol";
 import {
-  pending,
   reconcile,
   simulate,
   submit,
   type Action,
   type Terms,
 } from "../src/transactions";
+
+import { invoiceCall } from "../src/transactionAction";
+import { pending } from "../src/transactionJournal";
 
 const rpc = vi.hoisted(() => ({
   getBlockNumber: vi.fn(),
@@ -128,6 +130,20 @@ function write(action: Action) {
 }
 
 describe("preflight and exact calls", () => {
+  it("constructs the cancellation and payment calls for the specified invoice", () => {
+    const cancel = invoiceCall(config, "cancel", 10n);
+    const payment = invoiceCall(config, "pay", 10n);
+    expect(cancel.to).toBe(config.address);
+    expect(payment.to).toBe(config.address);
+    expect(decodeFunctionData({ abi, data: cancel.data })).toEqual({
+      functionName: "cancelInvoice",
+      args: [10n],
+    });
+    expect(decodeFunctionData({ abi, data: payment.data })).toEqual({
+      functionName: "pay",
+      args: [10n],
+    });
+  });
   it("approves only invoice shares even with partial allowance and journals before prompting", async () => {
     allowance = 50n;
     send.mockImplementation(() => {

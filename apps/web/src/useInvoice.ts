@@ -1,11 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  BaseError,
-  erc20Abi,
-  isAddressEqual,
-  zeroAddress,
-  type Address,
-} from "viem";
+import { erc20Abi, isAddressEqual, zeroAddress, type Address } from "viem";
 import {
   checkChain,
   client,
@@ -19,11 +13,7 @@ import {
 import { simulate } from "./transactions";
 import { display } from "./amounts";
 
-export function explain(error: unknown) {
-  if (error instanceof BaseError) return error.shortMessage;
-  if (error instanceof Error) return error.message;
-  return "The request could not be completed.";
-}
+import { explain } from "./errors";
 
 async function funds(account: Address, config: Config, blockNumber: bigint) {
   const token = { address: compute, abi: erc20Abi, blockNumber };

@@ -19,7 +19,7 @@ import {
 import { amount, basisPoints, minimum, display } from "./amounts";
 import { simulate, type Terms } from "./transactions";
 import { CopyValue, Delivery, date } from "./ui";
-import { explain } from "./useInvoice";
+import { explain } from "./errors";
 import type { Account } from "./account";
 import type { Session } from "./session";
 import { invoiceLink } from "./links";

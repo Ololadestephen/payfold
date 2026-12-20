@@ -1,23 +1,20 @@
 import {
-  decodeFunctionData,
   decodeFunctionResult,
   encodeFunctionData,
   erc20Abi,
   isAddressEqual,
-  isAddress,
   isHash,
   zeroHash,
+  zeroAddress,
   maxUint256,
   numberToHex,
-  zeroAddress,
   type Address,
-  type ContractFunctionArgs,
-  type EIP1193Provider,
   type Hex,
 } from "viem";
 import { abi } from "./abi";
+import type { WalletRequests } from "./account";
+import { LOCAL_CHAIN_ID } from "./localChain";
 import {
-  assets,
   checkChain,
   client,
   compute,
@@ -28,214 +25,30 @@ import {
   type Invoice,
 } from "./protocol";
 
-export type Terms = ContractFunctionArgs<
-  typeof abi,
-  "nonpayable",
-  "createInvoice"
->[0];
-export type Action =
-  | { kind: "create"; terms: Terms }
-  | { kind: "replace"; id: bigint; terms: Terms }
-  | { kind: "cancel" | "approve" | "pay"; id: bigint };
-type Call = { to: Address; data: Hex };
-export type Attempt = {
-  account: Address;
-  action: Action;
-  hash?: Hex;
-  createdAt: number;
-  call: Call;
-  session: string;
-  requestId: string;
-};
-type Outcome =
+import {
+  approvalAmount,
+  invoiceCall,
+  issueCall,
+  sameTerms,
+  type Action,
+  type Attempt,
+  type Call,
+  type Terms,
+} from "./transactionAction";
+import {
+  attemptKey,
+  attemptScope,
+  clearAttempt,
+  readAttempt,
+  saveAttempt,
+} from "./transactionJournal";
+
+export type { Action, Attempt, Terms } from "./transactionAction";
+export { pending } from "./transactionJournal";
+
+export type Outcome =
   | { status: "checking" | "reverted" | "allowance-observed" }
   | { status: "confirmed"; invoiceId: bigint };
-
-function session(config: Config) {
-  return `payfold:31337:${config.genesisHash}:${config.address}:`;
-}
-
-function attemptKey(scope: string, account: Address) {
-  return scope + account.toLowerCase();
-}
-
-// Serialize actions as well as call data, so a reload can recover the exact
-// reviewed clientRef even if the wallet never returned a transaction hash.
-function save(attempt: Attempt) {
-  localStorage.setItem(
-    attemptKey(attempt.session, attempt.account),
-    JSON.stringify(attempt, (_, value) =>
-      typeof value === "bigint" ? `${value}n` : value,
-    ),
-  );
-}
-
-function positive(value: unknown): value is bigint {
-  return typeof value === "bigint" && value > 0n && value <= maxUint256;
-}
-
-function validTerms(terms: Terms) {
-  return (
-    (terms.mode === 0 || terms.mode === 1) &&
-    positive(terms.shares) &&
-    positive(terms.expiresAt) &&
-    isHash(terms.clientRef) &&
-    terms.clientRef !== zeroHash &&
-    isAddress(terms.expectedPayer) &&
-    isAddressEqual(terms.composite, compute) &&
-    Array.isArray(terms.minimumOut) &&
-    terms.minimumOut.length === (terms.mode === 0 ? 0 : assets.length) &&
-    terms.minimumOut.every(positive)
-  );
-}
-
-function approvalAmount(config: Config, call: Call) {
-  if (!isAddressEqual(call.to, compute)) return;
-  const decoded = decodeFunctionData({ abi: erc20Abi, data: call.data });
-  if (decoded.functionName !== "approve") return;
-  const [spender, amount] = decoded.args;
-  if (
-    isAddressEqual(spender, config.address) &&
-    positive(amount) &&
-    amount < maxUint256 &&
-    call.data ===
-      encodeFunctionData({
-        abi: erc20Abi,
-        functionName: "approve",
-        args: [spender, amount],
-      })
-  )
-    return amount;
-}
-
-// Treat storage as untrusted. Neither invoice status nor payment success is persisted.
-function consistent(config: Config, attempt: Attempt, key: string) {
-  const {
-    account,
-    session: scope,
-    action,
-    hash,
-    requestId,
-    createdAt,
-    call,
-  } = attempt;
-  if (
-    !isAddress(account) ||
-    account === zeroAddress ||
-    scope !== session(config) ||
-    key !== attemptKey(scope, account) ||
-    !Number.isSafeInteger(createdAt) ||
-    createdAt <= 0 ||
-    typeof requestId !== "string" ||
-    !/^[a-f0-9-]{36}$/i.test(requestId) ||
-    (hash !== undefined && (!isHash(hash) || hash === zeroHash)) ||
-    "status" in attempt ||
-    "status" in action ||
-    "mode" in action ||
-    !isAddress(call.to) ||
-    typeof call.data !== "string"
-  )
-    return false;
-  if (action.kind !== "create" && !positive(action.id)) return false;
-  if (action.kind === "approve")
-    return !("terms" in action) && approvalAmount(config, call) !== undefined;
-  if (!isAddressEqual(call.to, config.address)) return false;
-  if (action.kind === "create" || action.kind === "replace") {
-    return (
-      (action.kind !== "create" || !("id" in action)) &&
-      validTerms(action.terms) &&
-      !isAddressEqual(action.terms.expectedPayer, account) &&
-      issueCall(config, action).data === call.data
-    );
-  }
-  if ((action.kind !== "pay" && action.kind !== "cancel") || "terms" in action)
-    return false;
-  return (
-    call.data ===
-    encodeFunctionData({
-      abi,
-      functionName: action.kind === "pay" ? "pay" : "cancelInvoice",
-      args: [action.id],
-    })
-  );
-}
-
-function restore(config: Config, key: string): Attempt | undefined {
-  const raw = localStorage.getItem(key);
-  if (raw === null) return;
-  try {
-    const attempt = JSON.parse(raw, (_, value) =>
-      typeof value === "string" && /^\d{1,78}n$/.test(value)
-        ? BigInt(value.slice(0, -1))
-        : value,
-    );
-    if (consistent(config, attempt, key)) return attempt;
-  } catch {
-    // The same blocker covers unreadable JSON and invalid ABI shapes.
-  }
-  throw Error(
-    "Cannot verify a saved wallet request. Check wallet history before retrying.",
-  );
-}
-
-function clear(config: Config, attempt: Attempt) {
-  const key = attemptKey(attempt.session, attempt.account);
-  if (restore(config, key)?.requestId === attempt.requestId)
-    localStorage.removeItem(key);
-}
-
-export function pending(config: Config): Attempt[] {
-  const result: Attempt[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (!key?.startsWith(session(config))) continue;
-    const attempt = restore(config, key);
-    if (attempt) result.push(attempt);
-  }
-  return result;
-}
-
-function sameTerms(expected: Terms, actual: Terms) {
-  return (
-    isAddressEqual(expected.composite, actual.composite) &&
-    isAddressEqual(expected.expectedPayer, actual.expectedPayer) &&
-    expected.clientRef.toLowerCase() === actual.clientRef.toLowerCase() &&
-    expected.mode === actual.mode &&
-    expected.shares === actual.shares &&
-    expected.expiresAt === actual.expiresAt &&
-    expected.minimumOut.length === actual.minimumOut.length &&
-    expected.minimumOut.every((amount, i) => amount === actual.minimumOut[i])
-  );
-}
-
-function issueCall(
-  config: Config,
-  action: Extract<Action, { terms: Terms }>,
-): Call {
-  if (!validTerms(action.terms)) throw Error("Invalid invoice terms.");
-  const data =
-    action.kind === "create"
-      ? encodeFunctionData({
-          abi,
-          functionName: "createInvoice",
-          args: [action.terms],
-        })
-      : encodeFunctionData({
-          abi,
-          functionName: "replaceInvoice",
-          args: [action.id, action.terms],
-        });
-  const decoded = decodeFunctionData({ abi, data });
-  const matches =
-    action.kind === "create"
-      ? decoded.functionName === "createInvoice" &&
-        sameTerms(action.terms, decoded.args[0])
-      : decoded.functionName === "replaceInvoice" &&
-        decoded.args[0] === action.id &&
-        sameTerms(action.terms, decoded.args[1]);
-  if (!matches) throw Error("Invoice terms changed. Review again.");
-  return { to: config.address, data };
-}
 
 function allowance(config: Config, account: Address, blockNumber: bigint) {
   return client.readContract({
@@ -294,10 +107,7 @@ async function payerCall(
     };
   }
   if (allowed < terms.shares) throw Error("Approval required.");
-  return {
-    to: config.address,
-    data: encodeFunctionData({ abi, functionName: "pay", args: [action.id] }),
-  };
+  return invoiceCall(config, "pay", action.id);
 }
 
 async function prepare(config: Config, account: Address, action: Action) {
@@ -309,14 +119,7 @@ async function prepare(config: Config, account: Address, action: Action) {
   if ("terms" in action) {
     call = issueCall(config, action);
   } else if (action.kind === "cancel") {
-    call = {
-      to: config.address,
-      data: encodeFunctionData({
-        abi,
-        functionName: "cancelInvoice",
-        args: [action.id],
-      }),
-    };
+    call = invoiceCall(config, "cancel", action.id);
   } else {
     const invoice = await readInvoice(config, action.id, blockNumber);
     if (invoice.status !== 0) throw Error("This invoice is no longer open.");
@@ -343,9 +146,12 @@ export async function simulate(
   return (await prepare(config, account, action)).gas;
 }
 
+const WALLET_REJECTED = 4001;
+const WALLET_UNAUTHORIZED = 4100;
+
 async function checkWallet(
   config: Config,
-  provider: EIP1193Provider,
+  provider: WalletRequests,
   account: Address,
 ) {
   const [chainId, accounts, deployment] = await Promise.all([
@@ -356,7 +162,10 @@ async function checkWallet(
       params: [numberToHex(BigInt(config.deploymentBlock)), false],
     }),
   ]);
-  if (Number(chainId) !== 31337 || deployment?.hash !== config.genesisHash)
+  if (
+    Number(chainId) !== LOCAL_CHAIN_ID ||
+    deployment?.hash !== config.genesisHash
+  )
     throw Error("Select this local Anvil fork.");
   if (!accounts[0] || !isAddressEqual(accounts[0], account))
     throw Error("Wallet account changed. Review again.");
@@ -364,15 +173,15 @@ async function checkWallet(
 
 export async function submit(
   config: Config,
-  provider: EIP1193Provider,
+  provider: WalletRequests,
   account: Address,
   action: Action,
   onUpdate: (attempt: Attempt) => void,
 ): Promise<Attempt> {
-  const key = attemptKey(session(config), account);
+  const key = attemptKey(config, account);
   const reviewed = structuredClone(action);
   const send = async () => {
-    if (restore(config, key))
+    if (readAttempt(config, account))
       throw Error("Checking an earlier transaction. Do not retry.");
     const { call, blockNumber, blockHash, gas } = await prepare(
       config,
@@ -383,17 +192,17 @@ export async function submit(
     const head = await client.getBlock();
     if (head.number !== blockNumber || head.hash !== blockHash)
       throw Error("Chain head changed. Check conditions again.");
-    if (restore(config, key))
+    if (readAttempt(config, account))
       throw Error("Another transaction is already pending.");
     let attempt: Attempt = {
       call,
       account,
       action: reviewed,
-      session: session(config),
+      session: attemptScope(config),
       requestId: crypto.randomUUID(),
       createdAt: Date.now(),
     };
-    save(attempt);
+    saveAttempt(attempt);
     onUpdate(attempt);
     let hash: Hex;
     try {
@@ -404,10 +213,13 @@ export async function submit(
       });
     } catch (error) {
       if (error instanceof Object && "code" in error) {
-        if (error.code === 4001 || error.code === 4100) {
-          clear(config, attempt);
+        if (
+          error.code === WALLET_REJECTED ||
+          error.code === WALLET_UNAUTHORIZED
+        ) {
+          clearAttempt(config, attempt);
           throw Error(
-            error.code === 4001
+            error.code === WALLET_REJECTED
               ? "Wallet request rejected."
               : "Wallet permission denied. Check this site's account and network permissions in your wallet.",
           );
@@ -417,7 +229,7 @@ export async function submit(
     }
     if (!isHash(hash) || hash === zeroHash) return attempt;
     attempt = { ...attempt, hash };
-    save(attempt);
+    saveAttempt(attempt);
     onUpdate(attempt);
     return attempt;
   };
@@ -451,6 +263,51 @@ async function receiptStatus(attempt: Attempt & { hash: Hex }) {
   return receipt.status;
 }
 
+async function resolveIssue(
+  config: Config,
+  attempt: Attempt,
+  terms: Terms,
+  predecessor: bigint,
+  blockNumber: bigint,
+): Promise<Outcome> {
+  const { account } = attempt;
+  const invoiceId = await client.readContract({
+    abi,
+    address: config.address,
+    functionName: "invoiceIdFor",
+    args: [account, terms.clientRef],
+    blockNumber,
+  });
+  if (invoiceId) {
+    const created = await readInvoice(config, invoiceId, blockNumber);
+    if (
+      isAddressEqual(created.recipient, account) &&
+      sameTerms(created.terms, terms) &&
+      created.predecessor === predecessor
+    )
+      return { status: "confirmed", invoiceId };
+  }
+  return { status: "checking" };
+}
+
+async function resolveApproval(
+  config: Config,
+  attempt: Attempt,
+  invoice: Invoice,
+  invoiceId: bigint,
+  blockNumber: bigint,
+): Promise<Outcome> {
+  if (approvalAmount(config, attempt.call) === invoice.terms.shares) {
+    if (attempt.hash) return { status: "confirmed", invoiceId };
+    if (
+      (await allowance(config, attempt.account, blockNumber)) ===
+      invoice.terms.shares
+    )
+      return { status: "allowance-observed" };
+  }
+  return { status: "checking" };
+}
+
 async function resolveAttempt(
   config: Config,
   attempt: Attempt,
@@ -462,43 +319,46 @@ async function resolveAttempt(
     const status = await receiptStatus({ ...attempt, hash });
     if (status !== "success") return { status };
   }
-  if ("terms" in action) {
-    const id = await client.readContract({
-      abi,
-      address: config.address,
-      functionName: "invoiceIdFor",
-      args: [account, action.terms.clientRef],
+  if ("terms" in action)
+    return resolveIssue(
+      config,
+      attempt,
+      action.terms,
+      action.kind === "replace" ? action.id : 0n,
       blockNumber,
-    });
-    if (!id) return { status: "checking" };
-    const created = await readInvoice(config, id, blockNumber);
-    if (
-      !isAddressEqual(created.recipient, account) ||
-      !sameTerms(created.terms, action.terms) ||
-      created.predecessor !== (action.kind === "replace" ? action.id : 0n)
-    )
+    );
+
+  const invoiceId = action.id;
+  const invoice = await readInvoice(config, invoiceId, blockNumber);
+  switch (action.kind) {
+    case "approve":
+      return resolveApproval(config, attempt, invoice, invoiceId, blockNumber);
+    case "cancel":
+      return invoice.status === 2 && isAddressEqual(invoice.recipient, account)
+        ? { status: "confirmed", invoiceId }
+        : { status: "checking" };
+    case "pay":
+      if (invoice.status === 1 && isAddressEqual(invoice.paidBy, account)) {
+        const verified = await verifyReceipt(config, invoiceId, invoice);
+        if (!hash || verified.hash === hash)
+          return { status: "confirmed", invoiceId };
+      }
       return { status: "checking" };
-    return { status: "confirmed", invoiceId: id };
   }
-  const invoice = await readInvoice(config, action.id, blockNumber);
-  if (action.kind === "approve") {
-    const allowed = await allowance(config, account, blockNumber);
-    if (
-      approvalAmount(config, attempt.call) !== invoice.terms.shares ||
-      (!hash && allowed !== invoice.terms.shares)
-    )
-      return { status: "checking" };
-    if (!hash) return { status: "allowance-observed" };
-  } else if (action.kind === "cancel") {
-    if (invoice.status !== 2 || !isAddressEqual(invoice.recipient, account))
-      return { status: "checking" };
-  } else {
-    if (invoice.status !== 1 || !isAddressEqual(invoice.paidBy, account))
-      return { status: "checking" };
-    const verified = await verifyReceipt(config, action.id, invoice);
-    if (hash && verified.hash !== hash) return { status: "checking" };
+}
+
+// Other tabs can clear the shared journal after verifying an issue. The tab
+// that requested it can still look up those exact terms using its clientRef.
+export async function recoverIssuance(config: Config, attempt: Attempt) {
+  if (!("terms" in attempt.action) || attempt.session !== attemptScope(config))
+    return;
+  try {
+    const outcome = await resolveAttempt(config, attempt);
+    if (outcome.status === "confirmed" || outcome.status === "reverted")
+      return outcome;
+  } catch {
+    // The origin can try the read again. This path cannot submit a transaction.
   }
-  return { status: "confirmed", invoiceId: action.id };
 }
 
 export async function reconcile(
@@ -506,14 +366,14 @@ export async function reconcile(
   attempt: Attempt,
 ): Promise<Outcome> {
   const checking: Outcome = { status: "checking" };
-  if (attempt.session !== session(config)) return checking;
-  const key = attemptKey(attempt.session, attempt.account);
+  if (attempt.session !== attemptScope(config)) return checking;
+  const key = attemptKey(config, attempt.account);
   const check = async () => {
     // Another tab may have saved a hash, cleared this request or started a new one.
-    const current = restore(config, key);
+    const current = readAttempt(config, attempt.account);
     if (current?.requestId !== attempt.requestId) return checking;
     const outcome = await resolveAttempt(config, current);
-    if (outcome.status !== "checking") clear(config, current);
+    if (outcome.status !== "checking") clearAttempt(config, current);
     return outcome;
   };
   try {

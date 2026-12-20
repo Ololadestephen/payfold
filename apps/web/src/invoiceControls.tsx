@@ -9,7 +9,7 @@ import type { Config } from "./protocol";
 import type { Snapshot } from "./useInvoice";
 import type { Session } from "./session";
 import { simulate } from "./transactions";
-import { explain } from "./useInvoice";
+import { explain } from "./errors";
 
 export type InvoiceProps = {
   config: Config;
