@@ -161,25 +161,24 @@ function Coin({ i }: { i: number }) {
   );
 }
 
-export function Delivery({
-  floors,
-  values,
-  block,
-  paid = false,
-  previous,
-}: {
-  floors: readonly bigint[];
-  values?: readonly bigint[];
-  block: bigint;
-  paid?: boolean;
-  previous?: readonly bigint[];
-}) {
-  const minimumLabel = previous ? "Previous minimum" : "Minimum agreed";
-  const outputLabel = paid
-    ? "Actually received"
-    : previous
-      ? "New minimum"
-      : "Estimated now";
+type DeliveryProps = { floors: readonly bigint[]; block: bigint } & (
+  | { kind: "estimate"; values?: readonly bigint[] }
+  | { kind: "settlement"; values: readonly bigint[] }
+  | { kind: "replacement"; previous: readonly bigint[] }
+);
+
+export function Delivery(props: DeliveryProps) {
+  const { floors, block, kind } = props;
+  const paid = kind === "settlement";
+  const comparing = kind === "replacement";
+  const minimums = comparing ? props.previous : floors;
+  const values = comparing ? floors : props.values;
+  const minimumLabel = comparing ? "Previous minimum" : "Minimum agreed";
+  const outputLabel = {
+    estimate: "Estimated now",
+    settlement: "Actually received",
+    replacement: "New minimum",
+  }[kind];
   return (
     <div className="delivery">
       <div className="row">
@@ -205,8 +204,12 @@ export function Delivery({
         </thead>
         <tbody role="rowgroup">
           {assets.map(({ symbol, decimals }, i) => {
-            const v = values?.[i],
-              shortfall = v !== undefined && v < floors[i];
+            const value = values?.[i];
+            const floor = minimums[i];
+            const shortfall =
+              kind === "estimate" && value !== undefined && value < floors[i]
+                ? floors[i] - value
+                : undefined;
             return (
               <tr key={symbol} role="row">
                 <th scope="row" role="rowheader">
@@ -219,19 +222,15 @@ export function Delivery({
                   <span className="mobileColumn" aria-hidden="true">
                     {minimumLabel}
                   </span>
-                  {previous
-                    ? previous[i] === undefined
-                      ? "—"
-                      : display(previous[i], decimals)
-                    : display(floors[i], decimals)}
+                  {floor === undefined ? "—" : display(floor, decimals)}
                 </td>
                 <td role="cell" className={shortfall ? "danger" : ""}>
                   <span className="mobileColumn" aria-hidden="true">
                     {outputLabel}
                   </span>
-                  {v === undefined ? "—" : display(v, decimals)}
-                  {shortfall && (
-                    <small>Short by {display(floors[i] - v!, decimals)}</small>
+                  {value === undefined ? "—" : display(value, decimals)}
+                  {shortfall !== undefined && (
+                    <small>Short by {display(shortfall, decimals)}</small>
                   )}
                 </td>
               </tr>

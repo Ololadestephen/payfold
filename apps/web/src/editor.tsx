@@ -127,13 +127,14 @@ function Review({
         <>
           {old?.terms.mode === 1 && (
             <Delivery
+              kind="replacement"
               floors={terms.minimumOut}
-              values={terms.minimumOut}
               previous={old.terms.minimumOut}
               block={quote.at}
             />
           )}
           <Delivery
+            kind="estimate"
             floors={terms.minimumOut}
             values={quote.estimates}
             block={quote.at}

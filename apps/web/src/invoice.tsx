@@ -21,9 +21,13 @@ export function InvoiceCard(props: InvoiceProps) {
         {terms.mode === 1 ? (
           <Delivery
             floors={terms.minimumOut}
-            values={receipt?.amounts ?? estimates}
-            paid={paid}
-            block={paid ? invoice.settlementBlock : block}
+            {...(receipt
+              ? ({
+                  kind: "settlement",
+                  values: receipt.amounts,
+                  block: invoice.settlementBlock,
+                } as const)
+              : ({ kind: "estimate", values: estimates, block } as const))}
           />
         ) : (
           <div className="row">
