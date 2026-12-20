@@ -131,4 +131,10 @@ A separate [mint test](contracts/test/ComputeMint.t.sol) redeemed one share and 
 
 All four constituents use a shared upgradeable beacon. The [security model](https://composites.montramarkets.xyz/docs/security) and issuer controls matter even when factory membership passes. These results describe a single snapshot. Before public release, verify the implementation against source, review bridge controls and establish who can upgrade the beacon or pause or freeze the [underlying assets](https://composites.montramarkets.xyz/c/0x78dcc3cd151357faf207bdc126bef46ef5d01df1). Obtain an independent contract review and document target-chain finality, practical gas limits and fees. The [RPC documentation](https://montramarkets.xyz/docs/rpc) gives a 32 KiB signed transaction limit. That limit does not establish a gas budget or a confirmation count for invoices. Public deployment requires separate approval.
 
+## Gate 3 · Deployment rehearsal
+
+A fresh isolated Anvil fork of Elysium block 28,273,272 deployed the checked Payfold artifact with the Gate 0 factory and Compute. The full initcode was 9,551 bytes including constructor arguments. The local deployment used 1,795,963 gas, and the 7,773-byte runtime matched the hash pinned by the app. The constructor getters confirmed the configured factory and composite. The Forge fork suite also passed all four identity and settlement tests.
+
+Read-only Elysium checks at block 28,490,226 matched the pinned dependency hashes and reported the same bridge beacon owner. Published source and the owner's governance remain unverified. Both RPC URLs initially agreed on finalized block 28,486,108. On a later sample the Montra RPC returned `finalized block not found` while the Elysium RPC still reported that finalized block. Public confirmation policy, practical gas limits and independent review remain open.
+
 [Montra competition](https://composites.montramarkets.xyz/competition) · [Protocol integration](https://composites.montramarkets.xyz/docs/integrate) · [Contract reference](https://composites.montramarkets.xyz/docs/contracts)
