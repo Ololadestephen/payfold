@@ -171,7 +171,16 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
     setDraft((current) => ({ ...current, ...changes }));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const { quote, error: quoteError } = useQuote(config, text, mode);
+  const quoteAllowed =
+    !id ||
+    (old?.status === 0 &&
+      account &&
+      isAddressEqual(old.recipient, account.address));
+  const { quote, error: quoteError } = useQuote(
+    config,
+    quoteAllowed ? text : "",
+    mode,
+  );
   const [prepared, setReview] = useState<{
     terms: Terms;
     gas: bigint;

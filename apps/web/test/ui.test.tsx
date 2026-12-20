@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,6 +16,7 @@ const initialClipboard = Object.getOwnPropertyDescriptor(
 );
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   if (initialClipboard)
     Object.defineProperty(navigator, "clipboard", initialClipboard);
   else Reflect.deleteProperty(navigator, "clipboard");
@@ -59,3 +61,30 @@ it.each([
     expect(await screen.findByText(message)).toBeDefined();
   },
 );
+
+it("keeps the latest copy feedback visible for its own timeout", async () => {
+  vi.useFakeTimers();
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(Error("Denied")),
+    },
+  });
+  render(<CopyValue value="test invoice" label="invoice" />);
+  const copy = screen.getByRole("button", { name: "Copy invoice" });
+  await act(async () => {
+    fireEvent.click(copy);
+  });
+  expect(screen.getByText("Copied")).toBeDefined();
+  act(() => vi.advanceTimersByTime(1000));
+  await act(async () => {
+    fireEvent.click(copy);
+  });
+  act(() => vi.advanceTimersByTime(1200));
+  expect(screen.getByText("Select to copy")).toBeDefined();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(screen.queryByText("Select to copy")).toBeNull();
+});

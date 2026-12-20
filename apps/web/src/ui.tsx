@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Copy, Link2, X, ChevronDown, Box, ArrowUpRight } from "lucide-react";
 import { assets, compute, type Config } from "./protocol";
 import { display } from "./amounts";
@@ -32,16 +38,31 @@ export function CopyValue({
   full?: boolean;
   link?: boolean;
 }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<{ value: string; text: string }>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latestCopy = useRef(0);
+  useEffect(
+    () => () => {
+      latestCopy.current++;
+      clearTimeout(timer.current);
+    },
+    [value],
+  );
   async function copy() {
+    const request = ++latestCopy.current;
+    let text: string;
     try {
       await navigator.clipboard.writeText(value);
-      setNote("Copied");
+      text = "Copied";
     } catch {
-      setNote("Select to copy");
+      text = "Select to copy";
     }
-    setTimeout(() => setNote(""), 2200);
+    if (request !== latestCopy.current) return;
+    clearTimeout(timer.current);
+    setNote({ value, text });
+    timer.current = setTimeout(() => setNote(undefined), 2200);
   }
+  const feedback = note?.value === value ? note.text : undefined;
   return (
     <button
       className={"copy " + (link ? "outline" : "") + (full ? " full" : "")}
@@ -52,12 +73,16 @@ export function CopyValue({
       {link ? (
         <>
           <Link2 size={16} />
-          {note || "Copy link"}
+          {feedback || "Copy link"}
         </>
       ) : (
         <>
           {full ? value : short(value)}
-          {note ? <span aria-live="polite">{note}</span> : <Copy size={14} />}
+          {feedback ? (
+            <span aria-live="polite">{feedback}</span>
+          ) : (
+            <Copy size={14} />
+          )}
         </>
       )}
     </button>
