@@ -4,12 +4,12 @@ Payfold is an invoicing contract for people who already hold [Montra Composites]
 
 Montra supports redemption to a designated address. Payfold adds a recipient-defined agreement that can settle once, a way to replace obsolete terms, and a receipt anyone can check without a wallet.
 
-**Local development only.** The contract runs in Foundry tests. There is no public deployment, payment site or supported address to fund.
+**Local development only.** The browser app runs against an isolated Anvil fork. There is no public deployment or supported address to fund.
 
-## Planned payment experience
+## Payment experience
 
 1. **Create.** The recipient sets an expiry and can restrict payment to one wallet. For underlying assets, they review the exact minimum quantity of each asset before signing. Automatic minimums round up in each token's smallest unit. They protect quantities only. Market values can change.
-2. **Review.** A public link shows the recipient, exact share cost and agreed minimums. A separate estimate names its source block. New estimates never change the agreement.
+2. **Review.** An invoice link shows the recipient, exact share cost and agreed minimums. A separate estimate names its source block. New estimates never change the agreement.
 3. **Pay.** If allowance is insufficient, the payer approves the exact shares in a separate transaction. The app waits for confirmation, checks the terms and wallet again, then simulates payment before requesting a signature. Conditions can still change before execution.
 4. **Verify.** The contract checks the exact share debit and recipient credits. If any minimum fails, the entire payment reverts. A prior approval can remain. A verified receipt shows the actual delivery alongside the agreement.
 
@@ -27,7 +27,48 @@ npm run test:fork       # Three identity checks and one complete Payfold scenari
 bash gate0.sh           # Six protocol checks, including mint and direct redemption
 ```
 
-The fork commands read historical state from the [Elysium RPC](https://rpc.elysium.kinetiq.xyz). The launcher checks chain ID and block hash before executing in a local EVM. Rate limits or unavailable state can interrupt a run. Keep the pin unchanged. No test broadcasts transactions.
+The fork commands read historical state from the [Elysium RPC](https://rpc.elysium.kinetiq.xyz). The launcher checks chain ID and block hash before executing in a local EVM. Rate limits or unavailable state can interrupt a run. Keep the pin unchanged. These Forge checks run entirely in a local EVM.
+
+## Gate 2 · Local browser demo
+
+Start with the contract install and `npm run check` above. Use Node 24, npm and Anvil from the same Foundry release. From the repository root, start [the launcher](apps/web/scripts/fork.mjs) and leave it running.
+
+```sh
+cd apps/web
+npm ci --ignore-scripts
+npm test
+npm run fork
+```
+
+After the launcher creates its first invoice, use a second terminal from the repository root.
+
+```sh
+cd apps/web
+npm run build
+npm run preview
+```
+
+Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The demo reads Elysium block 28,273,272 and writes only to Anvil on port 8547, chain 31337. Keep both ports private. The launcher creates two throwaway accounts using local impersonation. No extension, private key or real funds are needed.
+
+1. Inspect the 0.25 Compute example without connecting. For a new invoice, connect as **Test recipient**, create an invoice and copy its link.
+2. Open the link in a separate browser profile on the same computer. Choose **Test payer**. The payer starts with 2 Compute. Review any exact approval, then review payment separately.
+3. Reopen the link signed out. Compare the agreed terms with the amounts delivered. [Receipt verification](apps/web/src/protocol.ts) checks the contract, invoice, event and canonical receipt. One mined block is sufficient for this local demo only.
+
+Run `npm run e2e` from `apps/web` in a third terminal with Google Chrome installed and the seed invoice open. The [browser tests](apps/web/scripts/e2e.mjs) create fresh invoices and consume local test shares. Restarting the launcher creates a new deployment and invalidates old links. Rebuild and restart preview after each reset because the build copies the generated session configuration. An unknown broadcast can block further writes while the app checks it. Never assume it failed or retry blindly.
+
+### Browser evidence
+
+The built app passed the following checks on the local fork. The rejection test uses a mock browser provider. Successful writes and the racing cancellation execute on Anvil.
+
+| Scenario | Observed result |
+| --- | --- |
+| Minimum too high | Payment blocked before approval. Replacement retired the old ID and required fresh review. |
+| Underlying payment | Payer spent 0.01 Compute. Recipient gained 0.001161859280116837 wNVDAx, 0.00077163 EQANT, 0.00087942 EQSPCX and 0.00012902 EQMU. |
+| Cancellation mined after simulation and before payment | Payment reverted with zero logs and unchanged balances. The UI showed the remaining 0.02 Compute allowance. |
+| Share payment using that allowance | Recipient gained exactly 0.02 Compute. Reload after broadcast recovered the receipt without another approval or payment. |
+| Signed-out verification | New browser contexts verified both settlements. Keyboard focus, narrow layouts at 360 and 375 pixels, and automated axe checks passed on the exercised screens. |
+
+The app checks the pinned dependency identities before writes. A change after simulation remains possible. Independent human usability testing and a real extension wallet test remain open.
 
 ## Gate 1 · Invoice settlement
 
@@ -85,6 +126,6 @@ A separate [mint test](contracts/test/ComputeMint.t.sol) redeemed one share and 
 
 ### Limits
 
-All four constituents use a shared upgradeable beacon. The [security model](https://composites.montramarkets.xyz/docs/security) and issuer controls matter even when factory membership passes. These results describe a single snapshot. Independent source verification of the implementation and review of bridge and issuer controls remain open before release. The next milestone is to test walletless review, payment simulation and independent receipt recovery in the browser.
+All four constituents use a shared upgradeable beacon. The [security model](https://composites.montramarkets.xyz/docs/security) and issuer controls matter even when factory membership passes. These results describe a single snapshot. Before public release, verify the implementation against source, review bridge controls and establish who can upgrade the beacon or pause or freeze the [underlying assets](https://composites.montramarkets.xyz/c/0x78dcc3cd151357faf207bdc126bef46ef5d01df1). Obtain an independent contract review and document target-chain finality, practical gas limits and fees. The [RPC documentation](https://montramarkets.xyz/docs/rpc) gives a 32 KiB signed transaction limit. That limit does not establish a gas budget or a confirmation count for invoices. Public deployment requires separate approval.
 
 [Montra competition](https://composites.montramarkets.xyz/competition) · [Protocol integration](https://composites.montramarkets.xyz/docs/integrate) · [Contract reference](https://composites.montramarkets.xyz/docs/contracts)
