@@ -1,0 +1,261 @@
+.sheet {
+  background: white;
+  border: 1px solid #dfe4ee;
+  border-radius: 21px;
+  box-shadow:
+    0 14px 38px -16px #172e611c,
+    0 2px 7px #172e6107;
+  overflow-wrap: anywhere;
+}
+.hero {
+  padding: 28px 34px 24px;
+  border-radius: 21px 21px 0 0;
+  background: linear-gradient(125deg, #fff 18%, #f8faff 68%, #e8edff);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.row,
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.inline {
+  flex-wrap: wrap;
+}
+.hero h1 {
+  margin-right: 5px;
+}
+.badge {
+  font-weight: 500;
+  font-size: 12px;
+  gap: 6px;
+  border-radius: 30px;
+  padding: 4px 10px;
+  background: #ebedf3;
+  color: #4b596e;
+}
+.badge i {
+  border-radius: 100%;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+.state0,
+.state1 {
+  color: #116343;
+  background: #dff5e9;
+}
+.copy {
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 0;
+}
+.copy:not(.outline) svg {
+  color: var(--muted);
+  width: 14px;
+  height: 14px;
+}
+.copy.full {
+  font-size: 13px;
+  display: inline;
+  overflow-wrap: anywhere;
+  text-align: left;
+  user-select: all;
+}
+.full svg {
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.hero .outline {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.amount {
+  display: flex;
+  position: relative;
+  align-items: center;
+  min-height: 143px;
+  padding: 22px 0;
+}
+.amount > div {
+  max-width: 68%;
+}
+.amount > div > span {
+  color: var(--muted);
+  font-size: 15px;
+}
+.price {
+  font-size: 54px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -2.3px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 5px;
+}
+.price span {
+  font-weight: 400;
+  font-size: 30px;
+  letter-spacing: -1px;
+  color: #445274;
+}
+.foldArt {
+  position: absolute;
+  right: 0;
+  width: 30%;
+  max-height: 134px;
+  object-fit: contain;
+  z-index: -1;
+  filter: drop-shadow(0px 10px 9px #1939ad29);
+}
+.meta {
+  font-size: 13px;
+  color: #495773;
+  flex-wrap: wrap;
+}
+.meta button {
+  color: #1b253a;
+}
+.ident {
+  height: 20px;
+  width: 20px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 45deg,
+    #354ad2 25%,
+    #d1ccff 0 50%,
+    #7c8eff 0 75%,
+    #becaf6 0
+  );
+}
+.tear {
+  position: relative;
+  border-top: 1px dashed #c4ccde;
+  margin-inline: 12px;
+}
+.tear:before,
+.tear:after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 11px;
+  height: 20px;
+  background: #f4f6fa;
+  border: 1px solid #dfe4ee;
+}
+.tear:before {
+  left: -14px;
+  border-left: 0;
+  border-radius: 0 14px 14px 0;
+}
+.tear:after {
+  right: -14px;
+  border-right: 0;
+  border-radius: 14px 0 0 14px;
+}
+.body,
+.modal {
+  padding: 26px 34px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+.delivery .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.block,
+.hint,
+.secure,
+.body p,
+.modal p,
+small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.body p,
+.modal p {
+  font-size: 14px;
+}
+.block {
+  gap: 5px;
+  font-size: 12px;
+}
+table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: collapse;
+  margin-top: 17px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+th {
+  font-weight: 500;
+}
+thead th {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 0 9px;
+}
+th:first-child {
+  text-align: left;
+  width: 26%;
+}
+tbody tr {
+  border-top: 1px solid #edf0f5;
+  font-size: 14px;
+}
+td,
+tbody th {
+  padding: 10px 0;
+}
+td {
+  padding-left: 6px;
+}
+td:last-child {
+  color: #4e6082;
+}
+td small {
+  display: block;
+  color: inherit;
+}
+.mobileColumn {
+  display: none;
+}
+.coin {
+  border-radius: 100%;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: white;
+}
+.coin0 {
+  background: #72ad12;
+}
+.coin1 {
+  background: #b94029;
+}
+.coin2 {
+  background: #14223e;
+}
+.coin3 {
+  background: #304fd5;
+}
+.hint.inline {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  margin-top: -8px;
+  font-size: 12px;
+}
+.hint svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}

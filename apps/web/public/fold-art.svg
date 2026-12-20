@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 136">
+  <defs>
+    <linearGradient id="top" x2="90%" y2="68%">
+      <stop stop-color="#b7eaff"/>
+      <stop offset="1" stop-color="#4563ff"/>
+    </linearGradient>
+    <linearGradient id="mid" x2="90%" y2="35%">
+      <stop stop-color="#8eabff"/>
+      <stop offset="1" stop-color="#3048ed"/>
+    </linearGradient>
+    <linearGradient id="bottom" x2="40%" y2="90%">
+      <stop stop-color="#788fff"/>
+      <stop offset="1" stop-color="#182cc0"/>
+    </linearGradient>
+    <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0v4" stroke="#fff" opacity=".25"/>
+    </pattern>
+  </defs>
+  <g transform="translate(0,40)">
+    <path d="M25 42 109 4 192 39 107 80Z" fill="url(#bottom)" stroke="#f4f8ff" stroke-width=".8"/>
+    <path d="M25 42 107 80 192 39 107 55Z" fill="#071b9a" opacity=".35"/>
+    <path d="M25 42 109 4 107 55Z" fill="#fff" opacity=".24"/>
+    <path d="M107 55 109 4 192 39Z" fill="url(#lines)"/>
+  </g>
+  <g transform="translate(0,21)">
+    <path d="M25 42 109 4 192 39 107 80Z" fill="url(#mid)" stroke="#f4f8ff" stroke-width=".8"/>
+    <path d="M25 42 107 80 192 39 107 55Z" fill="#071b9a" opacity=".35"/>
+    <path d="M25 42 109 4 107 55Z" fill="#fff" opacity=".24"/>
+    <path d="M107 55 109 4 192 39Z" fill="url(#lines)"/>
+  </g>
+  <g transform="translate(0,2)">
+    <path d="M25 42 109 4 192 39 107 80Z" fill="url(#top)" stroke="#f4f8ff" stroke-width=".8"/>
+    <path d="M25 42 107 80 192 39 107 55Z" fill="#071b9a" opacity=".35"/>
+    <path d="M25 42 109 4 107 55Z" fill="#fff" opacity=".24"/>
+    <path d="M107 55 109 4 192 39Z" fill="url(#lines)"/>
+  </g>
+</svg>

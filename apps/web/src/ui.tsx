@@ -6,9 +6,11 @@ import { display } from "./amounts";
 export function short(text: string) {
   return text.slice(0, 6) + "…" + text.slice(-4);
 }
+const MILLISECONDS_PER_SECOND = 1_000;
+
 export function date(value: bigint) {
   return (
-    new Date(Number(value) * 1000).toLocaleString("en-US", {
+    new Date(Number(value) * MILLISECONDS_PER_SECOND).toLocaleString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -251,42 +253,5 @@ export function Details({
         </a>
       </div>
     </details>
-  );
-}
-
-export function FoldArt() {
-  return (
-    <svg viewBox="0 0 210 136" className="foldArt" aria-hidden="true">
-      <defs>
-        <linearGradient id="top" x2="90%" y2="68%">
-          <stop stopColor="#b7eaff" />
-          <stop offset="1" stopColor="#4563ff" />
-        </linearGradient>
-        <linearGradient id="mid" x2="90%" y2="35%">
-          <stop stopColor="#8eabff" />
-          <stop offset="1" stopColor="#3048ed" />
-        </linearGradient>
-        <linearGradient id="bottom" x2="40%" y2="90%">
-          <stop stopColor="#788fff" />
-          <stop offset="1" stopColor="#182cc0" />
-        </linearGradient>
-        <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse">
-          <path d="M0 0v4" stroke="#fff" opacity=".25" />
-        </pattern>
-      </defs>
-      {[40, 21, 2].map((y, i) => (
-        <g transform={`translate(0,${y})`} key={y}>
-          <path
-            d="M25 42 109 4 192 39 107 80Z"
-            fill={["url(#bottom)", "url(#mid)", "url(#top)"][i]}
-            stroke="#f4f8ff"
-            strokeWidth=".8"
-          />
-          <path d="M25 42 107 80 192 39 107 55Z" fill="#071b9a" opacity=".35" />
-          <path d="M25 42 109 4 107 55Z" fill="#fff" opacity=".24" />
-          <path d="M107 55 109 4 192 39Z" fill="url(#lines)" />
-        </g>
-      ))}
-    </svg>
   );
 }

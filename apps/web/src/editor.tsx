@@ -29,36 +29,55 @@ type Props = {
   old?: Invoice;
   id?: bigint;
   account?: Account;
-  session: Session;
+  session: Pick<Session, "blocked" | "send">;
   connect: () => void;
 };
 type Quote = { shares: bigint; at: bigint; estimates: readonly bigint[] };
+type Estimate = { quote?: Quote; error?: string };
+
+async function readQuote(config: Config, text: string): Promise<Quote> {
+  const shares = amount(text);
+  const at = await client.getBlockNumber();
+  await checkChain(config, at);
+  const estimates = await preview(shares, at);
+  return { shares, at, estimates };
+}
+
 function useQuote(config: Config, text: string, mode: number) {
-  const [quote, setQuote] = useState<Quote>();
-  const [error, setError] = useState("");
+  const [estimate, setEstimate] = useState<Estimate>({});
   useEffect(() => {
-    let stopped = false;
-    setQuote(undefined);
-    setError("");
+    setEstimate({});
     if (!text || !mode) return;
-    const timer = setTimeout(async () => {
+    let retired = false;
+    const timer = setTimeout(load, 300);
+    async function load() {
       try {
-        const shares = amount(text);
-        const at = await client.getBlockNumber();
-        await checkChain(config, at);
-        const estimates = await preview(shares, at);
-        if (!stopped) setQuote({ shares, at, estimates });
+        const quote = await readQuote(config, text);
+        if (!retired) setEstimate({ quote });
       } catch (e) {
-        if (!stopped) setError(explain(e));
+        if (!retired) setEstimate({ error: explain(e) });
       }
-    }, 300);
+    }
     return () => {
       clearTimeout(timer);
-      stopped = true;
+      retired = true;
     };
   }, [text, config, mode]);
-  return { quote, error };
+  return estimate;
 }
+
+type InvoiceDraft = {
+  text: string;
+  mode: Terms["mode"];
+  payer: string;
+  days: string;
+  tolerance: string;
+  custom: string;
+  manual: string[];
+};
+
+const SECONDS_PER_DAY = 86_400n;
+const DEFAULT_TOLERANCE = "1";
 
 function Review({
   terms,
@@ -135,17 +154,21 @@ function Review({
 }
 
 export function Editor({ config, old, id, account, session, connect }: Props) {
-  const [text, setText] = useState(old ? display(old.terms.shares) : "0.25");
-  const [mode, setMode] = useState(old?.terms.mode ?? 1);
-  const [payer, setPayer] = useState(
-    old && old.terms.expectedPayer !== zeroAddress
-      ? old.terms.expectedPayer
-      : "",
-  );
-  const [days, setDays] = useState("7");
-  const [tolerance, setTolerance] = useState("1");
-  const [custom, setCustom] = useState("");
-  const [manual, setManual] = useState<string[]>([]);
+  const [draft, setDraft] = useState<InvoiceDraft>(() => ({
+    text: old ? display(old.terms.shares) : "0.25",
+    mode: old?.terms.mode ?? 1,
+    payer:
+      old && old.terms.expectedPayer !== zeroAddress
+        ? old.terms.expectedPayer
+        : "",
+    days: "7",
+    tolerance: DEFAULT_TOLERANCE,
+    custom: "",
+    manual: [],
+  }));
+  const { text, mode, payer, days, tolerance, custom, manual } = draft;
+  const edit = (changes: Partial<InvoiceDraft>) =>
+    setDraft((current) => ({ ...current, ...changes }));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const { quote, error: quoteError } = useQuote(config, text, mode);
@@ -195,7 +218,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
         expectedPayer,
         minimumOut,
         clientRef: toHex(crypto.getRandomValues(new Uint8Array(32))),
-        expiresAt: block.timestamp + BigInt(days) * 86400n,
+        expiresAt: block.timestamp + BigInt(days) * SECONDS_PER_DAY,
       };
       const gas = await simulate(config, recipient, action(terms));
       setReview({ terms, gas, quote, account });
@@ -267,7 +290,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                   aria-label="Share amount"
                   required
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => edit({ text: e.target.value })}
                 />
                 <strong>Compute</strong>
               </div>
@@ -278,7 +301,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                 <button
                   type="button"
                   aria-pressed={!mode}
-                  onClick={() => setMode(0)}
+                  onClick={() => edit({ mode: 0 })}
                 >
                   <Layers />
                   Keep shares
@@ -286,7 +309,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                 <button
                   type="button"
                   aria-pressed={!!mode}
-                  onClick={() => setMode(1)}
+                  onClick={() => edit({ mode: 1 })}
                 >
                   <Boxes />
                   Underlying assets
@@ -300,13 +323,17 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                   <select
                     value={tolerance}
                     onChange={(e) => {
-                      setTolerance(e.target.value);
-                      if (e.target.value === "manual" && quote)
-                        setManual(
-                          quote.estimates.map((q, i) =>
-                            display(minimum(q, 100n), assets[i].decimals),
-                          ),
-                        );
+                      const tolerance = e.target.value;
+                      const defaults =
+                        tolerance === "manual" && quote
+                          ? quote.estimates.map((q, i) =>
+                              display(
+                                minimum(q, basisPoints(DEFAULT_TOLERANCE)),
+                                assets[i].decimals,
+                              ),
+                            )
+                          : manual;
+                      edit({ tolerance, manual: defaults });
                     }}
                   >
                     {["0.5", "1", "2"].map((p) => (
@@ -325,7 +352,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                       required
                       inputMode="decimal"
                       value={custom}
-                      onChange={(e) => setCustom(e.target.value)}
+                      onChange={(e) => edit({ custom: e.target.value })}
                     />
                   </label>
                 )}
@@ -340,7 +367,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                         onChange={(e) => {
                           const next = [...manual];
                           next[i] = e.target.value;
-                          setManual(next);
+                          edit({ manual: next });
                         }}
                       />
                     </label>
@@ -360,7 +387,10 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
             )}
             <label>
               Expires in
-              <select value={days} onChange={(e) => setDays(e.target.value)}>
+              <select
+                value={days}
+                onChange={(e) => edit({ days: e.target.value })}
+              >
                 {[1, 3, 7, 14, 30].map((n) => (
                   <option key={n} value={n}>
                     {n} day{n === 1 ? "" : "s"}
@@ -372,7 +402,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
               Assigned payer (optional)
               <input
                 value={payer}
-                onChange={(e) => setPayer(e.target.value)}
+                onChange={(e) => edit({ payer: e.target.value })}
                 placeholder="Any wallet except the recipient"
               />
             </label>
