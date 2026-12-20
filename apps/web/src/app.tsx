@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Site } from "./site/Site";
+import logo from "./assets/fold.svg";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Plus,
   Wallet,
@@ -18,24 +20,22 @@ import { InvoiceCard } from "./invoice/card";
 import { CopyValue, short } from "./ui";
 import { Editor } from "./invoice/editor";
 
-function Workspace({ config }: { config: Config }) {
-  const [hash, setHash] = useState(location.hash);
+function Workspace({ config, hash }: { config: Config; hash: string }) {
   const [picker, setPicker] = useState(false);
   const [account, setAccount] = useState<Account>();
   const session = useTransactions(config, account?.address);
   const { id, page } = routeFor(config, hash);
+  const title =
+    page === "create"
+      ? "Create invoice"
+      : page === "invalid"
+        ? "Invoice unavailable"
+        : (page === "replace" ? "Replace invoice" : "Invoice") + " #" + id;
   const result = useInvoice(config, id, account?.address, session.revision);
-  const first = invoiceLink(config, BigInt(config.invoiceId));
   useEffect(() => {
-    const change = () => {
-      setHash(location.hash);
-      window.scrollTo(0, 0);
-      setPicker(false);
-      session.setMessage("");
-    };
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
-  }, [session.setMessage]);
+    setPicker(false);
+    session.setMessage("");
+  }, [hash, session.setMessage]);
   useEffect(() => {
     if (!account || account.local) return;
     const reset = () => {
@@ -57,10 +57,11 @@ function Workspace({ config }: { config: Config }) {
   const shared = { config, account, session, connect };
   return (
     <>
+      <title>{title + " | Payfold"}</title>
       <header>
         <nav>
-          <a className="brand" href={first}>
-            <img alt="" src="/fold.svg" />
+          <a className="brand" href="/">
+            <img alt="" src={logo} width="30" height="32" />
             Payfold
           </a>
           <div className="actions">
@@ -70,7 +71,7 @@ function Workspace({ config }: { config: Config }) {
                 Create invoice
               </a>
             ) : (
-              <a className="new" href={id ? invoiceLink(config, id) : first}>
+              <a className="new" href={id ? invoiceLink(config, id) : "#/open"}>
                 <ArrowLeft />
                 Invoice
               </a>
@@ -159,7 +160,7 @@ function Workspace({ config }: { config: Config }) {
         ) : (
           <Editor {...shared} id={id} key={hash} old={result?.data?.invoice} />
         )}
-        <footer>Local simulation · No real funds move</footer>
+        <footer>Local simulation. No real funds move.</footer>
       </main>
     </>
   );
@@ -177,13 +178,13 @@ function Problem({ text }: { text: string }) {
     <div className="sheet body">
       <h2>Invoice unavailable</h2>
       <p role="alert">{text}</p>
-      <a className="outline" href="/">
-        Open local demo
+      <a className="outline" href="#/open">
+        Open an invoice
       </a>
     </div>
   );
 }
-export function App() {
+function LocalApp({ hash }: { hash: string }) {
   const [config, setConfig] = useState<Config>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -197,5 +198,21 @@ export function App() {
         <Problem text={error + " Start the local fork and reload."} />
       </main>
     );
-  return config ? <Workspace config={config} /> : <Loading />;
+  return config ? <Workspace config={config} hash={hash} /> : <Loading />;
+}
+
+function subscribeToRoute(change: () => void) {
+  function navigate() {
+    window.scrollTo(0, 0);
+    change();
+  }
+  window.addEventListener("hashchange", navigate);
+  return () => window.removeEventListener("hashchange", navigate);
+}
+
+export function App() {
+  const hash = useSyncExternalStore(subscribeToRoute, () => location.hash);
+  if (location.pathname === "/" && /^#\/(app$|create$|invoice\/)/.test(hash))
+    return <LocalApp hash={hash} />;
+  return <Site key={hash} hash={hash} />;
 }

@@ -145,7 +145,13 @@ function InvoiceHeading({
             {display(terms.shares)} <span>Compute</span>
           </div>
         </div>
-        <img alt="" className="foldArt" src="/fold-art.svg" />
+        <img
+          alt=""
+          width="210"
+          height="136"
+          className="foldArt"
+          src="/fold-art.svg"
+        />
       </div>
       <div className="meta">
         <div className="inline">

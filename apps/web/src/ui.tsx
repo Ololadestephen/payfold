@@ -126,7 +126,7 @@ export function Modal({
   );
 }
 
-function Coin({ i }: { i: number }) {
+export function Coin({ i }: { i: number }) {
   const art = [
     <path d="M2 12Q11 2 22 10V17Q11 23 2 12M6 12Q12 6 18 12Q12 19 6 12M10 12L13 10L15 13L12 15ZM12 4V20" />,
     <path d="m3 18 6-12 6 12M15 6l6 12M6 14h6" strokeWidth="2.5" />,
@@ -242,7 +242,7 @@ export function Delivery(props: DeliveryProps) {
   );
 }
 
-const MONTRA_SECURITY_DOCS =
+export const MONTRA_SECURITY_DOCS =
   "https://composites.montramarkets.xyz/docs/security";
 
 export function Details({

@@ -11,7 +11,8 @@ export type Route =
   | { page: "create" | "invalid"; id?: never };
 
 export function routeFor(config: Config, hash: string): Route {
-  if (!hash) return { page: "invoice", id: BigInt(config.invoiceId) };
+  if (!hash || hash === "#/app")
+    return { page: "invoice", id: BigInt(config.invoiceId) };
   if (hash === "#/create") return { page: "create" };
   const match = hash.match(
     /^#\/invoice\/([1-9]\d*)\/(0x[a-fA-F0-9]{40})\/(0x[a-fA-F0-9]{64})\/([1-9]\d{0,77})(\/replace)?$/,

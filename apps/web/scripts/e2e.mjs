@@ -92,7 +92,7 @@ async function audit(p) {
 }
 async function auditWidths(p) {
   const original = p.viewportSize();
-  for (const width of [320, 375, 430, 768, 1280, 1440]) {
+  for (const width of [320, 375, 390, 430, 768, 1280, 1440]) {
     await p.setViewportSize({ width, height: original.height });
     await audit(p);
   }
@@ -325,7 +325,9 @@ async function pay(p, link, mode, shares) {
   for (let i = 3; i < 7; i++)
     assert(mode === "shares" ? after[i] === before[i] : after[i] > before[i]);
   const fresh = await page(360);
-  await fresh.goto(link);
+  await fresh.goto(base);
+  await fresh.getByLabel("Invoice link or number").fill(link);
+  await button(fresh, "Open invoice").click();
   await text(fresh, "Settlement verified");
   await button(fresh, "Verify settlement").click();
   await text(fresh, "Settlement verified");
@@ -446,8 +448,8 @@ async function verifySharedRecovery() {
   const permitBroadcast = Promise.withResolvers();
   const permitReceipt = Promise.withResolvers();
   try {
-    await origin.goto(base);
-    await peer.goto(base);
+    await origin.goto(base + "#/app");
+    await peer.goto(base + "#/app");
     const first = peer.url();
     await wallet(origin, "recipient");
     await wallet(peer, "recipient");
@@ -508,10 +510,70 @@ async function verifySharedRecovery() {
     await context.close();
   }
 }
+async function checkSite() {
+  const visitor = await page(390);
+  try {
+    await visitor.goto(base);
+    await visitor.getByText(/^Local block [0-9,]+$/).waitFor();
+    await auditWidths(visitor);
+    await button(visitor, "1%").click();
+    await text(visitor, "Minimum for 1 Compute");
+    await text(visitor, "0.115024068731566962");
+    await button(visitor, "Refresh estimate").click();
+    await text(visitor, "0.115024068731566962");
+    const menu = button(visitor, "Open menu");
+    await menu.focus();
+    await visitor.keyboard.press("Enter");
+    await visitor.keyboard.press("Escape");
+    assert(await menu.evaluate((el) => el === document.activeElement));
+    for (const name of ["How it works", "Network", "FAQ"]) {
+      await menu.click();
+      await visitor
+        .locator("nav")
+        .getByRole("link", { name, exact: true })
+        .click();
+      await visitor
+        .locator("nav a[aria-current=page]")
+        .waitFor({ state: "attached" });
+      if (name === "Network") await text(visitor, config.address);
+      if (name === "FAQ") await visitor.locator("summary").first().click();
+      await auditWidths(visitor);
+    }
+    await visitor
+      .locator("nav")
+      .getByRole("link", { name: "Open invoice" })
+      .click();
+    const input = visitor.getByLabel("Invoice link or number");
+    await input.fill("https://example.org/#/invoice/1");
+    await button(visitor, "Open invoice").click();
+    await text(
+      visitor,
+      "Paste a Payfold invoice link from this site or enter its number.",
+    );
+    await auditWidths(visitor);
+    await input.fill(config.invoiceId);
+    await button(visitor, "Open invoice").click();
+    await text(visitor, "Open");
+    await visitor.locator("nav .brand").click();
+    await visitor
+      .locator("main")
+      .getByRole("link", { name: "Create invoice" })
+      .click();
+    await visitor.getByLabel("Share amount").waitFor();
+    await audit(visitor);
+    console.log(
+      "Homepage, live minimums, navigation, invoice lookup and creation entry passed",
+    );
+  } finally {
+    await visitor.close();
+  }
+}
+
 const creator = await page(375),
   visitor = await page();
 try {
-  await creator.goto(base);
+  await checkSite();
+  await creator.goto(base + "#/app");
   await text(creator, "Open");
   await auditWidths(creator);
   await checkDeliveryTable(creator, "Estimated now");

@@ -1,0 +1,170 @@
+import { useEffect, useState } from "react";
+import { Coin } from "../ui";
+import { display, minimum } from "../amounts";
+import { readQuote, type Quote } from "../invoice/quote";
+import { assets, loadConfig, type Config } from "../network/protocol";
+import { LOCAL_CHAIN_ID, LOCAL_RPC_URL } from "../network/local";
+
+type BasketState = { config: Config; quote: Quote } | "failed";
+
+async function loadBasket(): Promise<BasketState> {
+  try {
+    const config = await loadConfig();
+    const quote = await readQuote(config, "1");
+    return { config, quote };
+  } catch {
+    return "failed";
+  }
+}
+
+function watchBasket(update: (state: BasketState) => void) {
+  let current = true;
+  void loadBasket().then((result) => {
+    if (current) update(result);
+  });
+  return () => {
+    current = false;
+  };
+}
+
+function useBasket() {
+  const [state, setState] = useState<BasketState>();
+  const [revision, refresh] = useState(0);
+  useEffect(() => watchBasket(setState), [revision]);
+  function recheck() {
+    setState(undefined);
+    refresh(revision + 1);
+  }
+  return { state, recheck };
+}
+
+function Snapshot({
+  network = false,
+  tolerance,
+}: {
+  network?: boolean;
+  tolerance?: bigint;
+}) {
+  const { state, recheck } = useBasket();
+  return (
+    <div className="payout" aria-live="polite">
+      {!state ? (
+        <p role="status">Checking the local fork…</p>
+      ) : state === "failed" ? (
+        <p role="alert">
+          Couldn’t verify the local fork. Check that Anvil and the matching
+          Payfold session are running.
+        </p>
+      ) : network ? (
+        <dl className="connection">
+          <dt>Verified local block</dt>
+          <dd>{state.quote.at.toLocaleString("en-US")}</dd>
+          <dt>Chain ID</dt>
+          <dd>{LOCAL_CHAIN_ID}</dd>
+          <dt>Wallet RPC</dt>
+          <dd>{LOCAL_RPC_URL}</dd>
+          <dt>Payfold contract</dt>
+          <dd>{state.config.address}</dd>
+        </dl>
+      ) : (
+        <>
+          <div className="caption">
+            <span>Asset</span>
+            <span>
+              {tolerance === undefined
+                ? "Estimated for 1 Compute"
+                : "Minimum for 1 Compute"}
+            </span>
+          </div>
+          {assets.map(({ symbol, decimals }, i) => (
+            <div className="line" key={symbol}>
+              <span>
+                <Coin i={i} />
+                {symbol}
+              </span>
+              <span className="quantity">
+                {display(
+                  tolerance === undefined
+                    ? state.quote.estimates[i]
+                    : minimum(state.quote.estimates[i], tolerance),
+                  decimals,
+                )}
+              </span>
+            </div>
+          ))}
+          <p>Local block {state.quote.at.toLocaleString("en-US")}</p>
+        </>
+      )}
+      {state && (
+        <button type="button" className="textLink" onClick={recheck}>
+          {network || state === "failed" ? "Check again" : "Refresh estimate"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Basket() {
+  const [tolerance, setTolerance] = useState<bigint>();
+  return (
+    <section className="choiceArea">
+      <div className="wrap split">
+        <div>
+          <h2>
+            Inside a<br />
+            <em>Compute share</em>
+          </h2>
+          <p>
+            Each share holds four tokens. Choose a tolerance to see the minimum
+            you’d accept for each one. Market values can still change.
+          </p>
+          <div
+            className="tolerance"
+            role="group"
+            aria-label="Quantity tolerance"
+          >
+            {([undefined, 50n, 100n, 200n] as const).map((value) => (
+              <button
+                key={String(value)}
+                aria-pressed={value === tolerance}
+                onClick={() => setTolerance(value)}
+              >
+                {value === undefined ? "Estimate" : display(value, 2) + "%"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Snapshot tolerance={tolerance} />
+      </div>
+    </section>
+  );
+}
+
+export function Network() {
+  return (
+    <article className="reading">
+      <h1>
+        Local <em>Elysium fork</em>
+      </h1>
+      <p>
+        Payfold uses an isolated copy of Elysium at block 28,273,272. Wallet
+        signatures create transactions here using test funds. Both parties need
+        access to this same session on this computer.
+      </p>
+      <Snapshot network />
+      <h2>Signing with a browser wallet</h2>
+      <p>
+        Use a test account with HYPE for gas. Add the local network to your
+        wallet with the RPC and chain ID above. The payer also needs Compute.
+        Choose Browser wallet on the invoice to sign with your extension.
+      </p>
+      <p>
+        The app checks the network and the deployment block before connecting.
+        Restarting the fork can invalidate old links.
+      </p>
+      <a className="action" href="#/create">
+        Create invoice
+      </a>
+    </article>
+  );
+}

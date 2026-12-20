@@ -1,0 +1,148 @@
+.site .networkNote {
+  display: flex;
+  width: fit-content;
+  font-size: var(--small);
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-top: var(--s1);
+}
+.site .networkNote::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  background: var(--text-muted);
+}
+.site .payout p {
+  font-size: var(--small);
+}
+.site .payout button {
+  margin-top: var(--s1);
+}
+.site .connection,
+.site .lookup {
+  margin: var(--s6) auto 0;
+  padding: var(--s5);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.site .connection {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 2fr;
+  gap: var(--s4);
+}
+.site .connection dt {
+  color: var(--text-muted);
+}
+.site .connection dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.site .lookup label {
+  font-size: 1rem;
+}
+.site .lookup input {
+  border-color: var(--control);
+  color: var(--text);
+  border-radius: var(--radius);
+}
+.site .lookup input::placeholder {
+  color: var(--text-muted);
+}
+.site .lookup .action {
+  min-width: 200px;
+  margin-top: var(--s4);
+}
+.site [role="alert"] {
+  color: var(--danger);
+}
+.site .lookup p:empty {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .site .connection {
+    display: block;
+  }
+  .site .connection dd + dt {
+    margin-top: var(--s4);
+  }
+  .site .lookup {
+    padding: var(--s4);
+  }
+}
+.site .tolerance {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s5);
+  flex-wrap: wrap;
+}
+.site .tolerance button {
+  min-width: 52px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  font-size: 1rem;
+}
+.site .tolerance button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--surface);
+  border-color: var(--text);
+}
+.site .tolerance button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.site .walkthrough,
+.site .common {
+  display: grid;
+  grid-template-columns: 42% 50%;
+  justify-content: space-between;
+  padding: var(--s9) 0;
+}
+.site .walkthrough h3 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.site .walkthrough p {
+  margin-top: var(--s2);
+  max-width: 52ch;
+}
+.site .walkthrough p + h3 {
+  margin-top: var(--s6);
+}
+.site .lookupSection {
+  background: var(--text);
+  padding: var(--s9) 0;
+}
+.site .lookupSection h2 {
+  color: var(--surface);
+}
+.site .lookupSection em,
+.site .lookupSection .split > div > p {
+  color: var(--tint);
+}
+.site .lookupSection .lookup {
+  width: 100%;
+  margin-top: 0;
+}
+.site .lookupSection .action {
+  width: 100%;
+}
+.site .lookupSection input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.site .questions details[open] summary svg {
+  transform: rotate(45deg);
+}
+.site .questions summary {
+  font-size: 1.125rem;
+}
+.site .common .questions summary {
+  padding-top: var(--s2);
+  padding-bottom: var(--s5);
+}

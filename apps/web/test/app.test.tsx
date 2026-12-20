@@ -18,7 +18,7 @@ vi.mock("../src/invoice/read", async (actual) => ({
 
 beforeAll(installDialogShim);
 beforeEach(() => {
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", "/#/app");
   mocks.loadConfig.mockReset().mockResolvedValue(config);
   mocks.useInvoice.mockReset().mockReturnValue({
     data: { invoice: openInvoice(compute), block: 10n },
