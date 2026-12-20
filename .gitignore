@@ -1,0 +1,22 @@
+# Keep all planning and handoff documents local.
+*.[mM][dD]
+!/README.md
+
+# Local credentials and machine state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+.desloppify/
+
+# Dependencies, build outputs and local runs
+node_modules/
+dist/
+coverage/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+playwright-report/
+test-results/
