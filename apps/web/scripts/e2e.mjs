@@ -226,6 +226,51 @@ async function pay(p, link, mode, shares) {
   );
   await fresh.close();
 }
+async function raceCancellation(creator, visitor) {
+  // Hold the simulated payment at the network boundary while cancellation mines.
+  const endpoint = "http://127.0.0.1:8547/**";
+  const before = await balances();
+  const isSend = (req) =>
+    req.method() === "POST" &&
+    req.postDataJSON().method === "eth_sendTransaction";
+  let held;
+  await visitor.route(endpoint, (route) => {
+    if (isSend(route.request())) held = route;
+    else return route.continue();
+  });
+  await button(visitor, "Pay invoice").click();
+  const waiting = visitor.waitForRequest(isSend);
+  await button(visitor, "Confirm payment").click();
+  await waiting;
+  await button(creator, "Cancel invoice").click();
+  await button(creator, "Confirm cancellation").click();
+  await text(creator, "Canceled");
+  const response = visitor.waitForResponse((res) => isSend(res.request()));
+  await held.continue();
+  const { result: hash } = await (await response).json();
+  await visitor.unroute(endpoint);
+  const receipt = await rpc.getTransactionReceipt({ hash });
+  assert.equal(receipt.status, "reverted");
+  assert.equal(receipt.logs.length, 0);
+  assert.deepEqual(await balances(), before);
+  assert.equal(
+    await rpc.readContract({
+      address: compute,
+      abi: erc20Abi,
+      functionName: "allowance",
+      args: [payer, config.address],
+    }),
+    parseEther("0.02"),
+  );
+  await text(visitor, "Transaction reverted. Check your remaining allowance.");
+  await text(visitor, "Canceled");
+  await visitor.getByText(/Current allowance · 0.02 Compute/).waitFor();
+  console.log(
+    "Cancellation mined before payment",
+    hash,
+    "reverted with no logs or balance changes; allowance remained",
+  );
+}
 const creator = await page(375),
   visitor = await page();
 try {
@@ -271,9 +316,7 @@ try {
   await visitor.goto(unused);
   await approve(visitor);
   await text(visitor, "Ready to submit");
-  await button(creator, "Cancel invoice").click();
-  await button(creator, "Confirm cancellation").click();
-  await text(creator, "Canceled");
+  await raceCancellation(creator, visitor);
   await visitor.reload();
   await text(visitor, "Canceled");
   assert.equal(await button(visitor, "Pay invoice").count(), 0);
