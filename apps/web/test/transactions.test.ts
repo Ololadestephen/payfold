@@ -255,6 +255,13 @@ describe("recovery", () => {
     expect(await simulate(config, connected, pay)).toBe(170000n);
   });
 
+  it("clears a request the wallet refused to authorize without retrying", async () => {
+    send.mockRejectedValueOnce({ code: 4100 });
+    await expect(write(approve)).rejects.toThrow(/Wallet permission denied/);
+    expect(pending(config)).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("skips reconciliation while the wallet request owns the lock and reads the current journal once released", async () => {
     const held = new Set<string>();
     vi.stubGlobal("navigator", {

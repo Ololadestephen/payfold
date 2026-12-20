@@ -403,9 +403,15 @@ export async function submit(
         params: [{ from: account, ...call, gas: numberToHex(gas + gas / 5n) }],
       });
     } catch (error) {
-      if (error instanceof Object && "code" in error && error.code === 4001) {
-        clear(config, attempt);
-        throw Error("Wallet request rejected.");
+      if (error instanceof Object && "code" in error) {
+        if (error.code === 4001 || error.code === 4100) {
+          clear(config, attempt);
+          throw Error(
+            error.code === 4001
+              ? "Wallet request rejected."
+              : "Wallet permission denied. Check this site's account and network permissions in your wallet.",
+          );
+        }
       }
       return attempt;
     }
