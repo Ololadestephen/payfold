@@ -1,5 +1,7 @@
 import { formatUnits, maxUint256 } from "viem";
 
+const BPS_PER_WHOLE = 10_000n;
+
 function units(input: string, decimals: number) {
   const value = input.trim();
   if (value.length > 100 || !/^\d+(\.\d+)?$/.test(value))
@@ -20,7 +22,8 @@ export function amount(input: string, decimals = 18) {
 
 export function basisPoints(percent: string) {
   const bps = units(percent, 2);
-  if (bps >= 10000n) throw new Error("Choose a tolerance from 0 to 99.99%.");
+  if (bps >= BPS_PER_WHOLE)
+    throw new Error("Choose a tolerance from 0 to 99.99%.");
   return bps;
 }
 
@@ -29,9 +32,9 @@ export function minimum(q: bigint, bps: bigint) {
     throw new Error(
       "Increase the share amount. Each asset must have a positive estimate.",
     );
-  if (bps < 0n || bps >= 10000n)
+  if (bps < 0n || bps >= BPS_PER_WHOLE)
     throw new Error("Tolerance outside allowed range.");
-  return q - (q * bps) / 10000n;
+  return q - (q * bps) / BPS_PER_WHOLE;
 }
 
 export function display(value: bigint, decimals = 18) {

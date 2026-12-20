@@ -19,11 +19,12 @@ it("rounds the floor up to preserve the quantity promise", () => {
   ]);
 });
 it("computes the smallest sufficient positive quantity at every tolerance", () => {
+  const scale = 10_000n;
   for (const q of [1n, 99n, 10000n, 2n ** 128n + 17n, maxUint256]) {
-    for (let b = 0n; b < 10000n; b++) {
+    for (let b = 0n; b < scale; b++) {
       const m = minimum(q, b),
-        target = q * (10000n - b);
-      if ((m - 1n) * 10000n >= target || m * 10000n < target || m < 1n || m > q)
+        target = q * (scale - b);
+      if ((m - 1n) * scale >= target || m * scale < target || m < 1n || m > q)
         throw Error(`${q} at ${b}`);
     }
   }
