@@ -3,5 +3,10 @@
   "private": true,
   "dependencies": {
     "@openzeppelin/contracts": "5.6.1"
+  },
+  "scripts": {
+    "test": "bash test/gate0_test.sh && forge test --offline --no-match-path 'test/{Compute*,SettlementFork}.t.sol' && bash test/artifact_test.sh",
+    "test:fork": "bash gate0.sh settlement",
+    "check": "forge fmt --check && forge build --sizes && forge lint && npm test"
   }
 }
