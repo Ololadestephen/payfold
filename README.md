@@ -29,7 +29,7 @@ bash gate0.sh           # Six protocol checks, including mint and direct redempt
 
 The fork commands read historical state from the [Elysium RPC](https://rpc.elysium.kinetiq.xyz). The launcher checks chain ID and block hash before executing in a local EVM. Rate limits or unavailable state can interrupt a run. Keep the pin unchanged. These Forge checks run entirely in a local EVM.
 
-## Gate 2 · Local browser demo
+## Gate 2 · Local browser app
 
 Start with the contract install and `npm run check` above. Use Node 24, npm and Anvil from the same Foundry release. From the repository root, start [the launcher](apps/web/scripts/fork.mjs) and leave it running.
 
@@ -48,15 +48,23 @@ npm run build
 npm run preview
 ```
 
-Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The demo reads Elysium block 28,273,272 and writes only to Anvil on port 8547, chain 31337. Keep both ports private. The launcher creates two throwaway accounts using local impersonation. No extension, private key or real funds are needed.
+Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The app reads Elysium block 28,273,272 and writes only to Anvil on port 8547, chain 31337. Keep both ports private. The launcher creates two throwaway accounts using local impersonation. These test accounts need no extension or real funds. To sign with OKX Wallet, see [Network](http://127.0.0.1:5173/#/network) and choose **Browser wallet** with a disposable account funded on this fork. Signing requires local HYPE for gas. Paying also requires local Compute.
 
-1. Inspect the 0.25 Compute example without connecting. For a new invoice, connect as **Test recipient**, create an invoice and copy its link.
+1. Use the home page to compare estimated quantities and minimums for one Compute share. Inspect the [first invoice](http://127.0.0.1:5173/#/app) without connecting, or choose [Create invoice](http://127.0.0.1:5173/#/create), connect as **Test recipient** and copy the link after creation.
 2. Open the link in a separate browser profile on the same computer. Choose **Test payer**. The payer starts with 2 Compute. Review any exact approval, then review payment separately.
-3. Reopen the link signed out. Compare the agreed terms with the amounts delivered. [Receipt verification](apps/web/src/network/protocol.ts) checks the contract, invoice, event and canonical receipt. One mined block is sufficient for this local demo only.
+3. Sign out and [open the invoice](http://127.0.0.1:5173/#/open) by link or invoice number. Compare the agreed terms with the amounts delivered. [Receipt verification](apps/web/src/network/protocol.ts) checks the contract, invoice, event and canonical receipt. One mined block is sufficient for this local fork only.
 
 Run `npm run e2e` from `apps/web` in a third terminal with Google Chrome installed and the seed invoice open. The [browser tests](apps/web/scripts/e2e.mjs) create fresh invoices and consume local test shares. Restarting the launcher creates a new deployment and invalidates old links. Rebuild and restart preview after each reset because the build copies the generated session configuration. An unknown broadcast can block further writes while the app checks it. Never assume it failed or retry blindly.
 
+### Remote testing
+
+[Kinetiq lists an Elysium testnet](https://elysium.kinetiq.xyz/docs/connecting-to-elysium) on chain 99801. [Montra’s published addresses](https://composites.montramarkets.xyz/docs/addresses) cover chain 99901. At testnet block 37,336,853, `eth_getCode` returned empty code at all seven [configured addresses](apps/web/src/network/montra.ts) for the registry, factory, Compute and its four assets. Equivalent testnet deployments and a source of test Compute remain unverified.
+
+Hosting the frontend alone would point each visitor at their own loopback address. Remote signing needs verified testnet dependencies and balances or a protected shared fork with restricted RPC access and test funding. Keep raw Anvil and the generated local session configuration private.
+
 ### Browser evidence
+
+The landing page revision passed `npm test` (89 client tests), `npm run build` and `npm run e2e`. The browser suite exercises invoice creation from home, fork-backed estimates and signed-out lookup.
 
 The built app passed the following checks on the local fork. The rejection test uses a mock browser provider. Successful writes and the racing cancellation execute on Anvil.
 
@@ -71,7 +79,7 @@ The built app passed the following checks on the local fork. The rejection test 
 
 The app checks the pinned dependency identities before writes. A change after simulation remains possible. The Node 24 clean export passed 22 offline contract tests, 70 client tests and the production build. Both pinned Forge runs and the Chrome suite passed. A previous fork link was rejected after reset. The open invoice and wallet dialog also passed at 200% browser zoom.
 
-A disposable MetaMask 13.61.1 profile connected to local Anvil. The test verified connection rejection, wrong-network handling and approval rejection. MetaMask displayed the exact 0.025 Compute spending cap and Payfold spender. The isolated wallet could not complete its external security check, so signed extension settlement remains open. Both settlement modes passed in Chrome with the local test accounts. Human usability testing and screen reader testing remain open.
+A disposable MetaMask 13.61.1 profile connected to local Anvil. The test verified connection rejection, wrong-network handling and approval rejection. MetaMask displayed the exact 0.025 Compute spending cap and Payfold spender. The isolated wallet could not complete its external security check, so that MetaMask run ended before settlement. The later OKX Wallet run completed settlement. Both settlement modes passed in Chrome with the local test accounts. Human usability testing and screen reader testing remain open.
 
 ## Gate 1 · Invoice settlement
 
@@ -137,7 +145,7 @@ A fresh isolated Anvil fork of Elysium block 28,273,272 deployed the checked Pay
 
 Read-only Elysium checks at block 28,490,226 matched the pinned dependency hashes and reported the same bridge beacon owner. Published source and the owner's governance remain unverified. Both RPC URLs initially agreed on finalized block 28,486,108. On a later sample the Montra RPC returned `finalized block not found` while the Elysium RPC still reported that finalized block. Public confirmation policy, practical gas limits and independent review remain open.
 
-Run `npm run finality:sample` in `apps/web` to compare `latest`, `safe`, and `finalized` on both public RPC URLs. Four samples over about 80 seconds reproduced an intermittent `finalized block not found` response on Montra. Elysium continued reporting block 28,486,108 as finalized throughout that window. The 82-test client suite covers a lagging, missing, regressing, or inconsistent finalized head. When settlement occurs at the confirmation height, its block hash must match the original head even if a later read returns the original hash again. The browser demo still uses its local Anvil confirmation rule.
+Run `npm run finality:sample` in `apps/web` to compare `latest`, `safe`, and `finalized` on both public RPC URLs. Four samples over about 80 seconds reproduced an intermittent `finalized block not found` response on Montra. Elysium continued reporting block 28,486,108 as finalized throughout that window. The 82-test client suite covers a lagging, missing, regressing, or inconsistent finalized head. When settlement occurs at the confirmation height, its block hash must match the original head even if a later read returns the original hash again. The browser app still uses its local Anvil confirmation rule.
 
 On December 20, 2026, six further samples from 20:09:07 to 20:11:53 UTC showed both endpoints reporting finalized block 28,513,767. The gap between Elysium's latest and finalized block timestamps grew from 30 minutes 40 seconds to 33 minutes 24 seconds. Montra returned `safe block not found` twice. Both endpoints reproduced the recorded hashes at heights 28,486,108, 28,494,281 and 28,513,767 when queried by number. These observations establish neither a confirmation deadline nor the chain's finality guarantees.
 
