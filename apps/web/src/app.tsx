@@ -7,16 +7,16 @@ import {
   LoaderCircle,
   X,
 } from "lucide-react";
-import { loadConfig, type Config } from "./protocol";
+import { loadConfig, type Config } from "./network/protocol";
 import { invoiceLink, routeFor } from "./links";
-import { useInvoice } from "./useInvoice";
+import { useInvoice } from "./invoice/read";
 import { explain } from "./errors";
-import { useTransactions } from "./session";
+import { useTransactions } from "./settlement/session";
 import type { Account } from "./account";
 import { WalletPicker } from "./wallet";
-import { InvoiceCard } from "./invoice";
+import { InvoiceCard } from "./invoice/card";
 import { CopyValue, short } from "./ui";
-import { Editor } from "./editor";
+import { Editor } from "./invoice/editor";
 
 function Workspace({ config }: { config: Config }) {
   const [hash, setHash] = useState(location.hash);

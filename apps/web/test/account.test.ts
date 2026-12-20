@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectBrowser, localAccount } from "../src/account";
 import { config } from "./localFixture";
-import { LOCAL_CHAIN_ID } from "../src/localChain";
+import { LOCAL_CHAIN_ID } from "../src/network/local";
 
 afterEach(vi.unstubAllGlobals);
 

@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Copy, Link2, X, ChevronDown, Box, ArrowUpRight } from "lucide-react";
-import { assets, compute, type Config } from "./protocol";
+import { assets, compute, type Config } from "./network/protocol";
 import { display } from "./amounts";
 
 export function short(text: string) {

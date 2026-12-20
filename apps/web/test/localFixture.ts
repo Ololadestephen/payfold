@@ -1,4 +1,4 @@
-import type { Config, Invoice } from "../src/protocol";
+import type { Config, Invoice } from "../src/network/protocol";
 
 export const config: Config = {
   address: "0x0000000000000000000000000000000000000001",

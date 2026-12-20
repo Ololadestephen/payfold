@@ -7,7 +7,7 @@ import {
   type Account,
 } from "./account";
 import { Modal, short } from "./ui";
-import type { Config } from "./protocol";
+import type { Config } from "./network/protocol";
 import { explain } from "./errors";
 export function WalletPicker({
   config,

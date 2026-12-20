@@ -52,7 +52,7 @@ Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The 
 
 1. Inspect the 0.25 Compute example without connecting. For a new invoice, connect as **Test recipient**, create an invoice and copy its link.
 2. Open the link in a separate browser profile on the same computer. Choose **Test payer**. The payer starts with 2 Compute. Review any exact approval, then review payment separately.
-3. Reopen the link signed out. Compare the agreed terms with the amounts delivered. [Receipt verification](apps/web/src/protocol.ts) checks the contract, invoice, event and canonical receipt. One mined block is sufficient for this local demo only.
+3. Reopen the link signed out. Compare the agreed terms with the amounts delivered. [Receipt verification](apps/web/src/network/protocol.ts) checks the contract, invoice, event and canonical receipt. One mined block is sufficient for this local demo only.
 
 Run `npm run e2e` from `apps/web` in a third terminal with Google Chrome installed and the seed invoice open. The [browser tests](apps/web/scripts/e2e.mjs) create fresh invoices and consume local test shares. Restarting the launcher creates a new deployment and invalidates old links. Rebuild and restart preview after each reset because the build copies the generated session configuration. An unknown broadcast can block further writes while the app checks it. Never assume it failed or retry blindly.
 

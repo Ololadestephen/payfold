@@ -1,13 +1,13 @@
 import { isAddress, type Address } from "viem";
-import type { Config } from "./protocol";
-import type { Attempt } from "./transactionAction";
+import type { Config } from "../network/protocol";
+import type { Attempt } from "./actions";
 import {
   attemptKey,
   attemptScope,
   decodeAttempt,
   encodeAttempt,
   readAttempt,
-} from "./transactionJournal";
+} from "./journal";
 import { reconcile, recoverIssuance, type Outcome } from "./transactions";
 
 type OwnedAttempt = { route: string; attempt: Attempt };

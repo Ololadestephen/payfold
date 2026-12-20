@@ -11,9 +11,9 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { abi } from "./abi";
-import type { WalletRequests } from "./account";
-import { LOCAL_CHAIN_ID } from "./localChain";
+import { abi } from "../abi";
+import type { WalletRequests } from "../account";
+import { LOCAL_CHAIN_ID } from "../network/local";
 import {
   checkChain,
   client,
@@ -23,7 +23,7 @@ import {
   verifyReceipt,
   type Config,
   type Invoice,
-} from "./protocol";
+} from "../network/protocol";
 
 import {
   approvalAmount,
@@ -34,16 +34,16 @@ import {
   type Attempt,
   type Call,
   type Terms,
-} from "./transactionAction";
+} from "./actions";
 import {
   attemptKey,
   attemptScope,
   clearAttempt,
   readAttempt,
   saveAttempt,
-} from "./transactionJournal";
+} from "./journal";
 
-export type { Action, Attempt, Terms } from "./transactionAction";
+export type { Action, Attempt, Terms } from "./actions";
 
 export type Outcome =
   | { status: "checking" | "reverted" | "allowance-observed" }

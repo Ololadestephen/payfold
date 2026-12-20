@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
-import type { Config } from "./protocol";
-import type { Account } from "./account";
+import type { Config } from "../network/protocol";
+import type { Account } from "../account";
 import { submit, type Action, type Attempt } from "./transactions";
-import { readAttempt } from "./transactionJournal";
-import { invoiceLink } from "./links";
-import { explain } from "./errors";
+import { readAttempt } from "./journal";
+import { invoiceLink } from "../links";
+import { explain } from "../errors";
 import {
   forgetAttempt,
   monitorRecovery,
   rememberAttempt,
   type SessionRecovery,
-} from "./sessionRecovery";
+} from "./recovery";
 
 type Notice = {
   scope: string;

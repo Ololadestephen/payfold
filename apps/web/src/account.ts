@@ -8,8 +8,8 @@ import {
   type EIP1193Provider,
   type Address,
 } from "viem";
-import { client, compute, type Config } from "./protocol";
-import { LOCAL_CHAIN_ID, LOCAL_RPC_URL } from "./localChain";
+import { client, compute, type Config } from "./network/protocol";
+import { LOCAL_CHAIN_ID, LOCAL_RPC_URL } from "./network/local";
 
 export type WalletRequests = Pick<EIP1193Provider, "request">;
 export type Account = { address: Address; name: string } & (

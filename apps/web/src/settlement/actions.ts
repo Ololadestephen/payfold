@@ -11,8 +11,8 @@ import {
   type ContractFunctionArgs,
   type Hex,
 } from "viem";
-import { abi } from "./abi";
-import { assets, compute, type Config } from "./protocol";
+import { abi } from "../abi";
+import { assets, compute, type Config } from "../network/protocol";
 
 export type Terms = ContractFunctionArgs<
   typeof abi,

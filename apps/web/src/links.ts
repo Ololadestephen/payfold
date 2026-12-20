@@ -1,6 +1,6 @@
 import { maxUint256 } from "viem";
-import { LOCAL_CHAIN_ID } from "./localChain";
-import type { Config } from "./protocol";
+import { LOCAL_CHAIN_ID } from "./network/local";
+import type { Config } from "./network/protocol";
 
 export function invoiceLink(config: Config, id: bigint) {
   return `#/invoice/${LOCAL_CHAIN_ID}/${config.address}/${config.genesisHash}/${id}`;

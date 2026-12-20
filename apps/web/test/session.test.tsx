@@ -3,25 +3,25 @@
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { numberToHex, zeroAddress, type Address } from "viem";
-import type { Config } from "../src/protocol";
-import { compute } from "../src/protocol";
+import type { Config } from "../src/network/protocol";
+import { compute } from "../src/network/protocol";
 import { invoiceLink } from "../src/links";
-import { useTransactions } from "../src/session";
-import { rememberAttempt } from "../src/sessionRecovery";
-import { issueCall, type Action } from "../src/transactionAction";
+import { useTransactions } from "../src/settlement/session";
+import { rememberAttempt } from "../src/settlement/recovery";
+import { issueCall, type Action } from "../src/settlement/actions";
 import {
   attemptKey,
   attemptScope,
   clearAttempt,
   saveAttempt,
-} from "../src/transactionJournal";
+} from "../src/settlement/journal";
 
 const tx = vi.hoisted(() => ({
   reconcile: vi.fn(),
   recoverIssuance: vi.fn(),
   submit: vi.fn(),
 }));
-vi.mock("../src/transactions", () => tx);
+vi.mock("../src/settlement/transactions", () => tx);
 
 const config: Config = {
   address: "0x2222222222222222222222222222222222222222",

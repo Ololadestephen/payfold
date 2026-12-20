@@ -1,9 +1,9 @@
 import { BadgeCheck, Clock3, Info, ShieldCheck } from "lucide-react";
 import { zeroAddress } from "viem";
-import { invoiceLink } from "./links";
-import { display } from "./amounts";
-import { CopyValue, date, Delivery, Details } from "./ui";
-import { InvoiceControls, type InvoiceProps } from "./invoiceControls";
+import { invoiceLink } from "../links";
+import { display } from "../amounts";
+import { CopyValue, date, Delivery, Details } from "../ui";
+import { InvoiceControls, type InvoiceProps } from "./controls";
 
 const names = ["Open", "Paid", "Canceled", "Replaced", "Expired"];
 

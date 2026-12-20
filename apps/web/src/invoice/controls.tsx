@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { ArrowRight, Wallet, RefreshCw } from "lucide-react";
 import { isAddressEqual } from "viem";
-import { invoiceLink } from "./links";
-import { display } from "./amounts";
-import { CopyValue, Modal } from "./ui";
-import type { Account } from "./account";
-import type { Config } from "./protocol";
-import type { Snapshot } from "./useInvoice";
-import type { Session } from "./session";
-import { simulate } from "./transactions";
-import { explain } from "./errors";
+import { invoiceLink } from "../links";
+import { display } from "../amounts";
+import { CopyValue, Modal } from "../ui";
+import type { Account } from "../account";
+import type { Config } from "../network/protocol";
+import type { Snapshot } from "./read";
+import type { Session } from "../settlement/session";
+import { simulate } from "../settlement/transactions";
+import { explain } from "../errors";
 
 export type InvoiceProps = {
   config: Config;

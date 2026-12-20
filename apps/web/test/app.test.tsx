@@ -3,16 +3,16 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { config, openInvoice } from "./localFixture";
 import { installDialogShim } from "./dom";
-import { compute } from "../src/protocol";
+import { compute } from "../src/network/protocol";
 import { App } from "../src/app";
 
 const mocks = vi.hoisted(() => ({ loadConfig: vi.fn(), useInvoice: vi.fn() }));
-vi.mock("../src/protocol", async (actual) => ({
-  ...(await actual<typeof import("../src/protocol")>()),
+vi.mock("../src/network/protocol", async (actual) => ({
+  ...(await actual<typeof import("../src/network/protocol")>()),
   loadConfig: mocks.loadConfig,
 }));
-vi.mock("../src/useInvoice", async (actual) => ({
-  ...(await actual<typeof import("../src/useInvoice")>()),
+vi.mock("../src/invoice/read", async (actual) => ({
+  ...(await actual<typeof import("../src/invoice/read")>()),
   useInvoice: mocks.useInvoice,
 }));
 

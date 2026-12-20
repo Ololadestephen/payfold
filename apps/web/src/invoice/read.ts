@@ -9,11 +9,11 @@ import {
   verifyReceipt,
   type Invoice,
   type Config,
-} from "./protocol";
-import { simulate } from "./transactions";
-import { display } from "./amounts";
+} from "../network/protocol";
+import { simulate } from "../settlement/transactions";
+import { display } from "../amounts";
 
-import { explain } from "./errors";
+import { explain } from "../errors";
 
 async function funds(account: Address, config: Config, blockNumber: bigint) {
   const token = { address: compute, abi: erc20Abi, blockNumber };

@@ -7,17 +7,17 @@ import {
   type EIP1193Provider,
 } from "viem";
 import { abi } from "../src/abi";
-import { type Config } from "../src/protocol";
+import { type Config } from "../src/network/protocol";
 import {
   reconcile,
   simulate,
   submit,
   type Action,
   type Terms,
-} from "../src/transactions";
+} from "../src/settlement/transactions";
 
-import { invoiceCall } from "../src/transactionAction";
-import { readAttempt } from "../src/transactionJournal";
+import { invoiceCall } from "../src/settlement/actions";
+import { readAttempt } from "../src/settlement/journal";
 
 const rpc = vi.hoisted(() => ({
   getBlockNumber: vi.fn(),
@@ -37,7 +37,7 @@ const chain = vi.hoisted(() => ({
   verifyReceipt: vi.fn(),
   compute: "0x1111111111111111111111111111111111111111" as const,
 }));
-vi.mock("../src/protocol", () => chain);
+vi.mock("../src/network/protocol", () => chain);
 
 const hash = numberToHex(777, { size: 32 });
 const head = { number: 3n, hash: numberToHex(3, { size: 32 }) };

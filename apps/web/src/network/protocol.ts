@@ -16,17 +16,17 @@ import {
   type Log,
   type TransactionReceipt,
 } from "viem";
-import { abi } from "./abi";
+import { abi } from "../abi";
 import {
   checkLocalChain,
   checkLocalDeployment,
   client,
   requireCheck,
   type Config,
-} from "./localChain";
+} from "./local";
 import { basketAddresses, checkMontra, compute, sameAssets } from "./montra";
 
-export { client, loadConfig, type Config } from "./localChain";
+export { client, loadConfig, type Config } from "./local";
 export { assets, compute, preview } from "./montra";
 
 export type Invoice = ContractFunctionReturnType<

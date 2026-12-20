@@ -15,14 +15,14 @@ import {
   checkChain,
   type Config,
   type Invoice,
-} from "./protocol";
-import { amount, basisPoints, minimum, display } from "./amounts";
-import { simulate, type Terms } from "./transactions";
-import { CopyValue, Delivery, date } from "./ui";
-import { explain } from "./errors";
-import type { Account } from "./account";
-import type { Session } from "./session";
-import { invoiceLink } from "./links";
+} from "../network/protocol";
+import { amount, basisPoints, minimum, display } from "../amounts";
+import { simulate, type Terms } from "../settlement/transactions";
+import { CopyValue, Delivery, date } from "../ui";
+import { explain } from "../errors";
+import type { Account } from "../account";
+import type { Session } from "../settlement/session";
+import { invoiceLink } from "../links";
 
 type Props = {
   config: Config;

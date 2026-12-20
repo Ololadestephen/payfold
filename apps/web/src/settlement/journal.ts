@@ -6,8 +6,8 @@ import {
   zeroHash,
   type Address,
 } from "viem";
-import { LOCAL_CHAIN_ID } from "./localChain";
-import type { Config } from "./protocol";
+import { LOCAL_CHAIN_ID } from "../network/local";
+import type { Config } from "../network/protocol";
 import {
   approvalAmount,
   invoiceCall,
@@ -15,7 +15,7 @@ import {
   positive,
   validTerms,
   type Attempt,
-} from "./transactionAction";
+} from "./actions";
 
 export function attemptScope(config: Config) {
   return `payfold:${LOCAL_CHAIN_ID}:${config.genesisHash}:${config.address}:`;

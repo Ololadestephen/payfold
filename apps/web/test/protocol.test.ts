@@ -19,15 +19,15 @@ import {
   client,
   loadConfig,
   type Config,
-} from "../src/localChain";
-import { assets, checkMontra, compute, preview } from "../src/montra";
+} from "../src/network/local";
+import { assets, checkMontra, compute, preview } from "../src/network/montra";
 import {
   checkChain,
   confirmedAmounts,
   readInvoice,
   verifyReceipt,
   type Invoice,
-} from "../src/protocol";
+} from "../src/network/protocol";
 
 vi.mock("viem", async (importOriginal) => {
   const original = await importOriginal<typeof import("viem")>();

@@ -9,10 +9,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseEther } from "viem";
-import { Editor } from "../src/editor";
+import { Editor } from "../src/invoice/editor";
 import { localAccount } from "../src/account";
 import { config, openInvoice } from "./localFixture";
-import { assets, compute } from "../src/protocol";
+import { assets, compute } from "../src/network/protocol";
 import { display } from "../src/amounts";
 
 const chain = vi.hoisted(() => ({
@@ -22,13 +22,15 @@ const chain = vi.hoisted(() => ({
   preview: vi.fn(),
   simulate: vi.fn(),
 }));
-vi.mock("../src/protocol", async (original) => ({
-  ...(await original<typeof import("../src/protocol")>()),
+vi.mock("../src/network/protocol", async (original) => ({
+  ...(await original<typeof import("../src/network/protocol")>()),
   client: { getBlockNumber: chain.getBlockNumber, getBlock: chain.getBlock },
   checkChain: chain.checkChain,
   preview: chain.preview,
 }));
-vi.mock(import("../src/transactions"), () => ({ simulate: chain.simulate }));
+vi.mock(import("../src/settlement/transactions"), () => ({
+  simulate: chain.simulate,
+}));
 
 const recipient = localAccount(config, "recipient");
 const payer = localAccount(config, "payer");

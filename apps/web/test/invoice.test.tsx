@@ -7,10 +7,10 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { InvoiceCard } from "../src/invoice";
+import { InvoiceCard } from "../src/invoice/card";
 import { localAccount } from "../src/account";
 import { invoiceLink } from "../src/links";
-import { compute } from "../src/protocol";
+import { compute } from "../src/network/protocol";
 import { config, openInvoice } from "./localFixture";
 import { installDialogShim } from "./dom";
 

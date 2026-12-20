@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useInvoice } from "../src/useInvoice";
-import { compute } from "../src/protocol";
+import { useInvoice } from "../src/invoice/read";
+import { compute } from "../src/network/protocol";
 import { config, openInvoice } from "./localFixture";
 
 const rpc = vi.hoisted(() => ({
@@ -13,14 +13,14 @@ const rpc = vi.hoisted(() => ({
   verifyReceipt: vi.fn(),
   simulate: vi.fn(),
 }));
-vi.mock("../src/protocol", async (actual) => ({
-  ...(await actual<typeof import("../src/protocol")>()),
+vi.mock("../src/network/protocol", async (actual) => ({
+  ...(await actual<typeof import("../src/network/protocol")>()),
   client: { getBlock: rpc.getBlock, readContract: rpc.readContract },
   checkChain: rpc.checkChain,
   readInvoice: rpc.readInvoice,
   verifyReceipt: rpc.verifyReceipt,
 }));
-vi.mock("../src/transactions", () => ({ simulate: rpc.simulate }));
+vi.mock("../src/settlement/transactions", () => ({ simulate: rpc.simulate }));
 
 const head = { number: 10n, hash: config.genesisHash };
 const open = openInvoice(compute);

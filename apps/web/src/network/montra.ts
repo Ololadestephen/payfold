@@ -8,7 +8,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { checkCode, client, requireCheck } from "./localChain";
+import { checkCode, client, requireCheck } from "./local";
 
 // Pinned on Elysium 28,273,272. See contracts/test/ComputeIdentity.t.sol.
 // These values must never be derived from a payment link or a wallet.
