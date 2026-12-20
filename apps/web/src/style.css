@@ -401,6 +401,9 @@ td small {
   display: block;
   color: inherit;
 }
+.mobileColumn {
+  display: none;
+}
 .coin {
   border-radius: 100%;
   width: 30px;
@@ -764,11 +767,15 @@ select,
     display: block;
   }
   thead {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   tbody tr {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);
     gap: 3px;
     padding: 11px 0;
     align-items: center;
@@ -783,8 +790,8 @@ select,
     padding: 0;
     font-size: 13px;
   }
-  .delivery td:before {
-    content: attr(data-label);
+  .mobileColumn {
+    display: block;
     font-size: 11px;
     color: var(--muted);
   }

@@ -70,9 +70,10 @@ const text = (p, value) =>
 async function audit(p) {
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    "horizontal overflow",
+    `horizontal overflow at ${p.viewportSize().width}px on ${p.url()}`,
   );
-  await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  if (!(await p.evaluate(() => !!window.axe)))
+    await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   const issues = await p.evaluate(async () =>
     (
       await window.axe.run(document, {
@@ -80,7 +81,90 @@ async function audit(p) {
       })
     ).violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
   );
-  if (issues.length) errors.push(JSON.stringify(issues));
+  if (issues.length)
+    errors.push(
+      `${p.viewportSize().width}px ${p.url()} ${JSON.stringify(issues)}`,
+    );
+}
+async function auditWidths(p) {
+  const original = p.viewportSize();
+  for (const width of [320, 375, 430, 768, 1280, 1440]) {
+    await p.setViewportSize({ width, height: original.height });
+    await audit(p);
+  }
+  await p.setViewportSize(original);
+}
+async function keyboardDialog(p, trigger, title) {
+  await trigger.focus();
+  await p.keyboard.press("Enter");
+  const dialog = p.getByRole("dialog", { name: title });
+  await dialog.waitFor();
+  const close = button(dialog, "Close");
+  assert.equal(
+    await close.evaluate((el) => el === document.activeElement),
+    true,
+  );
+  assert.equal(
+    await close.evaluate((el) => el.matches(":focus-visible")),
+    true,
+  );
+  await p.keyboard.press("Tab");
+  assert.equal(
+    await dialog.evaluate((el) => el.contains(document.activeElement)),
+    true,
+  );
+  await p.keyboard.press("Shift+Tab");
+  assert.equal(
+    await close.evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await auditWidths(p);
+  await p.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(
+    await trigger.evaluate((el) => el === document.activeElement),
+    true,
+    `Focus must return to the ${title} trigger when the dialog closes`,
+  );
+}
+async function checkDeliveryTable(p, finalColumn) {
+  const table = p.getByRole("table");
+  await table.getByRole("columnheader", { name: "Minimum agreed" }).waitFor();
+  await table.getByRole("columnheader", { name: finalColumn }).waitFor();
+  for (const name of ["wNVDAx", "EQANT", "EQSPCX", "EQMU"]) {
+    const row = table.getByRole("row").filter({
+      has: p.getByRole("rowheader", { name, exact: true }),
+    });
+    assert.equal(await row.getByRole("cell").count(), 2);
+  }
+}
+async function checkQuantityDisplay(creator, visitor) {
+  const narrow = { width: 320, height: 900 };
+  await creator.setViewportSize(narrow);
+  await visitor.setViewportSize(narrow);
+  for (const quantity of [
+    "0.000000000000000001",
+    "1000000000000000000000000000.000000000000000001",
+  ]) {
+    const link = await create(creator, "shares", quantity);
+    await visitor.goto(link);
+    await text(visitor, "Open");
+    assert.equal(
+      await visitor.locator(".price").innerText(),
+      quantity + " Compute",
+    );
+    await visitor.locator("summary").click();
+    await text(visitor, recipient);
+    await audit(visitor);
+  }
+  await wallet(visitor, "payer");
+  await visitor
+    .getByRole("alert")
+    .filter({ hasText: "Insufficient shares." })
+    .waitFor();
+  assert.equal(await button(visitor, "Approve shares").count(), 0);
+  assert.equal(await button(visitor, "Pay invoice").count(), 0);
+  await audit(visitor);
 }
 async function wallet(p, role) {
   await p.locator("nav button").click();
@@ -98,9 +182,10 @@ async function create(p, mode, qty) {
     await p.getByLabel("Quantity tolerance").selectOption("manual");
     await p.getByLabel("EQMU minimum").fill("1");
   }
-  await audit(p);
+  if (mode === "blocked") await auditWidths(p);
   await button(p, "Review invoice").click();
   await text(p, "Review terms");
+  if (mode === "blocked") await auditWidths(p);
   await button(p, "Create invoice").click();
   await p.waitForURL(/#\/invoice\//);
   await text(p, "Open");
@@ -173,9 +258,14 @@ async function pay(p, link, mode, shares) {
   )
     await wallet(p, "payer");
   const before = await balances();
-  if (mode === "underlying") await approve(p);
+  if (mode === "underlying") {
+    await keyboardDialog(p, button(p, "Approve shares"), "Approve shares");
+    await approve(p);
+  }
   await text(p, "Ready to submit");
   assert.equal(await button(p, "Approve shares").count(), 0);
+  if (mode === "underlying")
+    await keyboardDialog(p, button(p, "Pay invoice"), "Pay invoice");
   const endpoint = "http://127.0.0.1:8547/**";
   if (mode === "shares") {
     await p.route(endpoint, (route) => {
@@ -216,7 +306,10 @@ async function pay(p, link, mode, shares) {
   await text(fresh, "Settlement verified");
   await button(fresh, "Verify settlement").click();
   await text(fresh, "Settlement verified");
-  await audit(fresh);
+  await fresh.locator("summary").click();
+  await auditWidths(fresh);
+  if (mode === "underlying")
+    await checkDeliveryTable(fresh, "Actually received");
   console.log(
     mode,
     "verified from new walletless session",
@@ -276,22 +369,19 @@ const creator = await page(375),
 try {
   await creator.goto(base);
   await text(creator, "Open");
-  await audit(creator);
-  await creator.locator("nav button").focus();
-  await creator.keyboard.press("Enter");
-  await creator.getByRole("dialog").waitFor();
-  assert(
-    await creator.evaluate(
-      () => document.activeElement.closest("dialog") !== null,
-    ),
+  await auditWidths(creator);
+  await checkDeliveryTable(creator, "Estimated now");
+  await keyboardDialog(
+    creator,
+    creator.locator("nav button"),
+    "Connect wallet",
   );
-  await creator.keyboard.press("Escape");
-  await creator.getByRole("dialog").waitFor({ state: "hidden" });
   await wallet(creator, "recipient");
   const before = await balances();
   const stale = await create(creator, "blocked", "0.01");
   await visitor.goto(stale);
   await text(visitor, "Below invoice minimum");
+  await auditWidths(visitor);
   await wallet(visitor, "payer");
   await text(visitor, "Below invoice minimum");
   assert.equal(await button(visitor, "Approve shares").count(), 0);
@@ -306,6 +396,7 @@ try {
   const successor = creator.url();
   await visitor.reload();
   await text(visitor, "This invoice was replaced");
+  await auditWidths(visitor);
   assert.equal(await button(visitor, "Pay invoice").count(), 0);
   await visitor.getByRole("link", { name: "Review new invoice" }).click();
   assert.equal(visitor.url(), successor);
@@ -323,14 +414,21 @@ try {
   const direct = await create(creator, "shares", "0.02");
   await pay(visitor, direct, "shares", "0.02");
   await create(creator, "shares", "0.03");
+  await keyboardDialog(
+    creator,
+    button(creator, "Cancel invoice"),
+    "Cancel invoice",
+  );
   await button(creator, "Cancel invoice").click();
   await button(creator, "Confirm cancellation").click();
   await text(creator, "Canceled");
   await visitor.goto(direct.replace("/31337/", "/99901/"));
   await text(visitor, "Invoice unavailable");
+  await auditWidths(visitor);
+  await checkQuantityDisplay(creator, visitor);
   assert.deepEqual(errors, []);
   console.log(
-    "Creation, recovery, cancellation, identity, focus, mobile and axe checks passed.",
+    "Creation, recovery, cancellation and identity passed. Keyboard, delivery table semantics, layout and axe checks passed at widths 320–1440 px.",
   );
 } catch (e) {
   console.error(errors);
