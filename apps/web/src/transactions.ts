@@ -47,20 +47,23 @@ export type Attempt = {
   session: string;
   requestId: string;
 };
-type Outcome = {
-  status: "confirmed" | "checking" | "reverted";
-  invoiceId?: bigint;
-};
+type Outcome =
+  | { status: "checking" | "reverted" | "allowance-observed" }
+  | { status: "confirmed"; invoiceId: bigint };
 
 function session(config: Config) {
   return `payfold:31337:${config.genesisHash}:${config.address}:`;
+}
+
+function attemptKey(scope: string, account: Address) {
+  return scope + account.toLowerCase();
 }
 
 // Serialize actions as well as call data, so a reload can recover the exact
 // reviewed clientRef even if the wallet never returned a transaction hash.
 function save(attempt: Attempt) {
   localStorage.setItem(
-    attempt.session + attempt.account.toLowerCase(),
+    attemptKey(attempt.session, attempt.account),
     JSON.stringify(attempt, (_, value) =>
       typeof value === "bigint" ? `${value}n` : value,
     ),
@@ -120,7 +123,7 @@ function consistent(config: Config, attempt: Attempt, key: string) {
     !isAddress(account) ||
     account === zeroAddress ||
     scope !== session(config) ||
-    key !== scope + account.toLowerCase() ||
+    key !== attemptKey(scope, account) ||
     !Number.isSafeInteger(createdAt) ||
     createdAt <= 0 ||
     typeof requestId !== "string" ||
@@ -176,7 +179,7 @@ function restore(config: Config, key: string): Attempt | undefined {
 }
 
 function clear(config: Config, attempt: Attempt) {
-  const key = attempt.session + attempt.account.toLowerCase();
+  const key = attemptKey(attempt.session, attempt.account);
   if (restore(config, key)?.requestId === attempt.requestId)
     localStorage.removeItem(key);
 }
@@ -364,7 +367,7 @@ export async function submit(
   action: Action,
   onUpdate: (attempt: Attempt) => void,
 ): Promise<Attempt> {
-  const key = session(config) + account.toLowerCase();
+  const key = attemptKey(session(config), account);
   const reviewed = structuredClone(action);
   const send = async () => {
     if (restore(config, key))
@@ -440,7 +443,6 @@ async function resolveAttempt(
   attempt: Attempt,
 ): Promise<Outcome> {
   const { account, action, hash } = attempt;
-  if (attempt.session !== session(config)) return { status: "checking" };
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   await checkChain(config, blockNumber);
   if (hash) {
@@ -473,6 +475,7 @@ async function resolveAttempt(
       (!hash && allowed !== invoice.terms.shares)
     )
       return { status: "checking" };
+    if (!hash) return { status: "allowance-observed" };
   } else if (action.kind === "cancel") {
     if (invoice.status !== 2 || !isAddressEqual(invoice.recipient, account))
       return { status: "checking" };
@@ -489,12 +492,25 @@ export async function reconcile(
   config: Config,
   attempt: Attempt,
 ): Promise<Outcome> {
-  try {
-    const outcome = await resolveAttempt(config, attempt);
-    if (outcome.status !== "checking") clear(config, attempt);
+  const checking: Outcome = { status: "checking" };
+  if (attempt.session !== session(config)) return checking;
+  const key = attemptKey(attempt.session, attempt.account);
+  const check = async () => {
+    // Another tab may have saved a hash, cleared this request or started a new one.
+    const current = restore(config, key);
+    if (current?.requestId !== attempt.requestId) return checking;
+    const outcome = await resolveAttempt(config, current);
+    if (outcome.status !== "checking") clear(config, current);
     return outcome;
+  };
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return await check();
+    return await locks.request(key, { ifAvailable: true }, (lock) =>
+      lock ? check() : checking,
+    );
   } catch {
     // Missing, pruned, unavailable or inconsistent evidence cannot prove success.
-    return { status: "checking" };
+    return checking;
   }
 }

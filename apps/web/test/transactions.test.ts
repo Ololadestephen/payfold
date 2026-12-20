@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decodeFunctionData,
   erc20Abi,
@@ -119,6 +119,8 @@ beforeEach(() => {
   rpc.call.mockResolvedValue({ data: numberToHex(1, { size: 32 }) });
 });
 
+afterEach(() => vi.unstubAllGlobals());
+
 function write(action: Action) {
   return submit(config, wallet, connected, action, vi.fn());
 }
@@ -156,8 +158,6 @@ describe("preflight and exact calls", () => {
     allowance = 100n;
     expect(await simulate(config, connected, pay)).toBe(170000n);
     await expect(write(approve)).rejects.toThrow(/unnecessary/);
-    chain.readInvoice.mockResolvedValueOnce({ ...invoice, status: 3 });
-    await expect(write(pay)).rejects.toThrow(/no longer open/);
     chain.readInvoice.mockResolvedValueOnce({
       ...invoice,
       terms: { ...terms, expectedPayer: config.address },
@@ -167,6 +167,23 @@ describe("preflight and exact calls", () => {
     await expect(write(pay)).rejects.toThrow(/minimum/);
     expect(send).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["paid", 1],
+    ["canceled", 2],
+    ["replaced", 3],
+    ["expired", 4],
+  ])(
+    "does not request payment when the invoice became %s after review",
+    async (_, status) => {
+      allowance = 100n;
+      expect(await simulate(config, connected, pay)).toBe(170000n);
+      chain.readInvoice.mockResolvedValue({ ...invoice, status });
+      await expect(write(pay)).rejects.toThrow(/no longer open/);
+      expect(send).not.toHaveBeenCalled();
+      expect(pending(config)).toEqual([]);
+    },
+  );
 
   it("does not prompt after a simulation error or wallet change", async () => {
     rpc.call.mockRejectedValueOnce(Error("simulation failed"));
@@ -214,6 +231,62 @@ describe("preflight and exact calls", () => {
 });
 
 describe("recovery", () => {
+  it("leaves the invoice unpaid and preserves allowance after a rejected payment", async () => {
+    allowance = 100n;
+    send.mockRejectedValueOnce({ code: 4001 });
+    await expect(write(pay)).rejects.toThrow(/Wallet request rejected/);
+    expect(pending(config)).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(chain.verifyReceipt).not.toHaveBeenCalled();
+    expect(await simulate(config, connected, pay)).toBe(170000n);
+  });
+
+  it("skips reconciliation while the wallet request owns the lock and reads the current journal once released", async () => {
+    const held = new Set<string>();
+    vi.stubGlobal("navigator", {
+      locks: {
+        async request<T>(
+          key: string,
+          options: { ifAvailable: boolean },
+          callback: (lock: Lock | null) => T,
+        ): Promise<Awaited<T>> {
+          expect(options.ifAvailable).toBe(true);
+          if (held.has(key)) return await callback(null);
+          held.add(key);
+          try {
+            return await callback({ name: key, mode: "exclusive" });
+          } finally {
+            held.delete(key);
+          }
+        },
+      },
+    });
+    let returnHash!: (value: typeof hash) => void;
+    send.mockReturnValueOnce(
+      new Promise<typeof hash>((resolve) => {
+        returnHash = resolve;
+      }),
+    );
+    const first = write(approve);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    const [beforeHash] = pending(config);
+    expect(beforeHash.hash).toBeUndefined();
+    allowance = 100n;
+    await expect(write(approve)).rejects.toThrow(
+      /wallet request is in progress/,
+    );
+    expect(await reconcile(config, beforeHash)).toEqual({ status: "checking" });
+    expect(pending(config)).toEqual([beforeHash]);
+    returnHash(hash);
+    const saved = await first;
+    expect(pending(config)).toEqual([saved]);
+    rpc.getTransactionReceipt.mockRejectedValueOnce(Error("RPC unavailable"));
+    expect(await reconcile(config, beforeHash)).toEqual({ status: "checking" });
+    expect(rpc.getTransactionReceipt).toHaveBeenCalledExactlyOnceWith({ hash });
+    expect(pending(config)).toEqual([saved]);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("fails closed on damaged storage and invalid action identity", async () => {
     connected = config.recipient;
     const action: Action = { kind: "create", terms };
@@ -276,8 +349,7 @@ describe("recovery", () => {
     expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
     allowance = 100n;
     expect(await reconcile(config, attempt)).toEqual({
-      status: "confirmed",
-      invoiceId: 10n,
+      status: "allowance-observed",
     });
     expect(pending(config)).toEqual([]);
     expect(send).toHaveBeenCalledTimes(1);

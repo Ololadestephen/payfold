@@ -40,11 +40,13 @@ export function useTransactions(config: Config) {
         setAttempt(undefined);
         if (outcome.status === "reverted")
           setMessage("Transaction reverted. Check your remaining allowance.");
-        else if ("terms" in item.action && outcome.invoiceId)
+        else if ("terms" in item.action && outcome.status === "confirmed")
           location.hash = invoiceLink(config, outcome.invoiceId);
         else if (item.action.kind === "approve")
           setMessage(
-            "Approval confirmed. Check the terms again before paying.",
+            outcome.status === "allowance-observed"
+              ? "Exact allowance found on chain. Review the invoice again before paying."
+              : "Approval confirmed. Check the terms again before paying.",
           );
         refresh();
       } catch (error) {
