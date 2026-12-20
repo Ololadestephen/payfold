@@ -400,10 +400,14 @@ function paymentLog(logs: readonly Log[], emitter: Address, id: bigint) {
   requireCheck(matches.length === 1, "Expected exactly one settlement event.");
   const log = matches[0];
   requireCheck(
-    !log.removed &&
+    log.removed === false &&
       log.topics.length === 4 &&
       log.transactionHash &&
-      log.logIndex !== null,
+      isHash(log.transactionHash) &&
+      log.transactionHash !== zeroHash &&
+      log.logIndex !== null &&
+      Number.isSafeInteger(log.logIndex) &&
+      log.logIndex >= 0,
     "Invalid settlement log.",
   );
   return log;
@@ -455,8 +459,12 @@ export async function verifyReceipt(
     invoice.status === 1 && blockNumber >= BigInt(config.deploymentBlock),
     "No confirmed payment.",
   );
-  const head = await client.getBlockNumber();
+  const { number: head, hash: headHash } = await client.getBlock();
   requireCheck(head >= blockNumber, "Waiting for local confirmation.");
+  requireCheck(
+    isHash(headHash) && headHash !== zeroHash,
+    "Invalid local head.",
+  );
   const [state, logs] = await Promise.all([
     readInvoice(config, id, head),
     client.getLogs({
@@ -482,6 +490,13 @@ export async function verifyReceipt(
     receipt,
     logs,
   });
+  // Re-read by height so a newly mined block can extend the chain without
+  // invalidating results, while a reorg during verification discards them.
+  const canonicalHead = await client.getBlock({ blockNumber: head });
+  requireCheck(
+    canonicalHead.number === head && canonicalHead.hash === headHash,
+    "Local chain changed during receipt verification. Recheck settlement.",
+  );
   return { hash, amounts };
 }
 
@@ -519,8 +534,12 @@ export function confirmedAmounts(
     receipt.status === "success" &&
       receipt.transactionHash === hash &&
       receipt.blockNumber === blockNumber &&
+      isHash(block.hash) &&
+      block.hash !== zeroHash &&
       block.hash === receipt.blockHash &&
       block.number === blockNumber &&
+      Number.isSafeInteger(receipt.transactionIndex) &&
+      receipt.transactionIndex >= 0 &&
       block.transactions[receipt.transactionIndex] === hash,
     "Payment receipt is not canonical.",
   );

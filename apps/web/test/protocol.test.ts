@@ -2,11 +2,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   encodeAbiParameters,
   encodeEventTopics,
+  keccak256,
   numberToHex,
+  padHex,
   zeroAddress,
   zeroHash,
   type Address,
+  type Block,
+  type Hex,
   type Log,
+  type TransactionReceipt,
 } from "viem";
 import { abi } from "../src/abi";
 import {
@@ -22,6 +27,11 @@ import {
   type Config,
   type Invoice,
 } from "../src/protocol";
+
+vi.mock("viem", async (importOriginal) => {
+  const original = await importOriginal<typeof import("viem")>();
+  return { ...original, keccak256: vi.fn(original.keccak256) };
+});
 
 const address = (n: number): Address => numberToHex(n, { size: 20 });
 const hash = (n: number) => numberToHex(n, { size: 32 });
@@ -99,7 +109,7 @@ function fixture(
       blockNumber: block.number,
       transactionHash,
       transactionIndex: 1,
-      status: "success" as const,
+      status: "success" as TransactionReceipt["status"],
       logs: [{ ...log }],
     },
   };
@@ -110,7 +120,102 @@ function fixture(
   };
 }
 
+function mockReceiptReads(
+  { evidence, invoice }: ReturnType<typeof fixture>,
+  reorg: boolean,
+) {
+  const factory = "0x8263E6DA770ee872c48A57E934Fc633f519205ab";
+  const implementation = "0x8a9a58A362e829E5fb4c2f6e206ae86093AcA5d5";
+  const bridge = "0xbD080eeF044a3E6226757487C5cef33568AfEfD6";
+  const head = { number: 106n, hash: hash(106) };
+  const proxyHash =
+    "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694";
+  const codeHashes = new Map<Address, Hex>([
+    [config.address, config.codeHash],
+    [
+      "0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7",
+      "0xb74617829f4458f3229b6d49d92c4eb3863905aeb46df139c4c8d2fb8819163b",
+    ],
+    [
+      factory,
+      "0x2838f71d9da34617ef2654f038f04bdcd519127e6d984f559be4c42c94f17247",
+    ],
+    [
+      compute,
+      keccak256(
+        `0x363d3d373d3d3d363d73${implementation.slice(2)}5af43d82803e903d91602b57fd5bf3`,
+      ),
+    ],
+    [
+      implementation,
+      "0x6023346f7b47727f5109add14f2021bf4a361e25295f0f2e5ca15e69cf56a437",
+    ],
+    [
+      "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+      "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+    ],
+    [
+      bridge,
+      "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd",
+    ],
+    ...assets.map(({ address }): [Address, Hex] => [address, proxyHash]),
+  ]);
+  // Stand-ins for pinned code keep this test independent of RPC availability.
+  vi.mocked(keccak256).mockImplementation((bytes) => {
+    const digest = codeHashes.get(bytes as Address);
+    if (!digest) throw Error("Unexpected code lookup");
+    return digest;
+  });
+  vi.spyOn(client, "getCode").mockImplementation(
+    async ({ address }) => address,
+  );
+  vi.spyOn(client, "getChainId").mockResolvedValue(31337);
+  vi.spyOn(client, "getStorageAt").mockResolvedValue(
+    padHex("0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E"),
+  );
+  vi.spyOn(client, "getBlock").mockImplementation(async (params) => {
+    if (!params) return head as Block;
+    switch (params.blockNumber) {
+      case 100n:
+        return { number: 100n, hash: config.genesisHash } as Block;
+      case 105n:
+        return evidence.block as Block;
+      case 106n:
+        return { ...head, hash: reorg ? hash(109) : head.hash } as Block;
+      default:
+        throw Error("Unexpected block lookup");
+    }
+  });
+  vi.spyOn(client, "getTransactionReceipt").mockResolvedValue(
+    evidence.receipt as TransactionReceipt,
+  );
+  vi.spyOn(client, "getLogs").mockResolvedValue(evidence.logs);
+  const values = {
+    get: factory,
+    factory,
+    isComposite: true,
+    assets: legs,
+    claimMask: 0n,
+    owner: "0xce4Ceced412aA9359840C7D52bbD99827a5d42b9",
+    getInvoice: invoice,
+  };
+  vi.spyOn(client, "readContract").mockImplementation(
+    async ({ address, functionName }) => {
+      if (functionName === "implementation")
+        return address === factory ? implementation : bridge;
+      if (functionName === "decimals")
+        return (
+          assets.find((asset) => asset.address === address)?.decimals ?? 18
+        );
+      if (functionName in values)
+        return values[functionName as keyof typeof values];
+      throw Error(`Unexpected read: ${functionName}`);
+    },
+  );
+}
+
 afterEach(() => {
+  vi.mocked(keccak256).mockReset();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -156,8 +261,39 @@ it("rejects open invoices or a settlement above local head", async () => {
   await expect(
     verifyReceipt(config, id, { ...invoice, status: 0 }),
   ).rejects.toThrow("No confirmed payment");
-  vi.spyOn(client, "getBlockNumber").mockResolvedValue(104n);
+  vi.spyOn(client, "getBlock").mockResolvedValue({
+    number: 104n,
+    hash: hash(18),
+  } as Block);
   await expect(verifyReceipt(config, id, invoice)).rejects.toThrow("Waiting");
+});
+
+it("reports an unavailable RPC without returning a verified settlement", async () => {
+  const { invoice } = fixture();
+  const evidenceLookup = vi.spyOn(client, "getLogs");
+  vi.spyOn(client, "getBlock").mockRejectedValue(new Error("RPC offline"));
+  await expect(verifyReceipt(config, id, invoice)).rejects.toThrow(
+    "RPC offline",
+  );
+  expect(evidenceLookup).not.toHaveBeenCalled();
+});
+
+it("rechecks the original local head after reading settlement evidence", async () => {
+  const payment = fixture();
+  mockReceiptReads(payment, false);
+  await expect(verifyReceipt(config, id, payment.invoice)).resolves.toEqual({
+    hash: payment.evidence.receipt.transactionHash,
+    amounts: floors,
+  });
+  expect(client.getBlock).toHaveBeenLastCalledWith({ blockNumber: 106n });
+});
+
+it("withholds an otherwise matching receipt when its verification head is reorganized", async () => {
+  const payment = fixture();
+  mockReceiptReads(payment, true);
+  await expect(verifyReceipt(config, id, payment.invoice)).rejects.toThrow(
+    "Local chain changed during receipt verification.",
+  );
 });
 
 it("compares exact shares and all underlying quantities with their terms", () => {
@@ -204,6 +340,36 @@ it("withholds delivery after a reorg or a reverted transaction", () => {
   block.hash = hash(100);
   expect(check).toThrow();
 });
+
+it("rejects inconsistent receipt and log metadata", () => {
+  const { evidence, check } = fixture();
+  const { receipt } = evidence;
+  const log = evidence.logs[0];
+  for (const change of [
+    { blockHash: hash(504) },
+    { blockNumber: 106n },
+    { transactionHash: hash(18) },
+    { transactionIndex: 0 },
+    { logIndex: 8 },
+    { removed: true },
+  ]) {
+    receipt.logs = [{ ...log, ...change }];
+    expect(check).toThrow();
+  }
+  receipt.logs = [log];
+  receipt.transactionIndex = 0;
+  expect(check).toThrow("not canonical");
+});
+
+it.each([-1, 3.5])(
+  "rejects malformed log index %s in both sources",
+  (logIndex) => {
+    const { evidence, check } = fixture();
+    evidence.logs[0].logIndex = logIndex;
+    evidence.receipt.logs[0].logIndex = logIndex;
+    expect(check).toThrow("Invalid settlement log");
+  },
+);
 
 it("rejects a different payer, recipient, invoice ID or amount", () => {
   const { evidence, invoice } = fixture();
