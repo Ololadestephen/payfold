@@ -153,10 +153,9 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
     terms: Terms;
     gas: bigint;
     quote?: Quote;
-    recipient: string;
+    account: Account;
   }>();
-  const review =
-    prepared?.recipient === account?.address ? prepared : undefined;
+  const review = prepared?.account === account ? prepared : undefined;
   useEffect(() => setReview(undefined), [account]);
   const action = (terms: Terms) =>
     id
@@ -199,7 +198,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
         expiresAt: block.timestamp + BigInt(days) * 86400n,
       };
       const gas = await simulate(config, recipient, action(terms));
-      setReview({ terms, gas, quote, recipient });
+      setReview({ terms, gas, quote, account });
     } catch (e) {
       setError(explain(e));
     } finally {

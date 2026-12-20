@@ -156,7 +156,7 @@ export function Delivery({
   return (
     <div className="delivery">
       <div className="row">
-        <h2>{paid ? "Recipient received" : "Recipient receives at least"}</h2>
+        <h2>{paid ? "Recipient received" : "Required delivery"}</h2>
         <span className="block">
           <Box size={14} />
           Block {block.toLocaleString("en-US")}

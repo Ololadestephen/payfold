@@ -230,7 +230,7 @@ export function InvoiceCard(props: Props) {
           />
         ) : (
           <div className="row">
-            <h2>{paid ? "Recipient received" : "Recipient receives"}</h2>
+            <h2>{paid ? "Recipient received" : "Shares requested"}</h2>
             <strong>
               {display(receipt?.amounts[0] ?? terms.shares)} Compute
             </strong>
