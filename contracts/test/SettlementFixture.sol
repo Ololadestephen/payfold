@@ -37,6 +37,21 @@ contract MockComposite is ERC20 {
         return legs;
     }
 
+    function redeem(uint256 shares, address to, uint256 skipMask, uint256[] calldata floors)
+        external
+        virtual
+        returns (uint256[] memory amounts)
+    {
+        require(skipMask == 0 && floors.length == legs.length);
+        _burn(msg.sender, shares);
+        amounts = new uint256[](legs.length);
+        for (uint256 i; i < legs.length; ++i) {
+            require(shares >= floors[i], "below floor");
+            MockAsset(legs[i]).mint(to, shares);
+            amounts[i] = shares;
+        }
+    }
+
     function fund(address account, uint256 amount) external {
         _mint(account, amount);
     }

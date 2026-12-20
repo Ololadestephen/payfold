@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 
 // Montra ABI subset verified on the pinned Elysium fork.
@@ -10,12 +12,17 @@ interface ICompositeFactory {
 }
 
 interface IComposite {
+    function redeem(uint256 shares, address to, uint256 skipMask, uint256[] calldata minOut)
+        external
+        returns (uint256[] memory);
     function factory() external view returns (address);
     function assets() external view returns (address[] memory);
 }
 
 /// @notice Recipient-issued invoices for one reviewed Montra basket. No owner or upgrade path.
 contract SplitSettlementV1 is ReentrancyGuardTransient {
+    using SafeERC20 for IERC20;
+
     uint8 private constant SHARES = 0;
     uint8 private constant UNDERLYING = 1;
 
@@ -63,6 +70,22 @@ contract SplitSettlementV1 is ReentrancyGuardTransient {
     error UnauthorizedRecipient();
     error SelfPayment();
     error AssetOrderChanged();
+    error UnexpectedPayer();
+    error ShareAmountMismatch();
+    error RedemptionLengthMismatch(uint256 expected, uint256 actual);
+    error RedemptionResultMismatch(uint256 index);
+    error PayoutBelowMinimum(uint256 index, uint256 minimum, uint256 actual);
+    error ShareResidue();
+
+    event InvoicePaid(
+        uint256 indexed id,
+        address indexed payer,
+        address indexed recipient,
+        uint8 mode,
+        uint256 shares,
+        address[] assets,
+        uint256[] amounts
+    );
 
     event InvoiceCreated(
         uint256 indexed id,
@@ -149,6 +172,78 @@ contract SplitSettlementV1 is ReentrancyGuardTransient {
         old.status = Status.Replaced;
         old.successor = newId;
         emit InvoiceReplaced(oldId, newId, msg.sender);
+    }
+
+    /// @notice Spend the caller's shares against the stored terms. Approval is a separate action.
+    function pay(uint256 id) external nonReentrant {
+        Invoice storage invoice = _open(id);
+        InvoiceTerms storage terms = invoice.terms;
+        address recipient = invoice.recipient;
+        if (recipient == msg.sender) revert SelfPayment();
+        if (terms.expectedPayer != address(0) && terms.expectedPayer != msg.sender) revert UnexpectedPayer();
+
+        address[] memory assets = _checkedAssets();
+        bool keepShares = terms.mode == SHARES;
+        if (keepShares) {
+            assets = new address[](1);
+            assets[0] = SUPPORTED;
+        }
+        IERC20 token = IERC20(SUPPORTED);
+        uint256 shares = terms.shares;
+        uint256 payerBefore = token.balanceOf(msg.sender);
+        uint256 opening = token.balanceOf(address(this));
+        uint256[] memory balances = _balances(assets, recipient);
+
+        // A failed transfer, redemption or postcondition rolls back all three fields.
+        invoice.status = Status.Paid;
+        invoice.paidBy = msg.sender;
+        invoice.settlementBlock = block.number;
+
+        uint256[] memory delivered;
+        if (keepShares) {
+            token.safeTransferFrom(msg.sender, recipient, shares);
+            delivered = _balances(assets, recipient);
+            if (!_exactIncrease(balances[0], delivered[0], shares)) revert ShareAmountMismatch();
+            delivered[0] -= balances[0];
+        } else {
+            token.safeTransferFrom(msg.sender, address(this), shares);
+            if (!_exactIncrease(opening, token.balanceOf(address(this)), shares)) revert ShareAmountMismatch();
+            delivered = _redeem(invoice, assets, balances);
+        }
+
+        uint256 payerAfter = token.balanceOf(msg.sender);
+        if (payerAfter > payerBefore || payerBefore - payerAfter != shares) revert ShareAmountMismatch();
+        if (token.balanceOf(address(this)) != opening) revert ShareResidue();
+        emit InvoicePaid(id, msg.sender, recipient, terms.mode, shares, assets, delivered);
+    }
+
+    function _exactIncrease(uint256 beforeBalance, uint256 afterBalance, uint256 amount) private pure returns (bool) {
+        return afterBalance >= beforeBalance && afterBalance - beforeBalance == amount;
+    }
+
+    function _balances(address[] memory assets, address recipient) private view returns (uint256[] memory values) {
+        values = new uint256[](assets.length);
+        for (uint256 i; i < assets.length; ++i) {
+            values[i] = IERC20(assets[i]).balanceOf(recipient);
+        }
+    }
+
+    function _redeem(Invoice storage invoice, address[] memory assets, uint256[] memory beforeBalances)
+        private
+        returns (uint256[] memory delivered)
+    {
+        uint256[] memory floors = invoice.terms.minimumOut;
+        uint256[] memory reported = IComposite(SUPPORTED).redeem(invoice.terms.shares, invoice.recipient, 0, floors);
+        if (reported.length != assets.length) revert RedemptionLengthMismatch(assets.length, reported.length);
+
+        // Montra measures amounts leaving the basket. Independently measure arrival.
+        delivered = _balances(assets, invoice.recipient);
+        for (uint256 i; i < assets.length; ++i) {
+            uint256 credit = delivered[i] > beforeBalances[i] ? delivered[i] - beforeBalances[i] : 0;
+            if (credit < floors[i]) revert PayoutBelowMinimum(i, floors[i], credit);
+            if (credit != reported[i]) revert RedemptionResultMismatch(i);
+            delivered[i] = credit;
+        }
     }
 
     function _open(uint256 id) private view returns (Invoice storage invoice) {
