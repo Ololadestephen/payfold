@@ -3,6 +3,16 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+case "${1:-all}" in
+    all) suite='test/Compute*.t.sol' ;;
+    identity) suite='test/ComputeIdentity.t.sol' ;;
+    *) echo "Usage: $0 [identity|all]" >&2; exit 2 ;;
+esac
+if (( $# > 1 )); then
+    echo "Unexpected arguments" >&2
+    exit 2
+fi
+
 rpc=https://rpc.elysium.kinetiq.xyz
 block=28273272
 expected=0x34ef76d566e51edacbfc9b4dad7be3bae964ddde3d6f1f14c2349474da957a44
@@ -16,4 +26,4 @@ fi
 
 forge test --fork-url "$rpc" --fork-block-number "$block" \
     --compute-units-per-second 80 --fork-retries 4 --fork-retry-backoff 2000 \
-    --match-path 'test/Compute*.t.sol' -vv "$@"
+    --no-storage-caching --match-path "$suite" -vv
