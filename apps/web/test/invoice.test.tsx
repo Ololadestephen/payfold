@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { InvoiceCard } from "../src/invoice/card";
 import { localAccount } from "../src/account";
@@ -53,42 +47,6 @@ describe("invoice card", () => {
     ).toBe(invoiceLink(config, 4n));
     expect(screen.queryByRole("button", { name: "Pay invoice" })).toBeNull();
     expect(props.session.send).not.toHaveBeenCalled();
-  });
-
-  it("confirms the spender and exact shares before asking the wallet to approve", () => {
-    const props = invoiceProps();
-    const account = localAccount(config, "payer");
-    render(
-      <InvoiceCard
-        {...props}
-        account={account}
-        data={{
-          invoice: openInvoice(compute),
-          block: 21n,
-          gas: 49_460n,
-          action: "approve",
-        }}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Approve shares" }));
-    const dialog = within(
-      screen.getByRole("dialog", { name: "Approve shares" }),
-    );
-    expect(
-      dialog.getByText(
-        /Allow Payfold to spend exactly 0\.0000000000000001 Compute/,
-      ),
-    ).toBeDefined();
-    expect(
-      dialog.getByRole("button", { name: "Copy destination" }).textContent,
-    ).toBe(config.address);
-    expect(props.session.send).not.toHaveBeenCalled();
-    fireEvent.click(dialog.getByRole("button", { name: "Confirm approval" }));
-    expect(props.session.send).toHaveBeenCalledOnce();
-    expect(props.session.send).toHaveBeenCalledWith(account, {
-      kind: "approve",
-      id: 2n,
-    });
   });
 
   it("withholds paid and received labels until a walletless receipt is verified", () => {

@@ -43,25 +43,32 @@ async function readQuote(config: Config, text: string): Promise<Quote> {
   return { shares, at, estimates };
 }
 
+function watchQuote(
+  config: Config,
+  text: string,
+  onResult: (estimate: Estimate) => void,
+) {
+  let retired = false;
+  const timer = setTimeout(load, 300);
+  async function load() {
+    try {
+      const quote = await readQuote(config, text);
+      if (!retired) onResult({ quote });
+    } catch (error) {
+      if (!retired) onResult({ error: explain(error) });
+    }
+  }
+  return () => {
+    clearTimeout(timer);
+    retired = true;
+  };
+}
+
 function useQuote(config: Config, text: string, mode: number) {
   const [estimate, setEstimate] = useState<Estimate>({});
   useEffect(() => {
     setEstimate({});
-    if (!text || !mode) return;
-    let retired = false;
-    const timer = setTimeout(load, 300);
-    async function load() {
-      try {
-        const quote = await readQuote(config, text);
-        if (!retired) setEstimate({ quote });
-      } catch (e) {
-        if (!retired) setEstimate({ error: explain(e) });
-      }
-    }
-    return () => {
-      clearTimeout(timer);
-      retired = true;
-    };
+    if (text && mode) return watchQuote(config, text, setEstimate);
   }, [text, config, mode]);
   return estimate;
 }

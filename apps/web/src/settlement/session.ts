@@ -42,9 +42,32 @@ export function recoveryFeedback(
   return {};
 }
 
+function useRecovery(
+  config: Config,
+  account: Address | undefined,
+  locked: { current: boolean },
+  onResolve: (result: Extract<SessionRecovery, { status: "resolved" }>) => void,
+) {
+  const [notice, setNotice] = useState<Notice>();
+  useEffect(() => {
+    const onResult = (result: SessionRecovery) => {
+      if (result.status === "pending") return;
+      setNotice(undefined);
+      if (result.status === "resolved") onResolve(result);
+    };
+    return monitorRecovery(config, account, () => locked.current, {
+      pending: (route, attempt) =>
+        setNotice({ scope: account ?? route, attempt }),
+      result: onResult,
+      error: (route, error) =>
+        setNotice({ scope: account ?? route, warning: explain(error) }),
+    });
+  }, [config, account, locked, onResolve]);
+  return { notice, setNotice };
+}
+
 export function useTransactions(config: Config, account?: Address) {
   const [revision, setRevision] = useState(0);
-  const [notice, setNotice] = useState<Notice>();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; link?: string }>({
     message: "",
@@ -56,29 +79,20 @@ export function useTransactions(config: Config, account?: Address) {
     (message: string) => setFeedback({ message }),
     [],
   );
-  useEffect(
-    () =>
-      monitorRecovery(config, account, () => lock.current, {
-        pending: (route, attempt) =>
-          setNotice({ scope: account ?? route, attempt }),
-        result: (result) => {
-          if (result.status === "pending") return;
-          setNotice(undefined);
-          if (result.status === "idle") return;
-          const { message, link, navigate } = recoveryFeedback(
-            config,
-            result,
-            location.hash,
-          );
-          if (navigate) location.hash = navigate;
-          else if (message) setFeedback({ message, link });
-          refresh();
-        },
-        error: (route, error) =>
-          setNotice({ scope: account ?? route, warning: explain(error) }),
-      }),
-    [config, account, refresh],
+  const onResolve = useCallback(
+    (result: Extract<SessionRecovery, { status: "resolved" }>) => {
+      const { message, link, navigate } = recoveryFeedback(
+        config,
+        result,
+        location.hash,
+      );
+      if (navigate) location.hash = navigate;
+      else if (message) setFeedback({ message, link });
+      refresh();
+    },
+    [config, refresh],
   );
+  const { notice, setNotice } = useRecovery(config, account, lock, onResolve);
   const { attempt, warning } = notice?.scope === scope ? notice : {};
 
   async function send(signer: Account, action: Action) {
