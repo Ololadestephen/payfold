@@ -18,11 +18,20 @@ interface Beacon {
 }
 
 interface Token {
+    function balanceOf(address account) external view returns (uint256);
+    function approve(address spender, uint256 amount) external returns (bool);
+    function allowance(address owner, address spender) external view returns (uint256);
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
     function decimals() external view returns (uint8);
     function symbol() external view returns (string memory);
 }
 
 interface Composite is Token {
+    error UnderMin(address asset, uint256 amount, uint256 min);
+
+    function redeem(uint256 shares, address to, uint256 skipMask, uint256[] calldata minOut)
+        external
+        returns (uint256[] memory);
     function factory() external view returns (address);
     function name() external view returns (string memory);
     function totalSupply() external view returns (uint256);
@@ -32,6 +41,8 @@ interface Composite is Token {
 }
 
 interface ForkVm {
+    function prank(address sender) external;
+    function expectRevert(bytes calldata reason) external;
     function load(address target, bytes32 slot) external view returns (bytes32);
 }
 
