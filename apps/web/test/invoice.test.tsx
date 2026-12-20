@@ -117,7 +117,7 @@ describe("invoice card", () => {
         data={{
           invoice,
           block: 21n,
-          receipt: { hash: config.genesisHash, amounts: [100n] },
+          receipt: { hash: config.deploymentBlockHash, amounts: [100n] },
         }}
       />,
     );
@@ -125,7 +125,7 @@ describe("invoice card", () => {
     expect(screen.getByText("Recipient received")).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Copy transaction hash" }).textContent,
-    ).toBe(config.genesisHash);
+    ).toBe(config.deploymentBlockHash);
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
   });
 });

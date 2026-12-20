@@ -103,7 +103,7 @@ export function useInvoice(
   account: Address | undefined,
   revision: number,
 ) {
-  const key = [config.genesisHash, id, account, revision].join(":");
+  const key = [config.deploymentBlockHash, id, account, revision].join(":");
   const [result, setResult] = useState<ReadState>();
   useEffect(() => {
     if (!id) return;

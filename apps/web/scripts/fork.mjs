@@ -219,7 +219,7 @@ async function initialize({ abi, bytecode }) {
     recipient,
     payer,
     invoiceId,
-    genesisHash: deployment.blockHash,
+    deploymentBlockHash: deployment.blockHash,
     deploymentBlock: deployment.blockNumber.toString(),
   };
   await mkdir(publicDir, { recursive: true });

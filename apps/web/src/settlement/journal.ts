@@ -18,7 +18,7 @@ import {
 } from "./actions";
 
 export function attemptScope(config: Config) {
-  return `payfold:${LOCAL_CHAIN_ID}:${config.genesisHash}:${config.address}:`;
+  return `payfold:${LOCAL_CHAIN_ID}:${config.deploymentBlockHash}:${config.address}:`;
 }
 
 function accountKey(scope: string, account: Address) {

@@ -22,7 +22,7 @@ vi.mock("../src/network/protocol", async (actual) => ({
 }));
 vi.mock("../src/settlement/transactions", () => ({ simulate: rpc.simulate }));
 
-const head = { number: 10n, hash: config.genesisHash };
+const head = { number: 10n, hash: config.deploymentBlockHash };
 const open = openInvoice(compute);
 
 beforeEach(() => {

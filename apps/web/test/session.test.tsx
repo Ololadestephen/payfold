@@ -28,7 +28,7 @@ const config: Config = {
   recipient: "0x3333333333333333333333333333333333333333",
   payer: "0x4444444444444444444444444444444444444444",
   codeHash: numberToHex(1, { size: 32 }),
-  genesisHash: numberToHex(2, { size: 32 }),
+  deploymentBlockHash: numberToHex(2, { size: 32 }),
   invoiceId: "10",
   deploymentBlock: "2",
 };

@@ -46,7 +46,7 @@ const config: Config = {
   recipient: "0x3333333333333333333333333333333333333333",
   payer: "0x4444444444444444444444444444444444444444",
   codeHash: numberToHex(1, { size: 32 }),
-  genesisHash: numberToHex(2, { size: 32 }),
+  deploymentBlockHash: numberToHex(2, { size: 32 }),
   invoiceId: "10",
   deploymentBlock: "2",
 };
@@ -84,7 +84,7 @@ const wallet = {
       case "eth_accounts":
         return [connected];
       case "eth_getBlockByNumber":
-        return { hash: config.genesisHash };
+        return { hash: config.deploymentBlockHash };
       case "eth_sendTransaction":
         return send(params[0]);
       default:
@@ -165,7 +165,7 @@ describe("preflight and exact calls", () => {
     });
     expect(readAttempt(config, connected)).toEqual(attempt);
     expect(
-      readAttempt({ ...config, genesisHash: hash }, connected),
+      readAttempt({ ...config, deploymentBlockHash: hash }, connected),
     ).toBeUndefined();
     await expect(write(approve)).rejects.toThrow(/earlier/);
     expect(send).toHaveBeenCalledTimes(1);
@@ -221,7 +221,7 @@ describe("preflight and exact calls", () => {
   it("refuses a different fork before prompting", async () => {
     await expect(
       submit(
-        { ...config, genesisHash: hash },
+        { ...config, deploymentBlockHash: hash },
         wallet,
         connected,
         approve,
@@ -442,7 +442,7 @@ describe("recovery", () => {
       value: 0n,
     });
     rpc.getBlock
-      .mockResolvedValueOnce({ hash: config.genesisHash })
+      .mockResolvedValueOnce({ hash: config.deploymentBlockHash })
       .mockResolvedValue({ hash, transactions: [hash] });
     chain.readInvoice.mockResolvedValue({
       ...invoice,

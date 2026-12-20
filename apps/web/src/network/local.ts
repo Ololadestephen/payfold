@@ -19,7 +19,7 @@ export type Config = {
   recipient: Address;
   payer: Address;
   invoiceId: string;
-  genesisHash: Hex;
+  deploymentBlockHash: Hex;
   deploymentBlock: string;
 };
 export const LOCAL_CHAIN_ID = foundry.id;
@@ -70,12 +70,14 @@ export async function loadConfig(): Promise<Config> {
     "Local fork configuration unavailable.",
   );
   const data: Record<string, unknown> = await response.json();
+  // Accept the previous generated session format until the next local restart.
+  const deploymentBlockHash = data?.deploymentBlockHash ?? data?.genesisHash;
   requireCheck(
     data &&
       data.codeHash === settlementHash &&
-      typeof data.genesisHash === "string" &&
-      isHash(data.genesisHash) &&
-      data.genesisHash !== zeroHash,
+      typeof deploymentBlockHash === "string" &&
+      isHash(deploymentBlockHash) &&
+      deploymentBlockHash !== zeroHash,
     "Unrecognized local deployment.",
   );
   requireCheck(
@@ -95,7 +97,7 @@ export async function loadConfig(): Promise<Config> {
     recipient,
     payer,
     invoiceId: data.invoiceId,
-    genesisHash: data.genesisHash,
+    deploymentBlockHash,
     deploymentBlock: data.deploymentBlock,
   };
 }
@@ -133,7 +135,7 @@ export async function checkLocalDeployment(
     checkCode(config.address, settlementHash, blockNumber),
   ]);
   requireCheck(
-    deployment.hash === config.genesisHash,
+    deployment.hash === config.deploymentBlockHash,
     "Local fork changed. Reload the current invoice link.",
   );
 }

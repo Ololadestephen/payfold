@@ -4,7 +4,7 @@ export const config: Config = {
   address: "0x0000000000000000000000000000000000000001",
   recipient: "0x0000000000000000000000000000000000000002",
   payer: "0x0000000000000000000000000000000000000003",
-  genesisHash:
+  deploymentBlockHash:
     "0x1111111111111111111111111111111111111111111111111111111111111111",
   codeHash:
     "0xa12d25add37566a9ca568fb90ef8c26d42d06ddff8e1a176537873efe694dee8",
@@ -20,7 +20,7 @@ export function openInvoice(composite: Invoice["terms"]["composite"]): Invoice {
       shares: 100n,
       expectedPayer: config.payer,
       expiresAt: 1000n,
-      clientRef: config.genesisHash,
+      clientRef: config.deploymentBlockHash,
       mode: 0,
       minimumOut: [],
     },

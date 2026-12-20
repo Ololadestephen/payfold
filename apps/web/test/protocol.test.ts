@@ -42,7 +42,7 @@ const config: Config = {
   recipient: address(3),
   codeHash:
     "0xa12d25add37566a9ca568fb90ef8c26d42d06ddff8e1a176537873efe694dee8",
-  genesisHash: hash(9),
+  deploymentBlockHash: hash(9),
   invoiceId: "12",
   deploymentBlock: "100",
 };
@@ -178,7 +178,7 @@ function mockReceiptReads(
     if (!params) return head as Block;
     switch (params.blockNumber) {
       case 100n:
-        return { number: 100n, hash: config.genesisHash } as Block;
+        return { number: 100n, hash: config.deploymentBlockHash } as Block;
       case 105n:
         return evidence.block as Block;
       case 106n:
@@ -246,7 +246,7 @@ it("blocks wrong-chain reads before checking contract addresses", async () => {
 it("rejects a fork that no longer contains the configured deployment", async () => {
   mockReceiptReads(fixture(), false);
   await expect(
-    checkChain({ ...config, genesisHash: hash(77) }, 105n),
+    checkChain({ ...config, deploymentBlockHash: hash(77) }, 105n),
   ).rejects.toThrow("Local fork changed");
 });
 

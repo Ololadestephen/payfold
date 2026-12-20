@@ -3,7 +3,7 @@ import { LOCAL_CHAIN_ID } from "./network/local";
 import type { Config } from "./network/protocol";
 
 export function invoiceLink(config: Config, id: bigint) {
-  return `#/invoice/${LOCAL_CHAIN_ID}/${config.address}/${config.genesisHash}/${id}`;
+  return `#/invoice/${LOCAL_CHAIN_ID}/${config.address}/${config.deploymentBlockHash}/${id}`;
 }
 
 export type Route =
@@ -20,7 +20,7 @@ export function routeFor(config: Config, hash: string): Route {
     !match ||
     match[1] !== String(LOCAL_CHAIN_ID) ||
     match[2].toLowerCase() !== config.address.toLowerCase() ||
-    match[3] !== config.genesisHash ||
+    match[3] !== config.deploymentBlockHash ||
     BigInt(match[4]) > maxUint256
   )
     return { page: "invalid" };

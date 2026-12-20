@@ -171,7 +171,7 @@ async function checkWallet(
   ]);
   if (
     Number(chainId) !== LOCAL_CHAIN_ID ||
-    deployment?.hash !== config.genesisHash
+    deployment?.hash !== config.deploymentBlockHash
   )
     throw Error("Select this local Anvil fork.");
   if (!accounts[0] || !isAddressEqual(accounts[0], account))

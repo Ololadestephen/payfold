@@ -85,7 +85,7 @@ export async function connectBrowser(config: Config): Promise<Account> {
     method: "eth_getBlockByNumber",
     params: [`0x${BigInt(config.deploymentBlock).toString(16)}`, false],
   });
-  if (block?.hash !== config.genesisHash)
+  if (block?.hash !== config.deploymentBlockHash)
     throw Error("Wrong deployment. Select this local Anvil session.");
   return {
     address: getAddress(account),

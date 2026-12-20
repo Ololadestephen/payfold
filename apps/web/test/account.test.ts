@@ -25,7 +25,7 @@ describe("wallet connection", () => {
       .mockResolvedValueOnce({ hash: config.codeHash })
       .mockResolvedValueOnce([config.payer])
       .mockResolvedValueOnce(LOCAL_CHAIN_ID)
-      .mockResolvedValueOnce({ hash: config.genesisHash });
+      .mockResolvedValueOnce({ hash: config.deploymentBlockHash });
     vi.stubGlobal("ethereum", { request });
     await expect(connectBrowser(config)).rejects.toThrow(/Wrong network/);
     expect(request).toHaveBeenCalledTimes(2);

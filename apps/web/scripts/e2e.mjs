@@ -15,9 +15,13 @@ const rpc = createPublicClient({
   transport: http("http://127.0.0.1:8547", { retryCount: 0 }),
   cacheTime: 0,
 });
-const config = JSON.parse(
+const forkConfig = JSON.parse(
   await readFile(new URL("../public/local.json", import.meta.url)),
 );
+const config = {
+  ...forkConfig,
+  deploymentBlockHash: forkConfig.deploymentBlockHash ?? forkConfig.genesisHash,
+};
 const compute = "0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1";
 const legs = [
   "0x11265018bF2d5a99fb71EFaE73aD670203C1dF44",
@@ -30,7 +34,7 @@ assert.equal(await rpc.getChainId(), 31337);
 assert.match(await rpc.request({ method: "web3_clientVersion" }), /^anvil\//i);
 assert.equal(
   (await rpc.getBlock({ blockNumber: BigInt(config.deploymentBlock) })).hash,
-  config.genesisHash,
+  config.deploymentBlockHash,
 );
 assert(
   isAddressEqual(
@@ -198,7 +202,7 @@ async function rejectedApproval(link) {
   const p = await page();
   const before = await balances();
   // Mock only the extension boundary. Invoice state and simulation use Anvil.
-  await p.addInitScript(({ payer, genesisHash }) => {
+  await p.addInitScript(({ payer, deploymentBlockHash }) => {
     window.prompts = 0;
     window.network = "0x1";
     window.ethereum = {
@@ -212,7 +216,7 @@ async function rejectedApproval(link) {
           case "eth_chainId":
             return window.network;
           case "eth_getBlockByNumber":
-            return { hash: genesisHash };
+            return { hash: deploymentBlockHash };
           case "eth_sendTransaction":
             window.prompts++;
             throw Object.assign(Error("Rejected"), { code: 4001 });
