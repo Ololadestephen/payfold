@@ -74,6 +74,25 @@ contract InvoicePaymentTest is SettlementFixture {
         require(basket.allowance(empty, address(app)) == 100 && app.getInvoice(id).status == S.Status.Open);
     }
 
+    function testExactBalanceAndPermanentReferenceAfterPaymentOrExpiry() public {
+        S.InvoiceTerms memory full = terms(0, 1);
+        full.shares = basket.balanceOf(PAYER);
+        uint256 id = app.createInvoice(full);
+        approve(full.shares);
+        VM.prank(PAYER);
+        app.pay(id);
+        require(basket.balanceOf(PAYER) == 0 && basket.balanceOf(address(this)) == full.shares);
+        VM.expectRevert(S.DuplicateClientRef.selector);
+        app.createInvoice(full);
+
+        S.InvoiceTerms memory expired = terms(1, 2);
+        app.createInvoice(expired);
+        VM.warp(expired.expiresAt);
+        expired.expiresAt += 1 days;
+        VM.expectRevert(S.DuplicateClientRef.selector);
+        app.createInvoice(expired);
+    }
+
     function testPayWinsRace() public {
         uint256 id = app.createInvoice(terms(0, 1));
         approve(100);

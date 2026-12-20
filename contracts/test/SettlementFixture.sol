@@ -6,6 +6,8 @@ import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
 
 interface TestVm {
+    function snapshotState() external returns (uint256);
+    function revertToState(uint256 snapshot) external returns (bool);
     function prank(address sender) external;
     function warp(uint256 timestamp) external;
     function roll(uint256 height) external;

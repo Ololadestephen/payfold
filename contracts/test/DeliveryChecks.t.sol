@@ -7,6 +7,8 @@ import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
 import {SettlementFixture, MockComposite, MockAsset, MockFactory} from "./SettlementFixture.sol";
 
 enum Fault {
+    None,
+    LowerOutput,
     ShortCredit,
     ShortReport,
     LongReport,
@@ -58,9 +60,10 @@ contract FaultyComposite is MockComposite {
         _burn(msg.sender, failure == Fault.Residue ? shares - 1 : shares);
         amounts = new uint256[](legs.length);
         for (uint256 i; i < legs.length; ++i) {
-            uint256 credit = failure == Fault.ShortCredit && i == 1 ? shares - 1 : shares;
+            bool reduced = failure == Fault.ShortCredit || failure == Fault.LowerOutput;
+            uint256 credit = reduced && i == 1 ? shares - 1 : shares;
             MockAsset(legs[i]).mint(to, credit);
-            amounts[i] = shares;
+            amounts[i] = failure == Fault.LowerOutput ? credit : shares;
         }
         if (failure == Fault.ShortReport) --amounts[1];
         if (failure == Fault.LongReport) ++amounts[1];
@@ -84,6 +87,19 @@ contract DeliveryChecksTest is SettlementFixture {
         S.InvoiceTerms memory request = terms(1, 2);
         request.minimumOut[1] = 98;
         assetsId = app.createInvoice(request);
+    }
+
+    function testSuccessfulSimulationCannotBypassLaterFloorFailure() public {
+        uint256 id = app.createInvoice(terms(1, 3));
+        uint256 snapshot = VM.snapshotState();
+        VM.prank(PAYER);
+        app.pay(id);
+        require(app.getInvoice(id).status == S.Status.Paid);
+        require(VM.revertToState(snapshot));
+        VM.roll(block.number + 1);
+        // The basket now reports and delivers 99. The agreed minimum is still 100.
+        checkFailure(id, Fault.LowerOutput, abi.encodeWithSelector(S.PayoutBelowMinimum.selector, 1, 100, 99));
+        require(app.getInvoice(id).terms.minimumOut[1] == 100);
     }
 
     function testShortCreditComparedToFloorAndReturnIndependently() public {
