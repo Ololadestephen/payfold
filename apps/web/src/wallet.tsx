@@ -1,0 +1,76 @@
+import { useState } from "react";
+import { Wallet, UserRound, ArrowUpRight } from "lucide-react";
+import {
+  connectBrowser,
+  injected,
+  localAccount,
+  type Account,
+} from "./account";
+import { Modal, short } from "./ui";
+import type { Config } from "./protocol";
+import { explain } from "./useInvoice";
+export function WalletPicker({
+  config,
+  account,
+  onChange,
+  close,
+}: {
+  config: Config;
+  account?: Account;
+  onChange: (account?: Account) => void;
+  close: () => void;
+}) {
+  const [error, setError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  async function browser() {
+    setConnecting(true);
+    try {
+      onChange(await connectBrowser(config));
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setConnecting(false);
+    }
+  }
+  return (
+    <Modal
+      title={account ? "Switch account" : "Connect wallet"}
+      onClose={close}
+    >
+      <p>
+        Use a test account on this local Elysium fork. No real funds or wallet
+        keys are needed.
+      </p>
+      {(["payer", "recipient"] as const).map((role) => (
+        <button
+          disabled={connecting}
+          className="choice"
+          key={role}
+          onClick={() => onChange(localAccount(config, role))}
+        >
+          {role === "payer" ? <Wallet /> : <UserRound />}
+          <span>
+            <b>Test {role}</b>
+            <small>
+              {short(config[role])} ·{" "}
+              {role === "payer" ? "Approve and pay" : "Create and manage"}
+            </small>
+          </span>
+          <ArrowUpRight />
+        </button>
+      ))}
+      {injected() && (
+        <button className="choice" disabled={connecting} onClick={browser}>
+          <Wallet />
+          Browser wallet · Anvil 31337
+        </button>
+      )}
+      {account && (
+        <button className="quiet" onClick={() => onChange()}>
+          Disconnect
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </Modal>
+  );
+}
