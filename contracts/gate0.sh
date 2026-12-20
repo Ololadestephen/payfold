@@ -5,8 +5,9 @@ cd "$(dirname "$0")"
 
 case "${1:-all}" in
     all) suite='test/Compute*.t.sol' ;;
+    settlement) suite='test/{ComputeIdentity,SettlementFork}.t.sol' ;;
     identity) suite='test/ComputeIdentity.t.sol' ;;
-    *) echo "Usage: $0 [identity|all]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [identity|all|settlement]" >&2; exit 2 ;;
 esac
 if (( $# > 1 )); then
     echo "Unexpected arguments" >&2

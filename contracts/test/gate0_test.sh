@@ -31,6 +31,8 @@ chain_result=1 expect_stop
 hash_result=0xdead expect_stop
 expect_stop --fork-url
 expect_stop all --fork-block-number
+output=$(bash gate0.sh settlement)
+[[ "$output" == *'--match-path test/{ComputeIdentity,SettlementFork}.t.sol'* ]]
 output=$(bash gate0.sh identity)
 [[ "$output" == *'--match-path test/ComputeIdentity.t.sol'* ]]
 output=$(bash gate0.sh)
