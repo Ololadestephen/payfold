@@ -106,7 +106,7 @@ export function monitorRecovery(
   busy: () => boolean,
   callbacks: {
     pending: (route: string, attempt: Attempt) => void;
-    result: (route: string, result: Recovery) => void;
+    result: (result: Recovery) => void;
     error: (route: string, error: unknown) => void;
   },
 ) {
@@ -123,7 +123,7 @@ export function monitorRecovery(
       const result = await recoverSession(config, route, account, (attempt) => {
         if (current()) callbacks.pending(route, attempt);
       });
-      if (current()) callbacks.result(route, result);
+      if (current()) callbacks.result(result);
     } catch (error) {
       if (current()) callbacks.error(route, error);
     } finally {

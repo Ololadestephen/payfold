@@ -17,7 +17,7 @@ import {
 } from "../src/transactions";
 
 import { invoiceCall } from "../src/transactionAction";
-import { pending } from "../src/transactionJournal";
+import { readAttempt } from "../src/transactionJournal";
 
 const rpc = vi.hoisted(() => ({
   getBlockNumber: vi.fn(),
@@ -147,7 +147,7 @@ describe("preflight and exact calls", () => {
   it("approves only invoice shares even with partial allowance and journals before prompting", async () => {
     allowance = 50n;
     send.mockImplementation(() => {
-      expect(pending(config)[0].action).toEqual(approve);
+      expect(readAttempt(config, connected)!.action).toEqual(approve);
       return hash;
     });
     const attempt = await write(approve);
@@ -163,8 +163,10 @@ describe("preflight and exact calls", () => {
       account: config.payer,
       ...attempt.call,
     });
-    expect(pending(config)).toEqual([attempt]);
-    expect(pending({ ...config, genesisHash: hash })).toEqual([]);
+    expect(readAttempt(config, connected)).toEqual(attempt);
+    expect(
+      readAttempt({ ...config, genesisHash: hash }, connected),
+    ).toBeUndefined();
     await expect(write(approve)).rejects.toThrow(/earlier/);
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -199,7 +201,7 @@ describe("preflight and exact calls", () => {
       chain.readInvoice.mockResolvedValue({ ...invoice, status });
       await expect(write(pay)).rejects.toThrow(/no longer open/);
       expect(send).not.toHaveBeenCalled();
-      expect(pending(config)).toEqual([]);
+      expect(readAttempt(config, connected)).toBeUndefined();
     },
   );
 
@@ -213,7 +215,7 @@ describe("preflight and exact calls", () => {
       submit(config, wallet, config.payer, approve, vi.fn()),
     ).rejects.toThrow(/account changed/);
     expect(send).not.toHaveBeenCalled();
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
   });
 
   it("refuses a different fork before prompting", async () => {
@@ -227,7 +229,7 @@ describe("preflight and exact calls", () => {
       ),
     ).rejects.toThrow(/local Anvil/);
     expect(send).not.toHaveBeenCalled();
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
   });
 
   it.each([
@@ -240,7 +242,7 @@ describe("preflight and exact calls", () => {
       await expect(write(approve)).rejects.toThrow(/Chain head changed/);
       expect(rpc.call).toHaveBeenCalledOnce();
       expect(send).not.toHaveBeenCalled();
-      expect(pending(config)).toEqual([]);
+      expect(readAttempt(config, connected)).toBeUndefined();
     },
   );
 
@@ -265,7 +267,7 @@ describe("recovery", () => {
     allowance = 100n;
     send.mockRejectedValueOnce({ code: 4001 });
     await expect(write(pay)).rejects.toThrow(/Wallet request rejected/);
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
     expect(send).toHaveBeenCalledTimes(1);
     expect(chain.verifyReceipt).not.toHaveBeenCalled();
     expect(await simulate(config, connected, pay)).toBe(170000n);
@@ -274,7 +276,7 @@ describe("recovery", () => {
   it("clears a request the wallet refused to authorize without retrying", async () => {
     send.mockRejectedValueOnce({ code: 4100 });
     await expect(write(approve)).rejects.toThrow(/Wallet permission denied/);
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -306,21 +308,21 @@ describe("recovery", () => {
     );
     const first = write(approve);
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    const [beforeHash] = pending(config);
+    const beforeHash = readAttempt(config, connected)!;
     expect(beforeHash.hash).toBeUndefined();
     allowance = 100n;
     await expect(write(approve)).rejects.toThrow(
       /wallet request is in progress/,
     );
     expect(await reconcile(config, beforeHash)).toEqual({ status: "checking" });
-    expect(pending(config)).toEqual([beforeHash]);
+    expect(readAttempt(config, connected)).toEqual(beforeHash);
     returnHash(hash);
     const saved = await first;
-    expect(pending(config)).toEqual([saved]);
+    expect(readAttempt(config, connected)).toEqual(saved);
     rpc.getTransactionReceipt.mockRejectedValueOnce(Error("RPC unavailable"));
     expect(await reconcile(config, beforeHash)).toEqual({ status: "checking" });
     expect(rpc.getTransactionReceipt).toHaveBeenCalledExactlyOnceWith({ hash });
-    expect(pending(config)).toEqual([saved]);
+    expect(readAttempt(config, connected)).toEqual(saved);
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -352,7 +354,9 @@ describe("recovery", () => {
       }),
     ]) {
       localStorage.setItem(key, damaged);
-      expect(() => pending(config)).toThrow(/saved wallet request/);
+      expect(() => readAttempt(config, connected)).toThrow(
+        /saved wallet request/,
+      );
       await expect(write(action)).rejects.toThrow(/saved wallet request/);
     }
     expect(send).toHaveBeenCalledTimes(1);
@@ -363,10 +367,10 @@ describe("recovery", () => {
     const replacement: Action = { kind: "replace", id: 9n, terms };
     send.mockRejectedValueOnce({ code: 4001 });
     await expect(write(replacement)).rejects.toThrow(/rejected/);
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
     send.mockRejectedValueOnce(Error("offline"));
     await write(replacement);
-    const attempt = pending(config)[0];
+    const attempt = readAttempt(config, connected)!;
     expect(attempt.hash).toBeUndefined();
     expect(attempt.action).toEqual(replacement);
     expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
@@ -375,20 +379,20 @@ describe("recovery", () => {
       status: "confirmed",
       invoiceId: 10n,
     });
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
     expect(send).toHaveBeenCalledTimes(2);
   });
 
   it("keeps a lost approval pending until the exact allowance is seen", async () => {
     send.mockRejectedValueOnce(Error("offline"));
     await write(approve);
-    const [attempt] = pending(config);
+    const attempt = readAttempt(config, connected)!;
     expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
     allowance = 100n;
     expect(await reconcile(config, attempt)).toEqual({
       status: "allowance-observed",
     });
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -415,7 +419,7 @@ describe("recovery", () => {
       .mockResolvedValue(tx);
     expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
     expect(await reconcile(config, attempt)).toEqual({ status: "reverted" });
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
   });
 
   it("requires a matching canonical receipt and independently verified payment", async () => {
@@ -448,11 +452,11 @@ describe("recovery", () => {
     expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
     chain.verifyReceipt.mockRejectedValueOnce(Error("missing payment event"));
     expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
-    expect(pending(config)).toHaveLength(1);
+    expect(readAttempt(config, connected)).toBeDefined();
     expect(await reconcile(config, attempt)).toEqual({
       status: "confirmed",
       invoiceId: 10n,
     });
-    expect(pending(config)).toEqual([]);
+    expect(readAttempt(config, connected)).toBeUndefined();
   });
 });

@@ -126,15 +126,3 @@ export function clearAttempt(config: Config, attempt: Attempt) {
   if (readAttempt(config, attempt.account)?.requestId === attempt.requestId)
     localStorage.removeItem(attemptKey(config, attempt.account));
 }
-
-export function pending(config: Config): Attempt[] {
-  const result: Attempt[] = [];
-  const scope = attemptScope(config);
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (!key?.startsWith(scope)) continue;
-    const attempt = readKey(config, key);
-    if (attempt) result.push(attempt);
-  }
-  return result;
-}

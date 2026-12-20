@@ -61,7 +61,7 @@ export function useTransactions(config: Config, account?: Address) {
       monitorRecovery(config, account, () => lock.current, {
         pending: (route, attempt) =>
           setNotice({ scope: account ?? route, attempt }),
-        result: (_route, result) => {
+        result: (result) => {
           if (result.status === "pending") return;
           setNotice(undefined);
           if (result.status === "idle") return;
@@ -128,9 +128,4 @@ export function useTransactions(config: Config, account?: Address) {
     refresh,
   };
 }
-export type Session = Omit<
-  ReturnType<typeof useTransactions>,
-  "recoveredInvoice"
-> & {
-  recoveredInvoice?: string;
-};
+export type Session = ReturnType<typeof useTransactions>;

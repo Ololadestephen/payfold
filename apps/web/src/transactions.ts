@@ -44,7 +44,6 @@ import {
 } from "./transactionJournal";
 
 export type { Action, Attempt, Terms } from "./transactionAction";
-export { pending } from "./transactionJournal";
 
 export type Outcome =
   | { status: "checking" | "reverted" | "allowance-observed" }
