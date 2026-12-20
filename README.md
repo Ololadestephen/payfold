@@ -139,4 +139,6 @@ Read-only Elysium checks at block 28,490,226 matched the pinned dependency hashe
 
 Run `npm run finality:sample` in `apps/web` to compare `latest`, `safe`, and `finalized` on both public RPC URLs. Four samples over about 80 seconds reproduced an intermittent `finalized block not found` response on Montra. Elysium continued reporting block 28,486,108 as finalized throughout that window. The 81-test client suite now covers a lagging, missing, regressing, or inconsistent finalized head. The browser demo still uses its local Anvil confirmation rule.
 
+The beacon owner's ERC-1967 slots identify an implementation and an admin contract. The admin reports the same controller as its owner, so verified controller source and the authority behind it remain necessary. The Chrome suite also verified that a walletless receipt stays unverified and withholds delivery amounts during an RPC outage, then recovers when receipt evidence returns.
+
 [Montra competition](https://composites.montramarkets.xyz/competition) · [Protocol integration](https://composites.montramarkets.xyz/docs/integrate) · [Contract reference](https://composites.montramarkets.xyz/docs/contracts)
