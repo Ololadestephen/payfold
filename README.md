@@ -137,4 +137,6 @@ A fresh isolated Anvil fork of Elysium block 28,273,272 deployed the checked Pay
 
 Read-only Elysium checks at block 28,490,226 matched the pinned dependency hashes and reported the same bridge beacon owner. Published source and the owner's governance remain unverified. Both RPC URLs initially agreed on finalized block 28,486,108. On a later sample the Montra RPC returned `finalized block not found` while the Elysium RPC still reported that finalized block. Public confirmation policy, practical gas limits and independent review remain open.
 
+Run `npm run finality:sample` in `apps/web` to compare `latest`, `safe`, and `finalized` on both public RPC URLs. Four samples over about 80 seconds reproduced an intermittent `finalized block not found` response on Montra. Elysium continued reporting block 28,486,108 as finalized throughout that window. The 81-test client suite now covers a lagging, missing, regressing, or inconsistent finalized head. The browser demo still uses its local Anvil confirmation rule.
+
 [Montra competition](https://composites.montramarkets.xyz/competition) · [Protocol integration](https://composites.montramarkets.xyz/docs/integrate) · [Contract reference](https://composites.montramarkets.xyz/docs/contracts)
