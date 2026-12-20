@@ -1,5 +1,11 @@
 import { useState, useEffect } from "react";
-import { isAddressEqual, getAddress, toHex, zeroAddress } from "viem";
+import {
+  isAddress,
+  isAddressEqual,
+  getAddress,
+  toHex,
+  zeroAddress,
+} from "viem";
 import { ArrowRight, Layers, Boxes, Wallet } from "lucide-react";
 import {
   compute,
@@ -143,11 +149,15 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const { quote, error: quoteError } = useQuote(config, text, mode);
-  const [review, setReview] = useState<{
+  const [prepared, setReview] = useState<{
     terms: Terms;
     gas: bigint;
     quote?: Quote;
+    recipient: string;
   }>();
+  const review =
+    prepared?.recipient === account?.address ? prepared : undefined;
+  useEffect(() => setReview(undefined), [account]);
   const action = (terms: Terms) =>
     id
       ? { kind: "replace" as const, id, terms }
@@ -167,6 +177,8 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
     setError("");
     try {
       const recipient = account.address;
+      if (payer.trim() && !isAddress(payer.trim()))
+        throw Error("Check the payer address and its checksum.");
       const expectedPayer = payer.trim()
         ? getAddress(payer.trim())
         : zeroAddress;
@@ -187,7 +199,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
         expiresAt: block.timestamp + BigInt(days) * 86400n,
       };
       const gas = await simulate(config, recipient, action(terms));
-      setReview({ terms, gas, quote });
+      setReview({ terms, gas, quote, recipient });
     } catch (e) {
       setError(explain(e));
     } finally {

@@ -191,7 +191,11 @@ export function InvoiceCard(props: Props) {
         <div className="amount">
           <div>
             <span>
-              {paid ? "You paid" : status === 0 ? "You pay" : "Invoice amount"}
+              {paid
+                ? "Shares spent"
+                : status === 0
+                  ? "You pay"
+                  : "Invoice amount"}
             </span>
             <div className="price">
               {display(terms.shares)} <span>Compute</span>

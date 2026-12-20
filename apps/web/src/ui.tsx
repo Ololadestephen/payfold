@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Check,
-  Copy,
-  Link2,
-  X,
-  ChevronDown,
-  Box,
-  ArrowUpRight,
-} from "lucide-react";
+import { Copy, Link2, X, ChevronDown, Box, ArrowUpRight } from "lucide-react";
 import { assets, compute, type Config } from "./protocol";
 import { display } from "./amounts";
 
@@ -295,12 +287,5 @@ export function FoldArt() {
         </g>
       ))}
     </svg>
-  );
-}
-export function Verified() {
-  return (
-    <span className="badge">
-      <Check size={14} /> Verified
-    </span>
   );
 }

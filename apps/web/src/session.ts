@@ -26,10 +26,17 @@ export function useTransactions(config: Config) {
       try {
         if (lock.current) return;
         const item = pending(config)[0];
-        if (!item) return;
+        if (!item) {
+          // A second tab may already have reconciled this transaction.
+          setAttempt(undefined);
+          setWarning("");
+          return;
+        }
         setAttempt(item);
         const outcome = await reconcile(config, item);
-        if (disposed || outcome.status === "checking") return;
+        if (disposed) return;
+        setWarning("");
+        if (outcome.status === "checking") return;
         setAttempt(undefined);
         if (outcome.status === "reverted")
           setMessage("Transaction reverted. Check your remaining allowance.");
