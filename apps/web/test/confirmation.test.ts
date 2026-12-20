@@ -54,7 +54,7 @@ describe("finalized settlement confirmation", () => {
     await expect(
       verifyAtConfirmationHead("finalized", 100n, read, verify),
     ).resolves.toBe(receipt);
-    expect(verify).toHaveBeenCalledExactlyOnceWith(100n);
+    expect(verify).toHaveBeenCalledExactlyOnceWith(finalized);
     expect(read.mock.calls).toEqual([
       [{ blockTag: "finalized" }],
       [{ blockTag: "finalized" }],

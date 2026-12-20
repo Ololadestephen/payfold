@@ -4,7 +4,7 @@ type ConfirmationPolicy = "local" | "finalized";
 type BlockReference =
   { blockTag: "latest" | "finalized" } | { blockNumber: bigint };
 type Header = { number: bigint | null; hash: Hex | null };
-type MinedHeader = { number: bigint; hash: Hex };
+export type MinedHeader = { number: bigint; hash: Hex };
 type ReadHeader = (reference: BlockReference) => Promise<Header | null>;
 
 function isMined(header: Header | null): header is MinedHeader {
@@ -34,7 +34,7 @@ export async function verifyAtConfirmationHead<T>(
   policy: ConfirmationPolicy,
   settlementBlock: bigint,
   read: ReadHeader,
-  verifyEvidence: (head: bigint) => Promise<T>,
+  verifyEvidence: (head: MinedHeader) => Promise<T>,
 ): Promise<T> {
   const head =
     policy === "finalized"
@@ -48,7 +48,7 @@ export async function verifyAtConfirmationHead<T>(
         : "Waiting for local confirmation.",
     );
 
-  const evidence = await verifyEvidence(head.number);
+  const evidence = await verifyEvidence(head);
   if (policy === "finalized") {
     const current = await readFinalized(read);
     if (

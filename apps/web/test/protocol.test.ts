@@ -124,11 +124,11 @@ function fixture(
 function mockReceiptReads(
   { evidence, invoice }: ReturnType<typeof fixture>,
   reorg: boolean,
+  head = { number: 106n, hash: hash(106) },
 ) {
   const factory = "0x8263E6DA770ee872c48A57E934Fc633f519205ab";
   const implementation = "0x8a9a58A362e829E5fb4c2f6e206ae86093AcA5d5";
   const bridge = "0xbD080eeF044a3E6226757487C5cef33568AfEfD6";
-  const head = { number: 106n, hash: hash(106) };
   const proxyHash =
     "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694";
   const codeHashes = new Map<Address, Hex>([
@@ -174,12 +174,14 @@ function mockReceiptReads(
   vi.spyOn(client, "getStorageAt").mockResolvedValue(
     padHex("0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E"),
   );
+  let settlementReads = 0;
   vi.spyOn(client, "getBlock").mockImplementation(async (params) => {
     if (!params || params.blockTag === "latest") return head as Block;
     switch (params.blockNumber) {
       case 100n:
         return { number: 100n, hash: config.deploymentBlockHash } as Block;
       case 105n:
+        if (++settlementReads > 1 && head.number === 105n) return head as Block;
         return evidence.block as Block;
       case 106n:
         return { ...head, hash: reorg ? hash(109) : head.hash } as Block;
@@ -303,6 +305,15 @@ it("rechecks the original local head after reading settlement evidence", async (
     amounts: floors,
   });
   expect(client.getBlock).toHaveBeenLastCalledWith({ blockNumber: 106n });
+});
+
+it("rejects a conflicting settlement block even when the original head returns", async () => {
+  const payment = fixture();
+  const head = { number: 105n, hash: hash(999) };
+  mockReceiptReads(payment, false, head);
+  await expect(verifyReceipt(config, id, payment.invoice)).rejects.toThrow(
+    "Settlement block disagrees with confirmation head.",
+  );
 });
 
 it("withholds an otherwise matching receipt when its verification head is reorganized", async () => {

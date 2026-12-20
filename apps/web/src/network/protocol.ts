@@ -17,7 +17,7 @@ import {
   type TransactionReceipt,
 } from "viem";
 import { abi } from "../abi";
-import { verifyAtConfirmationHead } from "./confirmation";
+import { type MinedHeader, verifyAtConfirmationHead } from "./confirmation";
 import {
   checkLocalChain,
   checkLocalDeployment,
@@ -169,7 +169,7 @@ export async function verifyReceipt(
     invoice.status === 1 && blockNumber >= BigInt(config.deploymentBlock),
     "No confirmed payment.",
   );
-  return verifyAtConfirmationHead(
+  return await verifyAtConfirmationHead(
     "local",
     blockNumber,
     (reference) => client.getBlock(reference),
@@ -181,17 +181,17 @@ async function verifyReceiptEvidence(
   config: Config,
   id: bigint,
   invoice: Invoice,
-  head: bigint,
+  head: MinedHeader,
 ): Promise<VerifiedReceipt> {
   const blockNumber = invoice.settlementBlock;
   const [state, logs] = await Promise.all([
-    readInvoice(config, id, head),
+    readInvoice(config, id, head.number),
     client.getLogs({
       address: config.address,
       fromBlock: blockNumber,
       toBlock: blockNumber,
     }),
-    checkChain(config, head),
+    checkChain(config, head.number),
   ]);
   requireCheck(
     encodedInvoice(state) === encodedInvoice(invoice),
@@ -204,6 +204,10 @@ async function verifyReceiptEvidence(
     client.getTransactionReceipt({ hash }),
     client.getBlock({ blockNumber }),
   ]);
+  requireCheck(
+    blockNumber !== head.number || block.hash === head.hash,
+    "Settlement block disagrees with confirmation head.",
+  );
   const amounts = confirmedAmounts(config.address, id, invoice, {
     block,
     receipt,
