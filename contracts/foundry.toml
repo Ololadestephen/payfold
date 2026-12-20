@@ -3,3 +3,13 @@ solc_version = "0.8.26"
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 800
+remappings = ["@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/"]
+
+[fuzz]
+runs = 256
+seed = "0x706179666f6c64"
+
+[invariant]
+runs = 128
+depth = 32
+fail_on_revert = true
