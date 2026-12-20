@@ -147,4 +147,6 @@ The beacon owner's ERC-1967 slots identify an implementation and an admin contra
 
 In the local Chrome rehearsal, the payer spent 0.01 Compute and the recipient received four underlying assets. A fresh browser verified the signed-out receipt and showed 0.001161859280116837 wNVDAx, 0.00077163 EQANT, 0.00087942 EQSPCX and 0.00012902 EQMU. The browser also blocked an invoice with an unmet EQMU minimum before approval and required fresh review after replacement. The separate pinned Forge test exercised an execution-time minimum failure and confirmed rollback. Run the two rehearsals with `npm run e2e` in `apps/web` and `npm run test:fork` in `contracts`. All settlement evidence here comes from isolated forks of Elysium block 28,273,272.
 
+A user also completed the local browser extension flow with OKX Wallet. Invoice 67 recorded a separate exact approval and payment of 0.025 Compute. The four recipient balance increases matched the receipt, Payfold retained no shares from the payment, and the allowance was zero at settlement. A fresh Chrome session with no wallet verified the receipt at local block 28,273,417.
+
 [Montra competition](https://composites.montramarkets.xyz/competition) · [Protocol integration](https://composites.montramarkets.xyz/docs/integrate) · [Contract reference](https://composites.montramarkets.xyz/docs/contracts)
