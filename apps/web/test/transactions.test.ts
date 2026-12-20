@@ -38,6 +38,7 @@ const chain = vi.hoisted(() => ({
 vi.mock("../src/protocol", () => chain);
 
 const hash = numberToHex(777, { size: 32 });
+const head = { number: 3n, hash: numberToHex(3, { size: 32 }) };
 const config: Config = {
   address: "0x2222222222222222222222222222222222222222",
   recipient: "0x3333333333333333333333333333333333333333",
@@ -109,6 +110,7 @@ beforeEach(() => {
   chain.preview.mockResolvedValue([101n, 51n]);
   chain.verifyReceipt.mockResolvedValue({ hash });
   rpc.getBlockNumber.mockResolvedValue(3n);
+  rpc.getBlock.mockResolvedValue(head);
   rpc.estimateGas.mockResolvedValue(170000n);
   rpc.readContract.mockImplementation(
     ({ functionName }) =>
@@ -198,7 +200,7 @@ describe("preflight and exact calls", () => {
     expect(pending(config)).toEqual([]);
   });
 
-  it("refuses a different fork or a stale block instead of resubmitting", async () => {
+  it("refuses a different fork before prompting", async () => {
     await expect(
       submit(
         { ...config, genesisHash: hash },
@@ -208,11 +210,23 @@ describe("preflight and exact calls", () => {
         vi.fn(),
       ),
     ).rejects.toThrow(/local Anvil/);
-    rpc.getBlockNumber.mockResolvedValueOnce(3n).mockResolvedValueOnce(4n);
-    await expect(write(approve)).rejects.toThrow(/New block/);
     expect(send).not.toHaveBeenCalled();
     expect(pending(config)).toEqual([]);
   });
+
+  it.each([
+    ["new block", { number: 4n, hash: numberToHex(4, { size: 32 }) }],
+    ["replacement at the same height", { ...head, hash }],
+  ])(
+    "stops before prompting when the head changes to a %s",
+    async (_, current) => {
+      rpc.getBlock.mockResolvedValueOnce(head).mockResolvedValueOnce(current);
+      await expect(write(approve)).rejects.toThrow(/Chain head changed/);
+      expect(rpc.call).toHaveBeenCalledOnce();
+      expect(send).not.toHaveBeenCalled();
+      expect(pending(config)).toEqual([]);
+    },
+  );
 
   it("skips a redemption estimate in shares mode and sends only pay(id)", async () => {
     allowance = 100n;

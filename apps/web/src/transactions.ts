@@ -301,7 +301,9 @@ async function payerCall(
 }
 
 async function prepare(config: Config, account: Address, action: Action) {
-  const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
+  const { number: blockNumber, hash: blockHash } = await client.getBlock();
+  if (!isHash(blockHash) || blockHash === zeroHash)
+    throw Error("Invalid local block. Check conditions again.");
   await checkChain(config, blockNumber);
   let call: Call;
   if ("terms" in action) {
@@ -330,7 +332,7 @@ async function prepare(config: Config, account: Address, action: Action) {
     throw Error("Approval simulation failed.");
   }
   const gas = await client.estimateGas(request);
-  return { call, gas, blockNumber };
+  return { call, gas, blockNumber, blockHash };
 }
 
 export async function simulate(
@@ -372,10 +374,15 @@ export async function submit(
   const send = async () => {
     if (restore(config, key))
       throw Error("Checking an earlier transaction. Do not retry.");
-    const { call, blockNumber, gas } = await prepare(config, account, reviewed);
+    const { call, blockNumber, blockHash, gas } = await prepare(
+      config,
+      account,
+      reviewed,
+    );
     await checkWallet(config, provider, account);
-    if (blockNumber !== (await client.getBlockNumber({ cacheTime: 0 })))
-      throw Error("New block. Check conditions again.");
+    const head = await client.getBlock();
+    if (head.number !== blockNumber || head.hash !== blockHash)
+      throw Error("Chain head changed. Check conditions again.");
     if (restore(config, key))
       throw Error("Another transaction is already pending.");
     let attempt: Attempt = {
