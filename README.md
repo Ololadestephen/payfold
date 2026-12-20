@@ -1,34 +1,70 @@
 # Payfold
 
-Payfold is a proposed invoicing app for people who already hold [Montra Composites](https://composites.montramarkets.xyz/docs/integrate). A contractor requests an exact number of basket shares and chooses how to receive payment. They can keep the shares or receive the assets inside the basket.
+Payfold is an invoicing contract for people who already hold [Montra Composites](https://composites.montramarkets.xyz/docs/integrate). A contractor requests an exact number of basket shares and chooses how to receive payment. They can keep the shares or receive the assets inside the basket.
 
 Montra supports redemption to a designated address. Payfold adds a recipient-defined agreement that can settle once, a way to replace obsolete terms, and a receipt anyone can check without a wallet.
 
-## How an invoice would work
+**Local development only.** The contract runs in Foundry tests. There is no public deployment, payment site or supported address to fund.
+
+## Planned payment experience
 
 1. **Create.** The recipient sets an expiry and can restrict payment to one wallet. For underlying assets, they review the exact minimum quantity of each asset before signing. Automatic minimums round up in each token's smallest unit. They protect quantities only. Market values can change.
 2. **Review.** A public link shows the recipient, exact share cost and agreed minimums. A separate estimate names its source block. New estimates never change the agreement.
 3. **Pay.** If allowance is insufficient, the payer approves the exact shares in a separate transaction. The app waits for confirmation, checks the terms and wallet again, then simulates payment before requesting a signature. Conditions can still change before execution.
-4. **Verify.** The planned contract checks the exact share debit and recipient credits. If any minimum fails, the entire payment reverts. A prior approval can remain. A verified receipt shows the actual delivery alongside the agreement.
+4. **Verify.** The contract checks the exact share debit and recipient credits. If any minimum fails, the entire payment reverts. A prior approval can remain. A verified receipt shows the actual delivery alongside the agreement.
 
-One application contract would support both modes, cancellation and atomic replacement. Replacing an open invoice retires its link and requires fresh review of the successor. There is no escrow between transactions, swapping or fiat payout.
+One application contract supports both modes, cancellation and atomic replacement. Replacing an open invoice retires its link and requires fresh review of the successor. There is no escrow between transactions, swapping or fiat payout.
+
+## Run the checks
+
+Use Bash, npm and [Foundry](https://getfoundry.sh/) 1.5.1 (forge and cast build b0a9dd9). The project pins solc 0.8.26, Cancun, 800 optimizer runs and OpenZeppelin Contracts 5.6.1. Forge may fetch solc on first build. Cancun support is required for the transient reentrancy guard. The offline tests use local stubs. Wallets, keys and funded accounts are unnecessary.
+
+```sh
+cd contracts
+npm ci --ignore-scripts
+npm run check           # Format check, build, lint, launcher, offline tests and artifact checks
+npm run test:fork       # Three identity checks and one complete Payfold scenario
+bash gate0.sh           # Six protocol checks, including mint and direct redemption
+```
+
+The fork commands read historical state from the [Elysium RPC](https://rpc.elysium.kinetiq.xyz). The launcher checks chain ID and block hash before executing in a local EVM. Rate limits or unavailable state can interrupt a run. Keep the pin unchanged. No test broadcasts transactions.
+
+## Gate 1 · Invoice settlement
+
+[SplitSettlementV1](contracts/src/SplitSettlementV1.sol) takes one factory and a one-element address array. The [fork scenario](contracts/test/SettlementFork.t.sol) used factory `0x8263E6DA770ee872c48A57E934Fc633f519205ab` and Compute `0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1`. These are test inputs only. The contract checks the factory's EIP-1167 clone target and commits to the ordered asset list. It accepts 1–16 constituent contracts and invoices expiring within 30 days.
+
+The recipient chooses mode 0 for shares or 1 for underlying assets. The only payment input is the invoice ID. For a paid invoice, read `getInvoice(id)`, then find the contract's `InvoicePaid` event for that ID at `settlementBlock`. Check the canonical transaction receipt and confirmation policy before presenting a payment as confirmed. A replaced invoice retains its original terms and links to a new ID.
+
+### One instance, three invoices
+
+In the pinned local fork the payer started with 2.264515936767817698 Compute shares. The recipient was the separate test address `address(0xCAFE)`.
+
+| Invoice | Result | Payer shares after |
+| --- | --- | ---: |
+| 1 · Shares | Recipient gained exactly one share | 1.264515936767817698 |
+| 2 · Underlying | EQMU minimum exceeded available output by one base unit. No payment event, invoice or token changes. Prior allowance remained. | 1.264515936767817698 |
+| 3 · Replacement | The old ID rejected payment. The successor delivered all four assets. | 0.264515936767817698 |
+
+The successor used 1% tolerance with upward rounding. Each amount below matched the measured credit and the event. The settlement contract retained no additional shares.
+
+| Asset | Agreed minimum | Delivered |
+| --- | ---: | ---: |
+| wNVDAx | 0.115024068731566962 | 0.116185928011683799 |
+| EQANT | 0.07639227 | 0.07716390 |
+| EQSPCX | 0.08706324 | 0.08794266 |
+| EQMU | 0.01277332 | 0.01290234 |
+
+Measured gas for warm calls in a single Forge test was 172,831 for share creation, 372,366 for underlying creation, 415,272 for replacement, 92,259 for share payment and 258,540 for underlying payment. These exclude separate approvals and transaction overhead. The RPC header and Forge both reported a block limit of 2^50 gas. Confirm practical transaction limits and fees separately before release.
+
+### Reproducibility and coverage
+
+The 22 offline Forge tests include three 256-case fuzz tests and a stateful model with 128 runs of 32 actions. [Delivery checks](contracts/test/DeliveryChecks.t.sol) cover malformed returns, short credits, callbacks and a successful simulation followed by lower output. [Invariant checks](contracts/test/InvoiceInvariant.t.sol) compare terms, history, debits, credits, supply and allowance with an independent model. Foundry 1.5.1 logs warnings when probing optional invariant hooks. Check that all five modeled actions run.
+
+Use `forge inspect SplitSettlementV1 abi --json` from the contracts directory for client generation. [The artifact check](contracts/test/artifact_test.sh) pins the exact Forge ABI representation and creation bytecode before constructor arguments. The compiled runtime is 7,773 bytes. Immutable values affect deployed bytecode. A release requires a separate review of the actual runtime and configuration.
 
 ## Gate 0 · Protocol compatibility
 
-**Six fork tests passed on December 20, 2026.** These exercise Montra's deployed code in a local EVM. No Payfold contract, user interface or public payment exists. Do not send funds.
-
-### Reproduce the checks
-
-Use Bash and [Foundry](https://getfoundry.sh/) (tested with forge and cast 1.5.1, build b0a9dd9). The project pins Solidity 0.8.26, Cancun and 800 optimizer runs. Forge can fetch the compiler on first use. No external Solidity packages, wallet, private key or funded account are needed.
-
-Run from the repository root. The two fork commands need historical reads from the public [Elysium RPC](https://rpc.elysium.kinetiq.xyz). The launcher checks the chain and block hash before starting Forge. Rate limits or unavailable state can interrupt a run. Keep the pinned block unchanged.
-
-```sh
-bash contracts/test/gate0_test.sh  # Offline launcher checks
-contracts/gate0.sh identity       # Three protocol identity and preview tests
-contracts/gate0.sh                # All six tests, including local redemption and mint
-(cd contracts && forge fmt --check && forge build && forge lint)
-```
+The six protocol tests exercise Montra's deployed code at the same fork block. Three identity tests also run in the Gate 1 command.
 
 ### What the fork proves
 
@@ -49,6 +85,6 @@ A separate [mint test](contracts/test/ComputeMint.t.sol) redeemed one share and 
 
 ### Limits
 
-All four constituents use a shared upgradeable beacon. The [security model](https://composites.montramarkets.xyz/docs/security) and issuer controls matter even when factory membership passes. These results describe a single snapshot. Independent source verification of the implementation and review of bridge and issuer controls remain open before release. The next engineering milestone is to enforce the same delivery checks inside the invoice contract.
+All four constituents use a shared upgradeable beacon. The [security model](https://composites.montramarkets.xyz/docs/security) and issuer controls matter even when factory membership passes. These results describe a single snapshot. Independent source verification of the implementation and review of bridge and issuer controls remain open before release. The next milestone is to test walletless review, payment simulation and independent receipt recovery in the browser.
 
 [Montra competition](https://composites.montramarkets.xyz/competition) · [Protocol integration](https://composites.montramarkets.xyz/docs/integrate) · [Contract reference](https://composites.montramarkets.xyz/docs/contracts)
