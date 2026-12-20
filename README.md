@@ -66,9 +66,11 @@ The built app passed the following checks on the local fork. The rejection test 
 | Underlying payment | Payer spent 0.01 Compute. Recipient gained 0.001161859280116837 wNVDAx, 0.00077163 EQANT, 0.00087942 EQSPCX and 0.00012902 EQMU. |
 | Cancellation mined after simulation and before payment | Payment reverted with zero logs and unchanged balances. The UI showed the remaining 0.02 Compute allowance. |
 | Share payment using that allowance | Recipient gained exactly 0.02 Compute. Reload after broadcast recovered the receipt without another approval or payment. |
-| Signed-out verification | New browser contexts verified both settlements. Keyboard focus, narrow layouts at 360 and 375 pixels, and automated axe checks passed on the exercised screens. |
+| Signed-out verification | New browser contexts verified both settlements. Keyboard focus, table headers, six viewport widths from 320 to 1440 pixels, and automated axe checks passed on the exercised screens. |
 
-The app checks the pinned dependency identities before writes. A change after simulation remains possible. Independent human usability testing and a real extension wallet test remain open.
+The app checks the pinned dependency identities before writes. A change after simulation remains possible. The Node 24 clean export passed 22 offline contract tests, 37 client tests and the production build. Both pinned Forge runs and the Chrome suite passed. A previous fork link was rejected after reset. The open invoice and wallet dialog also passed at 200% browser zoom.
+
+A disposable MetaMask 13.61.1 profile connected to local Anvil. The test verified connection rejection, wrong-network handling and approval rejection. MetaMask displayed the exact 0.025 Compute spending cap and Payfold spender. The isolated wallet could not complete its external security check, so signed extension settlement remains open. Both settlement modes passed in Chrome with the local test accounts. Human usability testing and screen reader testing remain open.
 
 ## Gate 1 · Invoice settlement
 
