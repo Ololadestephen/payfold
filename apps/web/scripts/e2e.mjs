@@ -364,6 +364,81 @@ async function raceCancellation(creator, visitor) {
     "reverted with no logs or balance changes; allowance remained",
   );
 }
+async function verifySharedRecovery() {
+  const context = await browser.newContext();
+  const origin = await context.newPage();
+  const peer = await context.newPage();
+  for (const tab of [origin, peer]) {
+    tab.setDefaultTimeout(16000);
+    tab.on("pageerror", (error) => errors.push(error.message));
+  }
+  const endpoint = "http://127.0.0.1:8547/**";
+  const broadcast = Promise.withResolvers();
+  const permitBroadcast = Promise.withResolvers();
+  const permitReceipt = Promise.withResolvers();
+  try {
+    await origin.goto(base);
+    await peer.goto(base);
+    const first = peer.url();
+    await wallet(origin, "recipient");
+    await wallet(peer, "recipient");
+    await origin.route(endpoint, async (route) => {
+      const req = route.request();
+      const methods =
+        req.method() === "POST"
+          ? [req.postDataJSON()].flat().map((item) => item.method)
+          : [];
+      if (methods.includes("eth_sendTransaction")) {
+        broadcast.resolve();
+        await permitBroadcast.promise;
+      }
+      if (methods.includes("eth_getTransactionReceipt"))
+        await permitReceipt.promise;
+      await route.continue();
+    });
+
+    await origin.getByRole("link", { name: "Create invoice" }).click();
+    await origin.getByLabel("Share amount").fill("0.04");
+    await button(origin, "Keep shares").click();
+    await button(origin, "Review invoice").click();
+    const request = origin.waitForRequest(
+      (req) =>
+        req.method() === "POST" &&
+        req.url().startsWith("http://127.0.0.1:8547") &&
+        req.postDataJSON()?.method === "eth_sendTransaction",
+    );
+    await button(origin, "Create invoice").click();
+    await request;
+    await broadcast.promise;
+
+    await text(peer, "Checking broadcast. Do not retry.");
+    await wallet(peer, "payer");
+    await button(peer, "Approve shares").waitFor();
+    assert.equal(await button(peer, "Approve shares").isEnabled(), true);
+    await wallet(peer, "recipient");
+    await text(peer, "Checking broadcast. Do not retry.");
+    permitBroadcast.resolve();
+
+    const recovered = peer.getByRole("link", {
+      name: "Open recovered invoice",
+    });
+    await recovered.waitFor();
+    assert.equal(peer.url(), first);
+    const href = await recovered.getAttribute("href");
+    assert(href);
+    permitReceipt.resolve();
+    await origin.waitForURL(new URL(href, base).href);
+    await text(origin, "Open");
+    assert.equal(peer.url(), first);
+    console.log(
+      "Shared browser tabs recovered the same invoice with account-scoped blocking",
+    );
+  } finally {
+    permitBroadcast.resolve();
+    permitReceipt.resolve();
+    await context.close();
+  }
+}
 const creator = await page(375),
   visitor = await page();
 try {
@@ -426,6 +501,7 @@ try {
   await text(visitor, "Invoice unavailable");
   await auditWidths(visitor);
   await checkQuantityDisplay(creator, visitor);
+  await verifySharedRecovery();
   assert.deepEqual(errors, []);
   console.log(
     "Creation, recovery, cancellation and identity passed. Keyboard, delivery table semantics, layout and axe checks passed at widths 320–1440 px.",
