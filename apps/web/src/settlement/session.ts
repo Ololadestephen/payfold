@@ -2,14 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import type { Config } from "../network/protocol";
 import type { Account } from "../account";
-import { submit, type Action, type Attempt } from "./transactions";
-import { readAttempt } from "./journal";
+import type { Action, Attempt } from "./actions";
 import { invoiceLink } from "../links";
 import { explain } from "../errors";
 import {
-  forgetAttempt,
   monitorRecovery,
-  rememberAttempt,
+  submitFromTab,
   type SessionRecovery,
 } from "./recovery";
 
@@ -100,30 +98,14 @@ export function useTransactions(config: Config, account?: Address) {
     lock.current = true;
     setBusy(true);
     setMessage("");
-    const route = location.hash;
-    let own: Attempt | undefined;
     try {
-      await submit(
-        config,
-        signer.provider,
-        signer.address,
-        action,
-        (updated) => {
-          own = updated;
-          rememberAttempt(config, updated, route);
-          setNotice({ scope, attempt: updated });
-        },
+      await submitFromTab(config, signer, action, location.hash, (attempt) =>
+        setNotice({ scope, attempt }),
       );
     } catch (error) {
       setNotice(undefined);
       setMessage(explain(error));
       refresh();
-      try {
-        if (own && !readAttempt(config, signer.address))
-          forgetAttempt(config, own);
-      } catch {
-        // Unreadable journal entries must remain blocked.
-      }
     } finally {
       lock.current = false;
       setBusy(false);

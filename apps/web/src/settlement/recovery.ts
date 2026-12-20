@@ -1,6 +1,7 @@
 import { isAddress, type Address } from "viem";
+import type { Account } from "../account";
 import type { Config } from "../network/protocol";
-import type { Attempt } from "./actions";
+import type { Action, Attempt } from "./actions";
 import {
   attemptKey,
   attemptScope,
@@ -8,7 +9,12 @@ import {
   encodeAttempt,
   readAttempt,
 } from "./journal";
-import { reconcile, recoverIssuance, type Outcome } from "./transactions";
+import {
+  reconcile,
+  recoverIssuance,
+  submit,
+  type Outcome,
+} from "./transactions";
 
 type OwnedAttempt = { route: string; attempt: Attempt };
 
@@ -138,3 +144,31 @@ export function monitorRecovery(
 }
 
 export type SessionRecovery = Recovery;
+
+// This tab keeps a separate hint so a reload can recover even if a peer
+// clears the account's shared journal first.
+export async function submitFromTab(
+  config: Config,
+  signer: Account,
+  action: Action,
+  route: string,
+  onUpdate: (attempt: Attempt) => void,
+) {
+  let owned: Attempt | undefined;
+  function track(attempt: Attempt) {
+    owned = attempt;
+    rememberAttempt(config, attempt, route);
+    onUpdate(attempt);
+  }
+  try {
+    await submit(config, signer.provider, signer.address, action, track);
+  } catch (error) {
+    try {
+      if (owned && !readAttempt(config, signer.address))
+        forgetAttempt(config, owned);
+    } catch {
+      // Unreadable journal entries must remain blocked.
+    }
+    throw error;
+  }
+}
