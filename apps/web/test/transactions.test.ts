@@ -1,0 +1,349 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  decodeFunctionData,
+  erc20Abi,
+  numberToHex,
+  zeroAddress,
+  type EIP1193Provider,
+} from "viem";
+import { abi } from "../src/abi";
+import { type Config } from "../src/protocol";
+import {
+  pending,
+  reconcile,
+  simulate,
+  submit,
+  type Action,
+  type Terms,
+} from "../src/transactions";
+
+const rpc = vi.hoisted(() => ({
+  getBlockNumber: vi.fn(),
+  call: vi.fn(),
+  estimateGas: vi.fn(),
+  getBlock: vi.fn(),
+  getTransaction: vi.fn(),
+  getTransactionReceipt: vi.fn(),
+  readContract: vi.fn(),
+}));
+const chain = vi.hoisted(() => ({
+  client: rpc,
+  assets: [{}, {}],
+  checkChain: vi.fn(),
+  readInvoice: vi.fn(),
+  preview: vi.fn(),
+  verifyReceipt: vi.fn(),
+  compute: "0x1111111111111111111111111111111111111111" as const,
+}));
+vi.mock("../src/protocol", () => chain);
+
+const hash = numberToHex(777, { size: 32 });
+const config: Config = {
+  address: "0x2222222222222222222222222222222222222222",
+  recipient: "0x3333333333333333333333333333333333333333",
+  payer: "0x4444444444444444444444444444444444444444",
+  codeHash: numberToHex(1, { size: 32 }),
+  genesisHash: numberToHex(2, { size: 32 }),
+  invoiceId: "10",
+  deploymentBlock: "2",
+};
+const terms: Terms = {
+  composite: chain.compute,
+  shares: 100n,
+  mode: 1,
+  expiresAt: 1234567890n,
+  expectedPayer: zeroAddress,
+  clientRef: numberToHex(300, { size: 32 }),
+  minimumOut: [100n, 51n],
+};
+const invoice = {
+  terms,
+  recipient: config.recipient,
+  status: 0,
+  predecessor: 0n,
+};
+const approve: Action = { kind: "approve", id: 10n };
+const pay: Action = { kind: "pay", id: 10n };
+const send = vi.fn();
+let connected = config.payer;
+let allowance = 0n;
+const wallet = {
+  request: async ({
+    method,
+    params,
+  }: {
+    method: string;
+    params: unknown[];
+  }) => {
+    switch (method) {
+      case "eth_chainId":
+        return "0x7a69";
+      case "eth_accounts":
+        return [connected];
+      case "eth_getBlockByNumber":
+        return { hash: config.genesisHash };
+      case "eth_sendTransaction":
+        return send(params[0]);
+      default:
+        throw Error(method);
+    }
+  },
+} as EIP1193Provider;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  const stored = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    get length() {
+      return stored.size;
+    },
+    key: (index: number) => [...stored.keys()][index],
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
+  });
+  connected = config.payer;
+  allowance = 0n;
+  send.mockResolvedValue(hash);
+  chain.readInvoice.mockResolvedValue(invoice);
+  chain.preview.mockResolvedValue([101n, 51n]);
+  chain.verifyReceipt.mockResolvedValue({ hash });
+  rpc.getBlockNumber.mockResolvedValue(3n);
+  rpc.estimateGas.mockResolvedValue(170000n);
+  rpc.readContract.mockImplementation(
+    ({ functionName }) =>
+      ({ balanceOf: 100n, allowance, invoiceIdFor: 10n })[
+        functionName as "balanceOf" | "allowance" | "invoiceIdFor"
+      ],
+  );
+  rpc.call.mockResolvedValue({ data: numberToHex(1, { size: 32 }) });
+});
+
+function write(action: Action) {
+  return submit(config, wallet, connected, action, vi.fn());
+}
+
+describe("preflight and exact calls", () => {
+  it("approves only invoice shares even with partial allowance and journals before prompting", async () => {
+    allowance = 50n;
+    send.mockImplementation(() => {
+      expect(pending(config)[0].action).toEqual(approve);
+      return hash;
+    });
+    const attempt = await write(approve);
+    const tx = send.mock.calls[0][0];
+    expect(tx.to).toBe(chain.compute);
+    expect(tx.gas).toBe(numberToHex(204000n));
+    expect(decodeFunctionData({ abi: erc20Abi, data: tx.data })).toEqual({
+      functionName: "approve",
+      args: [config.address, 100n],
+    });
+    expect(rpc.call).toHaveBeenCalledWith({
+      blockNumber: 3n,
+      account: config.payer,
+      ...attempt.call,
+    });
+    expect(pending(config)).toEqual([attempt]);
+    expect(pending({ ...config, genesisHash: hash })).toEqual([]);
+    await expect(write(approve)).rejects.toThrow(/earlier/);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("rechecks authorization, allowance, status and floors after prior simulation", async () => {
+    await expect(simulate(config, connected, pay)).rejects.toThrow(
+      /Approval required/,
+    );
+    allowance = 100n;
+    expect(await simulate(config, connected, pay)).toBe(170000n);
+    await expect(write(approve)).rejects.toThrow(/unnecessary/);
+    chain.readInvoice.mockResolvedValueOnce({ ...invoice, status: 3 });
+    await expect(write(pay)).rejects.toThrow(/no longer open/);
+    chain.readInvoice.mockResolvedValueOnce({
+      ...invoice,
+      terms: { ...terms, expectedPayer: config.address },
+    });
+    await expect(write(pay)).rejects.toThrow(/another payer/);
+    chain.preview.mockResolvedValueOnce([120n, 50n]);
+    await expect(write(pay)).rejects.toThrow(/minimum/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does not prompt after a simulation error or wallet change", async () => {
+    rpc.call.mockRejectedValueOnce(Error("simulation failed"));
+    await expect(write(approve)).rejects.toThrow(/simulation failed/);
+    rpc.call.mockResolvedValueOnce({ data: numberToHex(0, { size: 32 }) });
+    await expect(write(approve)).rejects.toThrow(/simulation failed/);
+    connected = config.address;
+    await expect(
+      submit(config, wallet, config.payer, approve, vi.fn()),
+    ).rejects.toThrow(/account changed/);
+    expect(send).not.toHaveBeenCalled();
+    expect(pending(config)).toEqual([]);
+  });
+
+  it("refuses a different fork or a stale block instead of resubmitting", async () => {
+    await expect(
+      submit(
+        { ...config, genesisHash: hash },
+        wallet,
+        connected,
+        approve,
+        vi.fn(),
+      ),
+    ).rejects.toThrow(/local Anvil/);
+    rpc.getBlockNumber.mockResolvedValueOnce(3n).mockResolvedValueOnce(4n);
+    await expect(write(approve)).rejects.toThrow(/New block/);
+    expect(send).not.toHaveBeenCalled();
+    expect(pending(config)).toEqual([]);
+  });
+
+  it("skips a redemption estimate in shares mode and sends only pay(id)", async () => {
+    allowance = 100n;
+    chain.readInvoice.mockResolvedValue({
+      ...invoice,
+      terms: { ...terms, mode: 0, minimumOut: [] },
+    });
+    const tx = await write(pay);
+    expect(chain.preview).not.toHaveBeenCalled();
+    expect(decodeFunctionData({ abi, data: tx.call.data })).toEqual({
+      functionName: "pay",
+      args: [10n],
+    });
+    expect(tx.call.to).toBe(config.address);
+  });
+});
+
+describe("recovery", () => {
+  it("fails closed on damaged storage and invalid action identity", async () => {
+    connected = config.recipient;
+    const action: Action = { kind: "create", terms };
+    await write(action);
+    const key = localStorage.key(0)!;
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    for (const damaged of [
+      "",
+      "{",
+      "null",
+      "{}",
+      JSON.stringify({ ...saved, account: config.payer }),
+      JSON.stringify({ ...saved, status: "paid" }),
+      JSON.stringify({ ...saved, hash: "0x123" }),
+      JSON.stringify({ ...saved, action: { kind: "pay", id: "10n" } }),
+      JSON.stringify({
+        ...saved,
+        action: { ...saved.action, terms: { ...saved.action.terms, mode: 2 } },
+      }),
+      JSON.stringify({
+        ...saved,
+        action: {
+          ...saved.action,
+          terms: { ...saved.action.terms, shares: "50n" },
+        },
+      }),
+    ]) {
+      localStorage.setItem(key, damaged);
+      expect(() => pending(config)).toThrow(/saved wallet request/);
+      await expect(write(action)).rejects.toThrow(/saved wallet request/);
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes rejection from a lost response and recovers the successor by clientRef", async () => {
+    connected = config.recipient;
+    const replacement: Action = { kind: "replace", id: 9n, terms };
+    send.mockRejectedValueOnce({ code: 4001 });
+    await expect(write(replacement)).rejects.toThrow(/rejected/);
+    expect(pending(config)).toEqual([]);
+    send.mockRejectedValueOnce(Error("offline"));
+    await write(replacement);
+    const attempt = pending(config)[0];
+    expect(attempt.hash).toBeUndefined();
+    expect(attempt.action).toEqual(replacement);
+    expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
+    chain.readInvoice.mockResolvedValue({ ...invoice, predecessor: 9n });
+    expect(await reconcile(config, attempt)).toEqual({
+      status: "confirmed",
+      invoiceId: 10n,
+    });
+    expect(pending(config)).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a lost approval pending until the exact allowance is seen", async () => {
+    send.mockRejectedValueOnce(Error("offline"));
+    await write(approve);
+    const [attempt] = pending(config);
+    expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
+    allowance = 100n;
+    expect(await reconcile(config, attempt)).toEqual({
+      status: "confirmed",
+      invoiceId: 10n,
+    });
+    expect(pending(config)).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a reverted transaction only after verifying the exact call", async () => {
+    const attempt = await write(approve);
+    rpc.getTransactionReceipt.mockResolvedValue({
+      blockNumber: 4n,
+      blockHash: hash,
+      transactionHash: hash,
+      transactionIndex: 0,
+      status: "reverted",
+    });
+    rpc.getBlock.mockResolvedValue({ hash, transactions: [hash] });
+    const tx = {
+      hash,
+      blockHash: hash,
+      from: connected,
+      to: chain.compute,
+      input: attempt.call.data,
+      value: 0n,
+    };
+    rpc.getTransaction
+      .mockResolvedValueOnce({ ...tx, input: "0x01" })
+      .mockResolvedValue(tx);
+    expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
+    expect(await reconcile(config, attempt)).toEqual({ status: "reverted" });
+    expect(pending(config)).toEqual([]);
+  });
+
+  it("requires a matching canonical receipt and independently verified payment", async () => {
+    allowance = 100n;
+    const attempt = await write(pay);
+    const receipt = {
+      blockNumber: 4n,
+      blockHash: hash,
+      transactionHash: hash,
+      transactionIndex: 0,
+      status: "success",
+    };
+    rpc.getTransactionReceipt.mockResolvedValue(receipt);
+    rpc.getTransaction.mockResolvedValue({
+      hash,
+      blockHash: hash,
+      from: connected,
+      to: config.address,
+      input: attempt.call.data,
+      value: 0n,
+    });
+    rpc.getBlock
+      .mockResolvedValueOnce({ hash: config.genesisHash })
+      .mockResolvedValue({ hash, transactions: [hash] });
+    chain.readInvoice.mockResolvedValue({
+      ...invoice,
+      paidBy: connected,
+      status: 1,
+    });
+    expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
+    chain.verifyReceipt.mockRejectedValueOnce(Error("missing payment event"));
+    expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
+    expect(pending(config)).toHaveLength(1);
+    expect(await reconcile(config, attempt)).toEqual({
+      status: "confirmed",
+      invoiceId: 10n,
+    });
+    expect(pending(config)).toEqual([]);
+  });
+});
