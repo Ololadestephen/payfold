@@ -323,6 +323,52 @@ async function pay(p, link, mode, shares) {
   );
   await fresh.close();
 }
+async function verifyReceiptOutage(link) {
+  const visitor = await page(360);
+  const endpoint = "http://127.0.0.1:8547/**";
+  try {
+    await visitor.route(endpoint, (route) => {
+      const request = route.request();
+      if (
+        request.method() === "POST" &&
+        [request.postDataJSON()]
+          .flat()
+          .some(({ method }) => method === "eth_getTransactionReceipt")
+      )
+        return route.abort("failed");
+      return route.continue();
+    });
+    await visitor.goto(link);
+    await text(visitor, "Unverified");
+    await visitor
+      .getByRole("alert")
+      .filter({ hasText: "Verification failed." })
+      .waitFor();
+    assert.equal(await visitor.getByText("Paid", { exact: true }).count(), 0);
+    assert.equal(
+      await visitor.getByText("Settlement verified", { exact: true }).count(),
+      0,
+    );
+    assert.equal(
+      await visitor
+        .getByRole("columnheader", { name: "Actually received" })
+        .count(),
+      0,
+    );
+    await audit(visitor);
+
+    await visitor.unroute(endpoint);
+    await button(visitor, "Verify settlement").click();
+    await text(visitor, "Settlement verified");
+    await checkDeliveryTable(visitor, "Actually received");
+    console.log(
+      "Walletless receipt withholds paid and delivered values until RPC evidence recovers",
+    );
+  } finally {
+    await visitor.close();
+  }
+}
+
 async function raceCancellation(creator, visitor) {
   // Hold the simulated payment at the network boundary while cancellation mines.
   const endpoint = "http://127.0.0.1:8547/**";
@@ -481,6 +527,7 @@ try {
   assert.equal(visitor.url(), successor);
   console.log("blocked floor and replacement passed");
   await pay(visitor, successor, "underlying", "0.01");
+  await verifyReceiptOutage(successor);
   const unused = await create(creator, "shares", "0.02");
   await rejectedApproval(unused);
   await visitor.goto(unused);
