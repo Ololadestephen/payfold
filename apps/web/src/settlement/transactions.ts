@@ -49,6 +49,27 @@ export type Outcome =
   | { status: "checking" | "reverted" | "allowance-observed" }
   | { status: "confirmed"; invoiceId: bigint };
 
+function shareBalance(account: Address, blockNumber: bigint) {
+  return client.readContract({
+    address: compute,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: [account],
+    blockNumber,
+  });
+}
+
+function approvalCall(config: Config, shares: bigint): Call {
+  return {
+    to: compute,
+    data: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "approve",
+      args: [config.address, shares],
+    }),
+  };
+}
+
 function allowance(config: Config, account: Address, blockNumber: bigint) {
   return client.readContract({
     address: compute,
@@ -76,13 +97,7 @@ async function payerCall(
     throw Error("This invoice is assigned to another payer.");
   }
   const [balance, allowed, estimate] = await Promise.all([
-    client.readContract({
-      address: compute,
-      abi: erc20Abi,
-      functionName: "balanceOf",
-      args: [account],
-      blockNumber,
-    }),
+    shareBalance(account, blockNumber),
     allowance(config, account, blockNumber),
     terms.mode === 1 ? preview(terms.shares, blockNumber) : [],
   ]);
@@ -96,14 +111,7 @@ async function payerCall(
   if (action.kind === "approve") {
     if (allowed >= terms.shares || terms.shares === maxUint256)
       throw Error("Approval is unnecessary or unsafe.");
-    return {
-      to: compute,
-      data: encodeFunctionData({
-        abi: erc20Abi,
-        functionName: "approve",
-        args: [config.address, terms.shares],
-      }),
-    };
+    return approvalCall(config, terms.shares);
   }
   if (allowed < terms.shares) throw Error("Approval required.");
   return invoiceCall(config, "pay", action.id);
@@ -342,6 +350,8 @@ async function resolveAttempt(
         if (!hash || verified.hash === hash)
           return { status: "confirmed", invoiceId };
       }
+      return { status: "checking" };
+    default:
       return { status: "checking" };
   }
 }

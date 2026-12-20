@@ -242,6 +242,9 @@ export function Delivery(props: DeliveryProps) {
   );
 }
 
+const MONTRA_SECURITY_DOCS =
+  "https://composites.montramarkets.xyz/docs/security";
+
 export function Details({
   config,
   children,
@@ -268,11 +271,7 @@ export function Details({
             <CopyValue value={a.address} full label={a.symbol + " address"} />
           </div>
         ))}
-        <a
-          href="https://composites.montramarkets.xyz/docs/security"
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a href={MONTRA_SECURITY_DOCS} target="_blank" rel="noreferrer">
           Montra asset risks <ArrowUpRight size={14} />
         </a>
       </div>

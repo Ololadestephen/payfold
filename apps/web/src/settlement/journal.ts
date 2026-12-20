@@ -59,8 +59,22 @@ function validIdentity(config: Config, attempt: Attempt, key: string) {
   );
 }
 
+function validIssueCall(
+  config: Config,
+  attempt: Attempt,
+  action: Extract<Attempt["action"], { terms: unknown }>,
+) {
+  return (
+    (action.kind !== "create" || !("id" in action)) &&
+    validTerms(action.terms) &&
+    !isAddressEqual(action.terms.expectedPayer, attempt.account) &&
+    isAddressEqual(attempt.call.to, config.address) &&
+    issueCall(config, action).data === attempt.call.data
+  );
+}
+
 function validCall(config: Config, attempt: Attempt) {
-  const { account, action, call } = attempt;
+  const { action, call } = attempt;
   if (
     "status" in action ||
     "mode" in action ||
@@ -74,13 +88,7 @@ function validCall(config: Config, attempt: Attempt) {
       return !("terms" in action) && approvalAmount(config, call) !== undefined;
     case "create":
     case "replace":
-      return (
-        (action.kind !== "create" || !("id" in action)) &&
-        validTerms(action.terms) &&
-        !isAddressEqual(action.terms.expectedPayer, account) &&
-        isAddressEqual(call.to, config.address) &&
-        issueCall(config, action).data === call.data
-      );
+      return validIssueCall(config, attempt, action);
     case "cancel":
     case "pay":
       return (
@@ -88,6 +96,8 @@ function validCall(config: Config, attempt: Attempt) {
         isAddressEqual(call.to, config.address) &&
         invoiceCall(config, action.kind, action.id).data === call.data
       );
+    default:
+      return false;
   }
 }
 
