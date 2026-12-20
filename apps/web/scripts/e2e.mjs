@@ -98,6 +98,7 @@ async function create(p, mode, qty) {
     await p.getByLabel("Quantity tolerance").selectOption("manual");
     await p.getByLabel("EQMU minimum").fill("1");
   }
+  await audit(p);
   await button(p, "Review invoice").click();
   await text(p, "Review terms");
   await button(p, "Create invoice").click();
@@ -108,6 +109,62 @@ async function create(p, mode, qty) {
   assert.equal(link, p.url());
   return link;
 }
+async function rejectedApproval(link) {
+  const p = await page();
+  const before = await balances();
+  // Mock only the extension boundary. Invoice state and simulation use Anvil.
+  await p.addInitScript(({ payer, genesisHash }) => {
+    window.prompts = 0;
+    window.network = "0x1";
+    window.ethereum = {
+      on() {},
+      removeListener() {},
+      async request({ method }) {
+        switch (method) {
+          case "eth_accounts":
+          case "eth_requestAccounts":
+            return [payer];
+          case "eth_chainId":
+            return window.network;
+          case "eth_getBlockByNumber":
+            return { hash: genesisHash };
+          case "eth_sendTransaction":
+            window.prompts++;
+            throw Object.assign(Error("Rejected"), { code: 4001 });
+          default:
+            throw Error(method);
+        }
+      },
+    };
+  }, config);
+  await p.goto(link);
+  await text(p, "Open");
+  await audit(p);
+  await p.locator("nav button").click();
+  const connect = button(p, "Browser wallet · Anvil 31337");
+  await connect.click();
+  await text(p, "Wrong network. Select local Anvil (31337) in your wallet.");
+  await p.evaluate(() => {
+    window.network = "0x7a69";
+  });
+  await connect.click();
+  await approve(p);
+  await text(p, "Wallet request rejected.");
+  assert.equal(await p.evaluate(() => window.prompts), 1);
+  assert.equal(
+    await p.evaluate(() =>
+      Object.keys(localStorage).some((k) => k.startsWith("payfold:")),
+    ),
+    false,
+  );
+  assert.deepEqual(await balances(), before);
+  await p.close();
+  console.log("Mock wallet wrong chain and rejected approval passed");
+}
+async function approve(p) {
+  await button(p, "Approve shares").click();
+  await button(p, "Confirm approval").click();
+}
 async function pay(p, link, mode, shares) {
   await p.goto(link);
   await text(p, "Open");
@@ -116,11 +173,34 @@ async function pay(p, link, mode, shares) {
   )
     await wallet(p, "payer");
   const before = await balances();
-  await button(p, "Approve shares").click();
-  await button(p, "Confirm approval").click();
+  if (mode === "underlying") await approve(p);
   await text(p, "Ready to submit");
+  assert.equal(await button(p, "Approve shares").count(), 0);
+  const endpoint = "http://127.0.0.1:8547/**";
+  if (mode === "shares") {
+    await p.route(endpoint, (route) => {
+      const req = route.request();
+      if (
+        req.method() === "POST" &&
+        [req.postDataJSON()]
+          .flat()
+          .some((x) => x.method === "eth_getTransactionReceipt")
+      )
+        return;
+      return route.continue();
+    });
+  }
   await button(p, "Pay invoice").click();
   await button(p, "Confirm payment").click();
+  if (mode === "shares") {
+    await p.getByText("Transaction pending").first().waitFor();
+    await p.unroute(endpoint);
+    await p.reload();
+    await p.waitForFunction(
+      () => !Object.keys(localStorage).some((k) => k.startsWith("payfold:")),
+    );
+    console.log("Reload after broadcast with existing allowance passed");
+  }
   await text(p, "Settlement verified");
   const after = await balances();
   assert.equal(before[0] - after[0], parseEther(shares));
@@ -186,6 +266,17 @@ try {
   assert.equal(visitor.url(), successor);
   console.log("blocked floor and replacement passed");
   await pay(visitor, successor, "underlying", "0.01");
+  const unused = await create(creator, "shares", "0.02");
+  await rejectedApproval(unused);
+  await visitor.goto(unused);
+  await approve(visitor);
+  await text(visitor, "Ready to submit");
+  await button(creator, "Cancel invoice").click();
+  await button(creator, "Confirm cancellation").click();
+  await text(creator, "Canceled");
+  await visitor.reload();
+  await text(visitor, "Canceled");
+  assert.equal(await button(visitor, "Pay invoice").count(), 0);
   const direct = await create(creator, "shares", "0.02");
   await pay(visitor, direct, "shares", "0.02");
   await create(creator, "shares", "0.03");
