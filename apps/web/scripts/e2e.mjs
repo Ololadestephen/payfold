@@ -171,7 +171,16 @@ async function checkQuantityDisplay(creator, visitor) {
   await audit(visitor);
 }
 async function wallet(p, role) {
-  await p.locator("nav button").click();
+  const toggle = p.locator("nav button");
+  await toggle.click();
+  const disconnect = p.getByRole("dialog").getByRole("button", {
+    name: "Disconnect",
+    exact: true,
+  });
+  if (await disconnect.count()) {
+    await disconnect.click();
+    await toggle.click();
+  }
   await p
     .getByRole("dialog")
     .getByRole("button", { name: new RegExp("Test " + role) })
@@ -237,6 +246,16 @@ async function rejectedApproval(link) {
     window.network = "0x7a69";
   });
   await connect.click();
+  await p.locator("nav button").click();
+  const connected = p.getByRole("dialog", { name: "Connected wallet" });
+  await connected.getByText(payer, { exact: true }).waitFor();
+  assert.equal(
+    await connected
+      .getByRole("button", { name: /Test payer|Test recipient|Browser wallet/ })
+      .count(),
+    0,
+  );
+  await connected.getByRole("button", { name: "Close" }).click();
   await approve(p);
   await text(p, "Wallet request rejected.");
   assert.equal(await p.evaluate(() => window.prompts), 1);

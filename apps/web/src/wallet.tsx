@@ -24,6 +24,7 @@ export function WalletPicker({
   const [connecting, setConnecting] = useState(false);
   async function browser() {
     setConnecting(true);
+    setError("");
     try {
       onChange(await connectBrowser(config));
     } catch (e) {
@@ -32,11 +33,21 @@ export function WalletPicker({
       setConnecting(false);
     }
   }
+  if (account) {
+    return (
+      <Modal title="Connected wallet" onClose={close}>
+        <p>
+          <strong>{account.name}</strong> · Local Anvil 31337
+        </p>
+        <p className="wallet-address">{account.address}</p>
+        <button className="outline" onClick={() => onChange()}>
+          Disconnect
+        </button>
+      </Modal>
+    );
+  }
   return (
-    <Modal
-      title={account ? "Switch account" : "Connect wallet"}
-      onClose={close}
-    >
+    <Modal title="Connect wallet" onClose={close}>
       <p>
         Use a test account on this local Elysium fork. No real funds or wallet
         keys are needed.
@@ -63,11 +74,6 @@ export function WalletPicker({
         <button className="choice" disabled={connecting} onClick={browser}>
           <Wallet />
           Browser wallet · Anvil 31337
-        </button>
-      )}
-      {account && (
-        <button className="quiet" onClick={() => onChange()}>
-          Disconnect
         </button>
       )}
       {error && <p role="alert">{error}</p>}

@@ -33,6 +33,12 @@ describe("wallet picker", () => {
         account={localAccount(config, "recipient")}
       />,
     );
+    expect(
+      screen.getByRole("dialog", { name: "Connected wallet" }),
+    ).toBeTruthy();
+    expect(screen.getByText(config.recipient)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Test payer/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Test recipient/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(onChange).toHaveBeenLastCalledWith();
   });
