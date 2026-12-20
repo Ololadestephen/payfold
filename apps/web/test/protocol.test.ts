@@ -15,16 +15,17 @@ import {
 } from "viem";
 import { abi } from "../src/abi";
 import {
-  assets,
-  checkChain,
+  LOCAL_CHAIN_ID,
   client,
-  compute,
-  confirmedAmounts,
   loadConfig,
-  preview,
+  type Config,
+} from "../src/localChain";
+import { assets, checkMontra, compute, preview } from "../src/montra";
+import {
+  checkChain,
+  confirmedAmounts,
   readInvoice,
   verifyReceipt,
-  type Config,
   type Invoice,
 } from "../src/protocol";
 
@@ -169,7 +170,7 @@ function mockReceiptReads(
   vi.spyOn(client, "getCode").mockImplementation(
     async ({ address }) => address,
   );
-  vi.spyOn(client, "getChainId").mockResolvedValue(31337);
+  vi.spyOn(client, "getChainId").mockResolvedValue(LOCAL_CHAIN_ID);
   vi.spyOn(client, "getStorageAt").mockResolvedValue(
     padHex("0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E"),
   );
@@ -240,6 +241,22 @@ it("blocks wrong-chain reads before checking contract addresses", async () => {
   await expect(
     checkChain({ ...config, codeHash: zeroHash }, 105n),
   ).rejects.toThrow("Unknown settlement");
+});
+
+it("rejects a fork that no longer contains the configured deployment", async () => {
+  mockReceiptReads(fixture(), false);
+  await expect(
+    checkChain({ ...config, genesisHash: hash(77) }, 105n),
+  ).rejects.toThrow("Local fork changed");
+});
+
+it("rejects constituent beacon drift even when code and factory still match", async () => {
+  mockReceiptReads(fixture(), false);
+  await expect(checkMontra(105n)).resolves.toBeUndefined();
+  vi.mocked(client.getStorageAt).mockResolvedValueOnce(zeroHash);
+  await expect(checkMontra(105n)).rejects.toThrow(
+    "Constituent configuration changed",
+  );
 });
 
 it("rejects zero estimates and changed basket order", async () => {
