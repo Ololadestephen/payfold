@@ -17,6 +17,7 @@ import {
   type TransactionReceipt,
 } from "viem";
 import { abi } from "../abi";
+import { verifyAtConfirmationHead } from "./confirmation";
 import {
   checkLocalChain,
   checkLocalDeployment,
@@ -168,12 +169,21 @@ export async function verifyReceipt(
     invoice.status === 1 && blockNumber >= BigInt(config.deploymentBlock),
     "No confirmed payment.",
   );
-  const { number: head, hash: headHash } = await client.getBlock();
-  requireCheck(head >= blockNumber, "Waiting for local confirmation.");
-  requireCheck(
-    isHash(headHash) && headHash !== zeroHash,
-    "Invalid local head.",
+  return verifyAtConfirmationHead(
+    "local",
+    blockNumber,
+    (reference) => client.getBlock(reference),
+    (head) => verifyReceiptEvidence(config, id, invoice, head),
   );
+}
+
+async function verifyReceiptEvidence(
+  config: Config,
+  id: bigint,
+  invoice: Invoice,
+  head: bigint,
+): Promise<VerifiedReceipt> {
+  const blockNumber = invoice.settlementBlock;
   const [state, logs] = await Promise.all([
     readInvoice(config, id, head),
     client.getLogs({
@@ -199,13 +209,6 @@ export async function verifyReceipt(
     receipt,
     logs,
   });
-  // Re-read by height so a newly mined block can extend the chain without
-  // invalidating results, while a reorg during verification discards them.
-  const canonicalHead = await client.getBlock({ blockNumber: head });
-  requireCheck(
-    canonicalHead.number === head && canonicalHead.hash === headHash,
-    "Local chain changed during receipt verification. Recheck settlement.",
-  );
   return { hash, amounts };
 }
 

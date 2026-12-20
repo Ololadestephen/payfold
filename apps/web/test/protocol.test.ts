@@ -175,7 +175,7 @@ function mockReceiptReads(
     padHex("0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E"),
   );
   vi.spyOn(client, "getBlock").mockImplementation(async (params) => {
-    if (!params) return head as Block;
+    if (!params || params.blockTag === "latest") return head as Block;
     switch (params.blockNumber) {
       case 100n:
         return { number: 100n, hash: config.deploymentBlockHash } as Block;
