@@ -74,7 +74,7 @@ To redeem on the local fork, select **Review redemption**, choose the wallet hol
 
 From `apps/web`, run `npm run quote:compute-hype`. The command reads Montra’s registry and simulates four exact-input sales through its Uniswap v4 quoter at one checked Elysium mainnet block. It prints HYPE output and quote gas units for each size. Each sample starts from the same pool state. A wallet, token approval and transaction signature are unnecessary. Execution gas and live proceeds can differ.
 
-Run `npm run quote:compute-usdc` to sample the direct Compute → HYPE → canonical Elysium USDC path. It checks token decimals and both pool IDs, then compares the two-hop quote with the two single-pool simulations at the same block. At block 28,803,052, the route quoted 2.071886 USDC for 0.04 Compute before transaction gas. Router execution remains to be rehearsed.
+Run `npm run quote:compute-usdc` to sample the direct Compute → HYPE → canonical Elysium USDC path. It checks token decimals and both pool IDs, then compares the two-hop quote with the two single-pool simulations at the same block. At block 28,803,052, the route quoted 2.071886 USDC for 0.04 Compute before transaction gas. From `contracts`, run `npm run test:usdc-fork` to reproduce the router execution in a local Forge EVM at that block. The success test checks the exact Compute debit, USDC credit, no router residue and both allowances consumed. A minimum one raw USDC unit higher causes the swap to revert and leaves the two prior approvals intact.
 
 ### Review team invoices
 

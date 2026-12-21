@@ -3,11 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+block=28273272
+expected=0x34ef76d566e51edacbfc9b4dad7be3bae964ddde3d6f1f14c2349474da957a44
 case "${1:-all}" in
     all) suite='test/Compute*.t.sol' ;;
     settlement) suite='test/{ComputeIdentity,SettlementFork}.t.sol' ;;
     identity) suite='test/ComputeIdentity.t.sol' ;;
-    *) echo "Usage: $0 [identity|all|settlement]" >&2; exit 2 ;;
+    usdc)
+        suite='test/UsdcRouteFork.t.sol'
+        block=28803052
+        expected=0xd20813ac15184481904956dd023926fcc30a67680e3e455c20f21a2153e07996
+        ;;
+    *) echo "Usage: $0 [identity|all|settlement|usdc]" >&2; exit 2 ;;
 esac
 if (( $# > 1 )); then
     echo "Unexpected arguments" >&2
@@ -15,8 +22,6 @@ if (( $# > 1 )); then
 fi
 
 rpc=https://rpc.elysium.kinetiq.xyz
-block=28273272
-expected=0x34ef76d566e51edacbfc9b4dad7be3bae964ddde3d6f1f14c2349474da957a44
 chain=$(cast chain-id --rpc-url "$rpc")
 hash=$(cast block "$block" --field hash --rpc-url "$rpc")
 printf 'Elysium chain %s, block %s, hash %s\n' "$chain" "$block" "$hash"
