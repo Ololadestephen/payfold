@@ -1,24 +1,22 @@
-import { erc20Abi, isAddressEqual, zeroAddress, type Address } from "viem";
+import { erc20Abi, type Address } from "viem";
 import { checkChain, client, compute, type Config } from "../network/protocol";
+import { payerInvoices, type KnownInvoice } from "./payerInvoices";
 import type { ReviewSnapshot } from "./review";
 
+function total(rows: readonly KnownInvoice[]) {
+  return rows.reduce((shares, row) => shares + row.invoice.terms.shares, 0n);
+}
+
 export function fundingScope(snapshot: ReviewSnapshot, payer: Address) {
-  let assigned = 0n;
-  let unrestricted = 0n;
-  let incomplete = false;
-  for (const row of snapshot.rows) {
-    if (!("invoice" in row)) {
-      incomplete = true;
-      continue;
-    }
-    const { invoice } = row;
-    if (invoice.status !== 0 || isAddressEqual(invoice.recipient, payer))
-      continue;
-    const { expectedPayer, shares } = invoice.terms;
-    if (isAddressEqual(expectedPayer, payer)) assigned += shares;
-    else if (expectedPayer === zeroAddress) unrestricted += shares;
-  }
-  return { assigned, unrestricted, incomplete };
+  const { assigned, unassigned, incomplete } = payerInvoices(
+    snapshot.rows,
+    payer,
+  );
+  return {
+    assigned: total(assigned),
+    unrestricted: total(unassigned),
+    incomplete,
+  };
 }
 
 export async function checkFunding(

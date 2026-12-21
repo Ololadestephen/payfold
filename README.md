@@ -70,6 +70,8 @@ The list is saved in this browser. Clearing it removes the saved links.
 
 Open **Treasury funding**, enter a payer address and select **Check funding**. The panel reads Compute and HYPE balances at the invoice review block. It shows assigned obligations and the Compute shortfall, with eligible unassigned invoices listed separately. Open invoices below their minimum are included in the totals. If an invoice cannot be read, the panel marks the assigned amount as partial and withholds the shortfall.
 
+The preparation list below the funding check puts assigned invoices first and orders each group by expiry. You can include eligible unassigned invoices. It accounts for the cumulative Compute needed, flags requests with blocked minimums or missing estimates, and links to each invoice for individual review and signing.
+
 Choose **Download verified payments CSV** after a paid invoice has been verified. The file covers verified payments in the current list and includes exact shares, delivered token quantities, UTC settlement time, block and transaction identifiers, and receipt links. It records the review block and rechecks its hash before download. Historical USD values appear as unavailable. Import address, hash and exact quantity columns as text to preserve precision in spreadsheet apps.
 
 ### Try a contributor invitation

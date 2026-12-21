@@ -787,6 +787,25 @@ async function checkTeamReview(blockedLink) {
     assert.match(await amounts.nth(1).innerText(), /0.02 Compute$/);
     assert.match(await amounts.nth(2).innerText(), /0.01 Compute$/);
     assert.match(await amounts.nth(3).innerText(), /0 Compute$/);
+    const preparation = team.getByRole("region", {
+      name: "Payroll preparation",
+    });
+    assert.equal(
+      await preparation
+        .getByRole("link", { name: "Review invoice #" + id })
+        .count(),
+      1,
+    );
+    assert.equal(
+      await preparation.getByText("Below minimum", { exact: true }).count(),
+      0,
+    );
+    await preparation
+      .getByRole("checkbox", { name: "Include eligible unassigned invoices" })
+      .check();
+    await text(preparation, "Below minimum");
+    await auditWidths(team);
+
     await button(team, "Refresh invoices").click();
     await funding.waitFor({ state: "detached" });
     await text(team, contributor.address);

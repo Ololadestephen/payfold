@@ -1,9 +1,10 @@
 import { ChevronDown } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { getAddress, isAddress, zeroAddress } from "viem";
+import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { display } from "../amounts";
 import { UsdEstimate } from "../MarketPrice";
 import type { Config } from "../network/local";
+import { PayrollPreparation } from "./PayrollPreparation";
 import { checkFunding } from "./funding";
 import type { ReviewSnapshot } from "./review";
 
@@ -69,7 +70,7 @@ export function TreasuryFunding({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
     snapshot: ReviewSnapshot;
-    data?: Funding;
+    payment?: { payer: Address; data: Funding };
     error?: string;
   }>();
   const current = result?.snapshot === snapshot ? result : undefined;
@@ -85,8 +86,9 @@ export function TreasuryFunding({
     setBusy(true);
     setResult(undefined);
     try {
-      const data = await checkFunding(config, snapshot, getAddress(value));
-      setResult({ snapshot, data });
+      const payer = getAddress(value);
+      const data = await checkFunding(config, snapshot, payer);
+      setResult({ snapshot, payment: { payer, data } });
     } catch {
       setResult({
         snapshot,
@@ -121,8 +123,17 @@ export function TreasuryFunding({
         </button>
       </form>
       {current?.error && <p role="alert">{current.error}</p>}
-      {current?.data && snapshot && (
-        <FundingResult data={current.data} block={snapshot.block} />
+      {current?.payment && snapshot && (
+        <>
+          <FundingResult data={current.payment.data} block={snapshot.block} />
+          <PayrollPreparation
+            config={config}
+            snapshot={snapshot}
+            payer={current.payment.payer}
+            balance={current.payment.data.shares}
+            gas={current.payment.data.gas}
+          />
+        </>
       )}
     </details>
   );
