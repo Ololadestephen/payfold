@@ -37,7 +37,7 @@
   display: grid;
   grid-template-columns: 54% 46%;
   align-items: center;
-  padding-block: var(--s6) var(--s7);
+  padding-block: var(--s8) var(--s7);
 }
 .intro h1 {
   font-size: calc(var(--display) * 0.92);
