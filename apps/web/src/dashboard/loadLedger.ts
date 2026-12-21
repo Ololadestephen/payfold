@@ -1,0 +1,107 @@
+import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
+import { abi } from "../abi";
+import { client, compute, type Config } from "../network/protocol";
+import { reviewInvoices, type ReviewRow } from "../team/review";
+
+const pageSize = 12;
+
+type Entry = {
+  id: bigint;
+  hash: Hex;
+  block: bigint;
+  action: "Created" | "Canceled" | "Replaced" | "Verified payment";
+  index: number;
+};
+
+export function activityFor(rows: ReviewRow[], events: Entry[]) {
+  const activity: Entry[] = [];
+  for (const row of rows) {
+    if (!("invoice" in row)) continue;
+    activity.push(
+      ...events.filter(
+        (event) =>
+          event.id === row.id &&
+          (event.action === "Created" || event.action === row.status),
+      ),
+    );
+    if (row.status === "Verified payment")
+      activity.push({
+        id: row.id,
+        hash: row.receipt.hash,
+        block: row.invoice.settlementBlock,
+        index: row.receipt.logIndex,
+        action: row.status,
+      });
+  }
+  return activity.sort((a, b) =>
+    a.block === b.block ? b.index - a.index : a.block > b.block ? -1 : 1,
+  );
+}
+
+export async function loadLedger(config: Config, wallet?: Address, page = 0) {
+  const head = await client.getBlock();
+  const logs = await client.getContractEvents({
+    address: config.address,
+    abi,
+    strict: true,
+    fromBlock: BigInt(config.deploymentBlock),
+    toBlock: head.number,
+  });
+  const ids = new Set<bigint>();
+  const events: Entry[] = [];
+  const matches = (address: Address) =>
+    !wallet || isAddressEqual(address, wallet);
+  for (const log of logs) {
+    if (log.removed || !isAddressEqual(log.address, config.address)) continue;
+    const data = {
+      hash: log.transactionHash,
+      block: log.blockNumber,
+      index: log.logIndex,
+    };
+    switch (log.eventName) {
+      case "InvoiceCreated":
+        if (matches(log.args.recipient) || matches(log.args.expectedPayer))
+          ids.add(log.args.id);
+        events.push({ ...data, id: log.args.id, action: "Created" });
+        break;
+      case "InvoicePaid":
+        if (matches(log.args.payer)) ids.add(log.args.id);
+        break;
+      case "InvoiceCanceled":
+        events.push({ ...data, id: log.args.id, action: "Canceled" });
+        break;
+      case "InvoiceReplaced":
+        events.push({ ...data, id: log.args.oldId, action: "Replaced" });
+        break;
+    }
+  }
+  const sorted = [...ids].sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+  const start = page * pageSize;
+  const [snapshot, balance] = await Promise.all([
+    reviewInvoices(config, sorted.slice(start, start + pageSize), head),
+    wallet
+      ? client.readContract({
+          address: compute,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [wallet],
+          blockNumber: head.number,
+        })
+      : undefined,
+  ]);
+  const rows = snapshot.rows.filter(
+    (row) =>
+      !("invoice" in row) ||
+      matches(row.invoice.recipient) ||
+      matches(row.invoice.terms.expectedPayer) ||
+      matches(row.invoice.paidBy),
+  );
+  return {
+    rows,
+    balance,
+    block: snapshot.block,
+    activity: activityFor(rows, events),
+    more: sorted.length > start + pageSize,
+  };
+}
+export type Ledger = Awaited<ReturnType<typeof loadLedger>>;

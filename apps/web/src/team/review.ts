@@ -1,3 +1,4 @@
+import type { MinedHeader } from "../network/confirmation";
 import type { Hex } from "viem";
 import { invoiceLink, routeFor } from "../links";
 import {
@@ -79,8 +80,9 @@ export type ReviewSnapshot = {
 export async function reviewInvoices(
   config: Config,
   ids: readonly bigint[],
+  head?: MinedHeader,
 ): Promise<ReviewSnapshot> {
-  const { number, hash } = await client.getBlock();
+  const { number, hash } = head ?? (await client.getBlock());
   await checkChain(config, number);
   const rows = await Promise.all(ids.map((id) => readRow(config, id, number)));
   if ((await client.getBlock({ blockNumber: number })).hash !== hash)
