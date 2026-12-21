@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import {
+  act,
+  renderHook,
   cleanup,
   fireEvent,
   render,
@@ -7,19 +9,23 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { config, openInvoice } from "./localFixture";
-import { loadConfig } from "../src/network/local";
-import { compute } from "../src/network/montra";
-import { reviewInvoices, serializeIds } from "../src/team/review";
-import { TeamReview } from "../src/team/TeamReview";
-import { invoiceLink } from "../src/links";
+import { config, openInvoice } from "../localFixture";
+import { loadConfig } from "../../src/network/local";
+import { compute } from "../../src/network/montra";
+import { reviewInvoices, serializeIds } from "../../src/team/review";
+import {
+  Contributors,
+  useContributorLabels,
+} from "../../src/team/Contributors";
+import { TeamReview } from "../../src/team/TeamReview";
+import { invoiceLink } from "../../src/links";
 
-vi.mock("../src/network/local", async (actual) => ({
-  ...(await actual<typeof import("../src/network/local")>()),
+vi.mock("../../src/network/local", async (actual) => ({
+  ...(await actual<typeof import("../../src/network/local")>()),
   loadConfig: vi.fn(),
 }));
-vi.mock("../src/team/review", async (actual) => ({
-  ...(await actual<typeof import("../src/team/review")>()),
+vi.mock("../../src/team/review", async (actual) => ({
+  ...(await actual<typeof import("../../src/team/review")>()),
   reviewInvoices: vi.fn(),
 }));
 const snapshot = {
@@ -118,4 +124,45 @@ it("warns about blocked storage without changing payment targets", async () => {
   expect(screen.queryByText("Contributor labels updated.")).toBeNull();
   expect(screen.getAllByText("Ana")).toHaveLength(2);
   expect(localStorage.getItem(preferences)).toBeNull();
+});
+
+it("rejects invisible controls and oversized labels before saving", () => {
+  const save = vi.fn(() => true);
+  render(<Contributors snapshot={snapshot} labels={new Map()} save={save} />);
+  fireEvent.click(screen.getByText("Contributors"));
+  for (const label of ["Ana\u0007", "Ana\u202e", "x".repeat(41)]) {
+    edit(label);
+    expect(screen.getByRole("status").textContent).toContain(
+      "40 visible characters",
+    );
+  }
+  expect(save).not.toHaveBeenCalled();
+  edit("  Ana  ");
+  expect(save).toHaveBeenCalledExactlyOnceWith(
+    new Map([[config.recipient, "Ana"]]),
+  );
+});
+
+it("recovers from malformed preferences and reports a failed write until a retry succeeds", () => {
+  localStorage.setItem(preferences, "{");
+  const { result } = renderHook(() => useContributorLabels(config));
+  expect(result.current.labels.size).toBe(0);
+  expect(result.current.notice).toMatch(/Couldn’t read/);
+  const labels = new Map([[config.recipient, "Ana"]]);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("Storage blocked", "SecurityError");
+  });
+  act(() => {
+    expect(result.current.save(labels)).toBe(false);
+  });
+  expect(result.current.notice).toMatch(/page only/);
+  expect(result.current.labels.get(config.recipient)).toBe("Ana");
+  expect(localStorage.getItem(preferences)).toBe("{");
+  act(() => {
+    expect(result.current.save(labels)).toBe(true);
+  });
+  expect(result.current.notice).toBeUndefined();
+  expect(JSON.parse(localStorage.getItem(preferences)!).labels).toEqual([
+    ...labels,
+  ]);
 });

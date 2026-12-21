@@ -1,7 +1,7 @@
 import { it, expect, vi, beforeEach } from "vitest";
-import { config, openInvoice } from "./localFixture";
-import { loadLedger } from "../src/dashboard/loadLedger";
-import { compute } from "../src/network/montra";
+import { config, openInvoice } from "../localFixture";
+import { loadLedger } from "../../src/dashboard/loadLedger";
+import { compute } from "../../src/network/montra";
 import { zeroAddress } from "viem";
 
 const rpc = vi.hoisted(() => ({
@@ -12,8 +12,8 @@ const rpc = vi.hoisted(() => ({
   readInvoice: vi.fn(),
   verifyReceipt: vi.fn(),
 }));
-vi.mock("../src/network/protocol", async (actual) => ({
-  ...(await actual<typeof import("../src/network/protocol")>()),
+vi.mock("../../src/network/protocol", async (actual) => ({
+  ...(await actual<typeof import("../../src/network/protocol")>()),
   ...rpc,
   client: rpc,
 }));
