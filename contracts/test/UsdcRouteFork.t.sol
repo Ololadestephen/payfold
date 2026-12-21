@@ -36,6 +36,7 @@ interface UniversalRouter {
 }
 
 interface RoutePermit2 {
+    function DOMAIN_SEPARATOR() external view returns (bytes32);
     function approve(address token, address spender, uint160 amount, uint48 expiration) external;
     function allowance(address owner, address token, address spender)
         external
@@ -68,6 +69,10 @@ contract UsdcRouteForkTest {
     bytes32 private constant IMPLEMENTATION_SLOT = bytes32(uint256(keccak256("eip1967.proxy.implementation")) - 1);
     bytes32 private constant ADMIN_SLOT = bytes32(uint256(keccak256("eip1967.proxy.admin")) - 1);
     bytes32 private constant BEACON_SLOT = bytes32(uint256(keccak256("eip1967.proxy.beacon")) - 1);
+    // Sourcify Ethereum Permit2 match 470861, runtimeBytecode.recompiledBytecode.
+    bytes32 private constant COMPILED_PERMIT2_HASH = 0x463331fa7a0d5f07488e42c37b461bb56a822145c161a821fbafe7d4e916b546;
+    uint256 private constant CACHED_CHAIN_OFFSET = 6945;
+    uint256 private constant CACHED_DOMAIN_OFFSET = 6983;
     address private constant HOLDER = 0x545cdEDE2D7793A88a9D0f2818C01398aa1DFbfF;
     address private constant PAYER = address(0xCAFE);
     uint128 private constant SHARES = 0.04 ether;
@@ -123,6 +128,30 @@ contract UsdcRouteForkTest {
             require(VM.load(target, ADMIN_SLOT) == bytes32(0), "EIP-1967 admin slot");
             require(VM.load(target, BEACON_SLOT) == bytes32(0), "EIP-1967 beacon slot");
         }
+    }
+
+    function testPermit2MatchesVerifiedBuildWithElysiumImmutables() public view {
+        bytes32 domain = keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,uint256 chainId,address verifyingContract)"),
+                keccak256("Permit2"),
+                block.chainid,
+                address(PERMIT2)
+            )
+        );
+        require(PERMIT2.DOMAIN_SEPARATOR() == domain, "Permit2 domain");
+
+        bytes memory runtime = address(PERMIT2).code;
+        require(runtime.length == 9152, "Permit2 runtime size");
+        bytes32 chain = bytes32(block.chainid);
+        // Solidity emits zero words at both immutable references before deployment.
+        for (uint256 i = 0; i < 32; ++i) {
+            require(runtime[CACHED_CHAIN_OFFSET + i] == chain[i], "embedded chain ID");
+            require(runtime[CACHED_DOMAIN_OFFSET + i] == domain[i], "embedded domain");
+            runtime[CACHED_CHAIN_OFFSET + i] = 0;
+            runtime[CACHED_DOMAIN_OFFSET + i] = 0;
+        }
+        require(keccak256(runtime) == COMPILED_PERMIT2_HASH, "Permit2 compiled runtime");
     }
 
     function _prepareSwap() private {
