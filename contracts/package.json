@@ -7,7 +7,9 @@
   "scripts": {
     "test": "bash test/gate0_test.sh && forge test --offline --no-match-path 'test/{Compute*,SettlementFork,UsdcRouteFork}.t.sol' && bash test/artifact_test.sh",
     "test:usdc-fork": "bash gate0.sh usdc",
+    "test:router-verifier": "bash test/verify_router_test.sh",
     "test:fork": "bash gate0.sh settlement",
+    "verify:router": "bash verify-router.sh",
     "check": "forge fmt --check && forge build --sizes && forge lint && npm test"
   }
 }

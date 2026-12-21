@@ -82,7 +82,28 @@ The fork also checks registry ownership, dependency runtime hashes and the stand
 
 Elysium Permit2 matches the verified Ethereum Permit2 compiler output byte for byte after checking and zeroing the two documented immutable words for the chain ID and EIP-712 domain separator. The fork reproduces the comparison against the digest of Sourcify's recompiled runtime. [Permit2 compiler record](https://sourcify.dev/server/v2/contract/1/0x000000000022D473030F116dDEE9F6B43aC78BA3?fields=runtimeBytecode.recompiledBytecode,runtimeBytecode.immutableReferences,compilation)
 
-Uniswap lists Montra's router `0xA13f7611115752DEB2B13813BDDE16A5073e4b45` as Universal Router 2.1.2, source revision `802fe4c18f47300e0f183e2a42e9146ec2ea9fc3`. The Elysium creation transaction `0x73e48145f1764a76e4be4b2b04306e93c4744bda57d4515e17e1e1f378318f9f` succeeded at block 256,483. Its receipt confirms the address, and its input hashes to the published initcode hash `0x671141780239344d70783fdcb282cb6c34736e3628869d89901cd8f98d7b6c9b`. The creation input includes the expected Permit2 and pool manager addresses. Wallet-signed conversion stays disabled pending a byte-for-byte build comparison. [Uniswap Elysium deployment manifest](https://github.com/Uniswap/contracts/blob/main/deployments/json/99901.json) · [Universal Router 2.1.2 source](https://github.com/Uniswap/universal-router/tree/802fe4c18f47300e0f183e2a42e9146ec2ea9fc3)
+Uniswap lists Montra's router `0xA13f7611115752DEB2B13813BDDE16A5073e4b45` as Universal Router 2.1.2, source revision `802fe4c18f47300e0f183e2a42e9146ec2ea9fc3`. The Elysium creation transaction `0x73e48145f1764a76e4be4b2b04306e93c4744bda57d4515e17e1e1f378318f9f` succeeded at block 256,483. Its receipt confirms the address, and its input hashes to the published initcode hash `0x671141780239344d70783fdcb282cb6c34736e3628869d89901cd8f98d7b6c9b`. The creation input includes the expected Permit2 and pool manager addresses. [Uniswap Elysium deployment manifest](https://github.com/Uniswap/contracts/blob/main/deployments/json/99901.json) · [Universal Router 2.1.2 source](https://github.com/Uniswap/universal-router/tree/802fe4c18f47300e0f183e2a42e9146ec2ea9fc3)
+
+The upstream build reproduced all 26,238 bytes of creation code. A read-only `eth_call` at the deployment's parent block used the original sender, nonce and creation input. It reproduced all 24,380 deployed runtime bytes, including the immutables. The runtime hash also matches the pinned USDC fork. Wallet signing still needs an approval and simulation flow with its own tests.
+
+To reproduce this result, check out Uniswap's `2.1.2` tag with its recorded submodules in a separate directory. With Foundry 1.5.1 and Solidity 0.8.26 installed, run the following from that checkout in Bash. The build uses the tag's Cancun settings, IR and 3,000 optimizer runs.
+
+```sh
+set -euo pipefail
+git submodule update --init --recursive
+for spec in '@openzeppelin/contracts/5.0.2' '@uniswap/v2-core/1.0.1' '@uniswap/v3-core/1.0.0'; do
+  package="${spec%/*}"
+  version="${spec##*/}"
+  name="${package##*/}"
+  mkdir -p "node_modules/$package"
+  curl -fsSL "https://registry.npmjs.org/$package/-/$name-$version.tgz" |
+    tar -xz -C "node_modules/$package" --strip-components=1 || exit 1
+done
+forge build --offline contracts/UniversalRouter.sol --skip test --skip script \
+  --remappings '@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/'
+```
+
+From Payfold's `contracts` directory, run `npm run verify:router -- /path/to/universal-router/out/UniversalRouter.sol/UniversalRouter.json`. The verifier uses Foundry's `cast`, `jq`, and the public Elysium RPC.
 
 ### Review team invoices
 
