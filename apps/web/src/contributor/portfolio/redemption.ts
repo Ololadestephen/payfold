@@ -18,7 +18,7 @@ import {
 } from "../../network/protocol";
 import { verifyAtConfirmationHead } from "../../network/confirmation";
 
-const redemptionAbi = parseAbi([
+export const redemptionAbi = parseAbi([
   "function redeem(uint256 shares,address to,uint256 skipMask,uint256[] minOut) returns (uint256[] amounts)",
 ]);
 
@@ -56,7 +56,7 @@ export async function prepareRedemption(
   const request = { ...call, account: terms.holder, blockNumber: block.number };
   await client.call(request);
   const gas = await client.estimateGas(request);
-  return { block, call, gas };
+  return { blockHash: block.hash, call, gas };
 }
 
 export function redemptionDelivery(
@@ -98,10 +98,13 @@ export async function verifyRedemption(
   terms: RedemptionTerms,
   hash: Hex,
 ) {
-  const [receipt, tx] = await Promise.all([
-    client.getTransactionReceipt({ hash }),
-    client.getTransaction({ hash }),
-  ]);
+  const receipt = await client.waitForTransactionReceipt({
+    hash,
+    timeout: 8000,
+    pollingInterval: 500,
+    checkReplacement: false,
+  });
+  const tx = await client.getTransaction({ hash });
   const call = redemptionCall(terms);
   return verifyAtConfirmationHead(
     "local",

@@ -48,3 +48,11 @@
 .redemptionResult .delivery {
   margin-top: var(--s4);
 }
+
+.redeemAction {
+  margin-top: var(--s4);
+}
+.redeemAction .outline {
+  width: auto;
+  padding-inline: var(--s4);
+}

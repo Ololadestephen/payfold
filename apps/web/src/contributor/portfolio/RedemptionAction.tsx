@@ -1,0 +1,202 @@
+import { Fragment, useState } from "react";
+import { isAddressEqual, type Hex } from "viem";
+import type { Account } from "../../account";
+import { display } from "../../amounts";
+import { explain } from "../../errors";
+import { client, loadConfig, type Config } from "../../network/local";
+import { assets } from "../../network/montra";
+import { redemptionKey } from "../../settlement/journal";
+import { CopyValue, Delivery, Modal } from "../../ui";
+import { WalletPicker } from "../../wallet";
+import type { PortfolioSnapshot } from "./readPortfolio";
+import { verifyRedemption, type RedemptionTerms } from "./redemption";
+import {
+  readRedemption,
+  submitRedemption,
+  type RedemptionAttempt,
+} from "./redemptionJournal";
+
+type Verified = Extract<
+  Awaited<ReturnType<typeof verifyRedemption>>,
+  { status: "verified" }
+>;
+
+function Review({
+  terms,
+  close,
+  confirm,
+  busy,
+}: {
+  terms: RedemptionTerms;
+  close: () => void;
+  confirm: () => void;
+  busy: boolean;
+}) {
+  return (
+    <Modal title="Confirm redemption" onClose={close}>
+      <p>
+        Redeem <strong>{display(terms.shares)} Compute</strong> on the local
+        fork. The four tokens go to the signing wallet. Gas is separate.
+      </p>
+      <CopyValue full value={terms.holder} label="holder address" />
+      <dl className="connection">
+        {assets.map(({ symbol, decimals }, index) => (
+          <Fragment key={symbol}>
+            <dt>Minimum {symbol}</dt>
+            <dd>{display(terms.floors[index], decimals)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <button className="primary" disabled={busy} onClick={confirm}>
+        Sign redemption
+      </button>
+    </Modal>
+  );
+}
+
+export function RedemptionAction({
+  snapshot,
+  terms,
+}: {
+  snapshot: PortfolioSnapshot;
+  terms?: RedemptionTerms;
+}) {
+  const { holder } = snapshot;
+  const [config, setConfig] = useState<Config>();
+  const [account, setAccount] = useState<Account>();
+  const [dialog, setDialog] = useState<"wallet" | "review">();
+  const [attempt, setAttempt] = useState<RedemptionAttempt>();
+  const [receipt, setReceipt] = useState<{
+    request: RedemptionAttempt & { hash: Hex };
+    delivery: Verified;
+  }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function reconcile(local: Config, request: RedemptionAttempt) {
+    setAttempt(request);
+    if (!request.hash) return;
+    const delivery = await verifyRedemption(local, request.terms, request.hash);
+    if (readRedemption(local, holder)?.hash === request.hash)
+      localStorage.removeItem(redemptionKey(local, holder));
+    setAttempt(undefined);
+    if (delivery.status === "reverted") throw Error("Redemption reverted.");
+    setReceipt({ request: { ...request, hash: request.hash }, delivery });
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (failure) {
+      setError(explain(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function open() {
+    void run(async () => {
+      const local = await loadConfig();
+      setConfig(local);
+      const saved = readRedemption(local, holder);
+      if (saved) await reconcile(local, saved);
+      else if (terms) setDialog("wallet");
+      else setError("No pending redemption for this wallet.");
+    });
+  }
+
+  function sign() {
+    if (!config || !account || !terms) return;
+    setDialog(undefined);
+    void run(async () => {
+      if (
+        (await client.getBlock({ blockNumber: snapshot.block })).hash !==
+        snapshot.blockHash
+      )
+        throw Error("Portfolio block changed. Review a fresh estimate.");
+      await submitRedemption(config, account, terms);
+      const saved = readRedemption(config, terms.holder);
+      if (saved) await reconcile(config, saved);
+    });
+  }
+
+  return (
+    <div className="redeemAction">
+      {!receipt && !attempt && (
+        <button className="outline" disabled={busy} onClick={open}>
+          {terms ? "Review redemption" : "Check previous redemption"}
+        </button>
+      )}
+      {dialog === "wallet" && config && (
+        <WalletPicker
+          config={config}
+          close={() => setDialog(undefined)}
+          onChange={(selected) => {
+            if (selected && !isAddressEqual(selected.address, holder)) {
+              setDialog(undefined);
+              setError("Connect the wallet that holds these Compute shares.");
+              return;
+            }
+            setAccount(selected);
+            setDialog(selected ? "review" : undefined);
+          }}
+        />
+      )}
+      {dialog === "review" && terms && (
+        <Review
+          terms={terms}
+          close={() => setDialog(undefined)}
+          confirm={sign}
+          busy={busy}
+        />
+      )}
+      {busy && <p role="status">Checking redemption…</p>}
+      {attempt && (
+        <div className="notice">
+          <p>
+            {attempt.hash
+              ? "Redemption submitted. Check confirmation before repeating."
+              : "Wallet response unknown. Check the wallet activity before taking further action."}
+          </p>
+          {attempt.hash && config && (
+            <>
+              <CopyValue
+                full
+                value={attempt.hash}
+                label="redemption transaction hash"
+              />
+              <button
+                className="outline"
+                disabled={busy}
+                onClick={() => void run(() => reconcile(config, attempt))}
+              >
+                Verify redemption
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {receipt && (
+        <div className="proof">
+          <strong>Redemption verified</strong>
+          <CopyValue
+            full
+            value={receipt.request.hash}
+            label="redemption transaction hash"
+          />
+          <Delivery
+            kind="settlement"
+            floors={receipt.request.terms.floors}
+            values={receipt.delivery.amounts}
+            block={receipt.delivery.block}
+          />
+          <p>Check the portfolio again to refresh the wallet balances.</p>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}

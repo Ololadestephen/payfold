@@ -344,6 +344,26 @@ async function checkRecipientPortfolio(page, after) {
       ),
     );
   }
+  await button(page, "Review redemption").click();
+  const picker = page.getByRole("dialog", { name: "Connect wallet" });
+  await picker.getByRole("button", { name: /Test recipient/ }).click();
+  const review = page.getByRole("dialog", { name: "Confirm redemption" });
+  await review.getByText("Minimum EQMU").waitFor();
+  await auditWidths(page);
+  await button(review, "Sign redemption").click();
+  await text(page, "Redemption verified");
+  const redeemed = await balances();
+  assert.equal(after[1] - redeemed[1], parseEther("0.01"));
+  for (let index = 0; index < part.length; index++)
+    assert.equal(redeemed[3 + index] - after[3 + index], part[index]);
+  await button(page, "Check portfolio").click();
+  await text(
+    page.getByRole("region", { name: "Wallet holdings" }),
+    formatUnits(redeemed[1], 18) + " Compute",
+  );
+  console.log(
+    "Direct redemption burned the reviewed Compute and credited all four assets",
+  );
   await auditWidths(page);
 }
 async function pay(p, link, mode, shares) {

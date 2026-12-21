@@ -40,6 +40,7 @@ import {
   attemptScope,
   clearAttempt,
   readAttempt,
+  redemptionKey,
   saveAttempt,
 } from "./journal";
 
@@ -156,7 +157,7 @@ export async function simulate(
 const WALLET_REJECTED = 4001;
 const WALLET_UNAUTHORIZED = 4100;
 
-async function checkWallet(
+export async function checkWallet(
   config: Config,
   provider: WalletRequests,
   account: Address,
@@ -188,6 +189,8 @@ export async function submit(
   const key = attemptKey(config, account);
   const reviewed = structuredClone(action);
   const send = async () => {
+    if (localStorage.getItem(redemptionKey(config, account)))
+      throw Error("Check the pending redemption in Wallet portfolio first.");
     if (readAttempt(config, account))
       throw Error("Checking an earlier transaction. Do not retry.");
     const { call, blockNumber, blockHash, gas } = await prepare(

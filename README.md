@@ -68,6 +68,8 @@ Open [Wallet portfolio](http://127.0.0.1:5173/#/portfolio) and enter a public ad
 
 For a funded wallet, enter a share amount under **Preview a redemption** and select a quantity tolerance. Payfold checks the amount against the portfolio balance and shows estimated outputs and suggested minimums for each token at the same block. The preview requires no signature.
 
+To redeem on the local fork, select **Review redemption**, choose the wallet holding Compute, then check each minimum in the confirmation dialog before clicking **Sign redemption**. The wallet sends one simulated Montra redemption to itself. Use **Check previous redemption** after a reload to verify a saved transaction hash. If the wallet never returned a hash, check its activity before taking further action. A verified redemption shows actual delivery from the transaction. Check the portfolio again to refresh balances.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.

@@ -4,6 +4,7 @@ import { display } from "../../amounts";
 import { PriceSource, UsdEstimate } from "../../MarketPrice";
 import { assets } from "../../network/montra";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
+import { RedemptionAction } from "./RedemptionAction";
 import { RedemptionPreview } from "./RedemptionPreview";
 import "./portfolio.css";
 
@@ -147,6 +148,7 @@ export function Portfolio({
       {current?.data && (
         <>
           <Holdings data={current.data} />
+          <RedemptionAction snapshot={current.data} />
           {current.data.shares > 0n && (
             <RedemptionPreview snapshot={current.data} />
           )}

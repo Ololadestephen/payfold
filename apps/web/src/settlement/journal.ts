@@ -29,6 +29,10 @@ export function attemptKey(config: Config, account: Address) {
   return accountKey(attemptScope(config), account);
 }
 
+export function redemptionKey(config: Config, account: Address) {
+  return "redemption:" + attemptKey(config, account);
+}
+
 // Actions retain their exact invoice terms and client reference for recovery.
 export function encodeAttempt(attempt: Attempt) {
   return JSON.stringify(attempt, (_, value) =>

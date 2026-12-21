@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { amount, basisPoints, display, minimum } from "../../amounts";
 import { explain } from "../../errors";
 import { UsdEstimate } from "../../MarketPrice";
+import { RedemptionAction } from "./RedemptionAction";
 import { Delivery } from "../../ui";
 import {
   previewPortfolioRedemption,
@@ -40,6 +41,7 @@ export function RedemptionPreview({
   }
 
   const bps = basisPoints(tolerance);
+  const floors = result?.estimates.map((value) => minimum(value, bps));
   return (
     <section className="portfolioHoldings" aria-labelledby="redemption-heading">
       <h2 id="redemption-heading">Preview a redemption</h2>
@@ -80,7 +82,7 @@ export function RedemptionPreview({
         </button>
         {error && <p role="alert">{error}</p>}
       </form>
-      {result && (
+      {result && floors && (
         <div className="redemptionResult" aria-live="polite">
           <p>
             <UsdEstimate shares={result.shares} />
@@ -89,7 +91,7 @@ export function RedemptionPreview({
           <Delivery
             kind="redemption"
             values={result.estimates}
-            floors={result.estimates.map((value) => minimum(value, bps))}
+            floors={floors}
             block={snapshot.block}
           />
           <p className="hint">
@@ -97,6 +99,11 @@ export function RedemptionPreview({
             portfolio’s checked block. Check the portfolio again for newer
             balances.
           </p>
+          <RedemptionAction
+            key={tolerance}
+            snapshot={snapshot}
+            terms={{ holder: snapshot.holder, shares: result.shares, floors }}
+          />
         </div>
       )}
     </section>
