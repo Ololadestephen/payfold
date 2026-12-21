@@ -104,6 +104,7 @@
   font-size: var(--copy);
   margin-bottom: var(--s3);
 }
+.ledgerTotals .recordCount,
 .ledgerTotals .usdEstimate {
   font-size: var(--title);
   letter-spacing: -0.03em;

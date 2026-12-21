@@ -14,7 +14,10 @@ import { CountUp } from "./Motion";
 type View = "Overview" | "Invoices" | "Activity";
 
 function Totals({ data }: { data: Ledger }) {
-  const { openCount, incomplete, outstanding } = summarizeRows(data.rows);
+  const { openCount, incomplete } = summarizeRows(data.rows);
+  const verified = data.rows.filter(
+    (row) => row.status === "Verified payment",
+  ).length;
   return (
     <section className="ledgerTotals" aria-label="Overview of recent invoices">
       <div>
@@ -32,16 +35,17 @@ function Totals({ data }: { data: Ledger }) {
         </a>
       </div>
       <div>
-        <h2>Open in this list</h2>
+        <h2>Invoice status</h2>
         {incomplete ? (
           <p>Some invoices could not be checked.</p>
         ) : (
           <>
-            <UsdEstimate shares={outstanding} />
-            <strong>{display(outstanding)} Compute</strong>
+            <strong className="recordCount">
+              <CountUp count={openCount} /> open
+            </strong>
             <p>
-              Across <CountUp count={openCount} /> open{" "}
-              {openCount === 1 ? "invoice" : "invoices"}
+              {verified} verified {verified === 1 ? "payment" : "payments"} in
+              this list
             </p>
           </>
         )}
