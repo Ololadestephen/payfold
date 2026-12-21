@@ -55,7 +55,7 @@
     gap: var(--s6);
   }
   .intro {
-    padding-block: var(--s5);
+    padding-block: var(--s5) var(--s7);
     max-width: 560px;
   }
   .intro h1 {
