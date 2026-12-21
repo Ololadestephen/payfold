@@ -3,12 +3,18 @@ import { chromium } from "playwright";
 import { createRequire } from "node:module";
 import {
   createPublicClient,
+  createWalletClient,
+  parseEventLogs,
+  keccak256,
+  toHex,
   erc20Abi,
   http,
   isAddressEqual,
   parseEther,
 } from "viem";
 import { readFile } from "node:fs/promises";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { foundry } from "viem/chains";
 const require = createRequire(import.meta.url);
 const base = "http://127.0.0.1:5173/";
 const rpc = createPublicClient({
@@ -569,6 +575,123 @@ async function checkSite() {
   }
 }
 
+async function checkTeamReview(blockedLink) {
+  const contributor = privateKeyToAccount(generatePrivateKey());
+  // Fund a disposable signer only on the checked local Anvil chain.
+  await rpc.request({
+    method: "anvil_setBalance",
+    params: [contributor.address, toHex(parseEther("1"))],
+  });
+  const signer = createWalletClient({
+    account: contributor,
+    chain: foundry,
+    transport: http("http://127.0.0.1:8547"),
+  });
+  const { abi } = JSON.parse(
+    await readFile(
+      new URL(
+        "../../../contracts/out/SplitSettlementV1.sol/SplitSettlementV1.json",
+        import.meta.url,
+      ),
+    ),
+  );
+  const head = await rpc.getBlock();
+  const hash = await signer.writeContract({
+    address: config.address,
+    abi,
+    functionName: "createInvoice",
+    args: [
+      {
+        composite: compute,
+        shares: parseEther("0.02"),
+        expectedPayer: payer,
+        expiresAt: head.timestamp + 3600n,
+        clientRef: keccak256(toHex(contributor.address)),
+        mode: 0,
+        minimumOut: [],
+      },
+    ],
+  });
+  const issued = await rpc.waitForTransactionReceipt({ hash });
+  assert.equal(issued.status, "success");
+  const [event] = parseEventLogs({
+    abi,
+    logs: issued.logs,
+    eventName: "InvoiceCreated",
+  });
+  const id = event.args.id;
+  const sharesLink = blockedLink.replace(/\/\d+$/, "/" + id);
+  const team = await page(320);
+  const operator = await page();
+  try {
+    await team.goto(base);
+    await team.getByRole("link", { name: "Review team invoices" }).click();
+    const field = team.getByLabel("Invoice link");
+    async function add(link) {
+      await field.fill(link);
+      await button(team, "Add invoice").click();
+    }
+    await add(blockedLink.replace("/31337/", "/99901/"));
+    await text(
+      team,
+      "Paste an invoice link from this site and the current fork.",
+    );
+    await add(blockedLink);
+    await add(sharesLink);
+    await team
+      .getByText(/0.03 Compute outstanding across 2 open invoices/)
+      .waitFor();
+    await text(team, "Below minimum");
+    await text(team, contributor.address);
+    await auditWidths(team);
+    await add(sharesLink.replace(config.address, config.address.toLowerCase()));
+    await text(team, "This invoice is already in the list.");
+    await team.reload();
+    await team
+      .getByText(/0.03 Compute outstanding across 2 open invoices/)
+      .waitFor();
+    await team.getByRole("link", { name: "Review invoice " + id }).click();
+    assert.equal(team.url(), sharesLink);
+    await operator.goto(sharesLink);
+    await wallet(operator, "payer");
+    const before = await Promise.all([
+      balance(compute, payer),
+      balance(compute, contributor.address),
+    ]);
+    await approve(operator);
+    await button(operator, "Pay invoice").click();
+    await button(operator, "Confirm payment").click();
+    await text(operator, "Settlement verified");
+    assert.equal(
+      before[0] - (await balance(compute, payer)),
+      parseEther("0.02"),
+    );
+    assert.equal(
+      (await balance(compute, contributor.address)) - before[1],
+      parseEther("0.02"),
+    );
+    await team.goto(base + "#/team");
+    await team
+      .getByText(/0.01 Compute outstanding across 1 open invoice/)
+      .waitFor();
+    await text(team, "Verified payment");
+    await text(team, "0.02 Compute from " + payer.toLowerCase());
+    await button(team, "Clear list").click();
+    await team.reload();
+    await team.getByLabel("Invoice link").waitFor();
+    assert.equal(
+      await team.getByRole("list", { name: "Team invoices" }).count(),
+      0,
+    );
+    console.log(
+      "Treasury list checked two contributor wallets, exact totals, persisted links and verified share delivery",
+    );
+  } finally {
+    await team.close();
+    await operator.close();
+  }
+}
+
 const creator = await page(375),
   visitor = await page();
 try {
@@ -583,8 +706,9 @@ try {
     "Connect wallet",
   );
   await wallet(creator, "recipient");
-  const before = await balances();
   const stale = await create(creator, "blocked", "0.01");
+  await checkTeamReview(stale);
+  const before = await balances();
   await visitor.goto(stale);
   await text(visitor, "Below invoice minimum");
   await auditWidths(visitor);

@@ -1,0 +1,45 @@
+.teamActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+}
+.site .teamActions button {
+  font-weight: 600;
+}
+.teamRows {
+  display: grid;
+  gap: var(--s4);
+  padding: 0;
+  list-style: none;
+}
+.teamRows > li,
+.teamTotals {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: var(--s4);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.site .teamRows h3,
+.site .teamTotals h2 {
+  margin: 0;
+  font-size: var(--lead);
+}
+.teamRows dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin-bottom: var(--s2);
+}
+.teamRows dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .teamRows dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teamRows dd {
+    margin-bottom: var(--s2);
+  }
+}

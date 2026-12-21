@@ -1,25 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { invoiceLink, routeFor } from "../links";
+import { invoiceHashFromUrl, invoiceLink, routeFor } from "../links";
 import { loadConfig } from "../network/local";
 
 function invoiceHash(raw: string) {
   const value = raw.trim();
   if (!value) throw Error("Enter an invoice link or number.");
   if (/^#?\d{1,78}$/.test(value)) return BigInt(value.replace("#", ""));
-  try {
-    const url = new URL(value);
-    if (
-      url.origin === location.origin &&
-      url.pathname === location.pathname &&
-      !url.search &&
-      !url.username &&
-      !url.password &&
-      url.hash.startsWith("#/invoice/")
-    )
-      return url.hash;
-  } catch {
-    // Invalid URLs and foreign links share the same recovery path.
-  }
+  const hash = invoiceHashFromUrl(value);
+  if (hash) return hash;
   throw Error(
     "Paste a Payfold invoice link from this site or enter its number.",
   );

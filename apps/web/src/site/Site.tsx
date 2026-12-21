@@ -4,6 +4,7 @@ import { MONTRA_SECURITY_DOCS } from "../ui";
 import logo from "../assets/fold.svg";
 import envelope from "./envelope.webp";
 import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
+import { TeamReview } from "../team/TeamReview";
 import { Basket, Network } from "./Network";
 import "./site.css";
 import "./sections.css";
@@ -88,6 +89,9 @@ function Home() {
           </p>
           <a className="action" href="/#/create">
             Create invoice
+          </a>
+          <a className="textLink" href="/#/team">
+            Review team invoices
           </a>
           <a className="networkNote" href="/#/network">
             Local Elysium fork, test funds only
@@ -234,6 +238,7 @@ const titles: Record<string, string> = {
   "#/": "Invoices for Montra Compute",
   "#/guide": "How it works",
   "#/open": "Open invoice",
+  "#/team": "Team invoices",
   "#/network": "Network",
   "#/faq": "Frequently asked questions",
 };
@@ -244,6 +249,8 @@ function Page({ page }: { page: string }) {
       return <Home />;
     case "#/guide":
       return <Guide />;
+    case "#/team":
+      return <TeamReview />;
     case "#/open":
       return <OpenInvoice />;
     case "#/network":
@@ -289,6 +296,7 @@ export function Site({ hash }: { hash: string }) {
           <Brand />
           <a href="/#/create">Create invoice</a>
           <a href="/#/guide">How it works</a>
+          <a href="/#/team">Team invoices</a>
           <a href="/#/open">Open invoice</a>
           <a href="/#/faq">FAQ</a>
           <a href={MONTRA_SECURITY_DOCS}>Montra security</a>

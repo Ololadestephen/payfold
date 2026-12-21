@@ -27,3 +27,21 @@ export function routeFor(config: Config, hash: string): Route {
     return { page: "invalid" };
   return { page: match[5] ? "replace" : "invoice", id: BigInt(match[4]) };
 }
+
+// Accept only pasted links from this Payfold origin. Never fetch the given URL.
+export function invoiceHashFromUrl(value: string) {
+  try {
+    const url = new URL(value);
+    if (
+      url.origin === location.origin &&
+      url.pathname === "/" &&
+      !url.search &&
+      !url.username &&
+      !url.password &&
+      url.hash.startsWith("#/invoice/")
+    )
+      return url.hash;
+  } catch {
+    // Invalid URLs and foreign links share the same recovery path.
+  }
+}

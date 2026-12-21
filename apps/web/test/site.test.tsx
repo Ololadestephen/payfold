@@ -7,12 +7,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
+import { InvoiceRow } from "../src/team/ReviewSummary";
+import { TeamReview } from "../src/team/TeamReview";
 import { Site } from "../src/site/Site";
 import { OpenInvoice } from "../src/site/OpenInvoice";
 import { Basket, Network } from "../src/site/Network";
 import { readQuote } from "../src/invoice/quote";
 import { invoiceLink } from "../src/links";
-import { config } from "./localFixture";
+import { compute } from "../src/network/montra";
+import { config, openInvoice } from "./localFixture";
 
 const rpc = vi.hoisted(() => ({
   checkChain: vi.fn(),
@@ -103,4 +106,43 @@ it("opens an invoice number on the matched deployment only", async () => {
   fireEvent.change(field, { target: { value: "#0067" } });
   fireEvent.click(button);
   await waitFor(() => expect(location.hash).toBe(link));
+});
+
+it("recovers from unreadable team storage and clears it on request", async () => {
+  const key = "payfold-team-invoices";
+  localStorage.setItem(key, "{");
+  try {
+    render(<TeamReview />);
+    await screen.findByText("The saved list could not be read.");
+    fireEvent.click(screen.getByRole("button", { name: "Clear list" }));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Team invoices" })).toBeNull();
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
+it("withholds the review link for an unreadable row and shows the payer once read", () => {
+  const remove = vi.fn();
+  const props = { config, id: 2n, current: true, remove };
+  const { rerender } = render(
+    <ul>
+      <InvoiceRow {...props} row={{ id: 2n, status: "Unavailable" }} />
+    </ul>,
+  );
+  expect(screen.queryByRole("link")).toBeNull();
+  rerender(
+    <ul>
+      <InvoiceRow
+        {...props}
+        row={{ id: 2n, status: "Open", invoice: openInvoice(compute) }}
+      />
+    </ul>,
+  );
+  expect(screen.getByText(config.payer)).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "Review invoice 2" }).getAttribute("href"),
+  ).toBe(invoiceLink(config, 2n));
+  fireEvent.click(screen.getByRole("button", { name: "Remove invoice 2" }));
+  expect(remove).toHaveBeenCalledWith(2n);
 });

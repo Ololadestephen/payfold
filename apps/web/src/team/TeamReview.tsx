@@ -1,0 +1,191 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { invoiceHashFromUrl, routeFor } from "../links";
+import { loadConfig, type Config } from "../network/local";
+import {
+  invoiceLimit,
+  reviewInvoices,
+  serializeIds,
+  storedIds,
+  type ReviewSnapshot,
+} from "./review";
+import { InvoiceRow, ReviewTotals } from "./ReviewSummary";
+import "./team.css";
+
+const storageKey = "payfold-team-invoices";
+
+function savedList(config: Config) {
+  try {
+    const stored = localStorage.getItem(storageKey);
+    const ids = storedIds(config, stored);
+    return {
+      ids,
+      note:
+        stored && !ids.length
+          ? "Saved links could not be restored for this fork."
+          : "",
+    };
+  } catch {
+    return { ids: [], note: "The saved list could not be read." };
+  }
+}
+
+function ReviewList({ config }: { config: Config }) {
+  const [list, setList] = useState(() => savedList(config));
+  const [value, setValue] = useState("");
+  const [message, setMessage] = useState("");
+  const [revision, setRevision] = useState(0);
+  const { ids, note } = list;
+  const [result, setResult] = useState<{
+    ids: bigint[];
+    revision: number;
+    snapshot?: ReviewSnapshot;
+  }>();
+  const current = result?.ids === ids && result.revision === revision;
+
+  useEffect(() => {
+    if (!ids.length) return;
+    let active = true;
+    reviewInvoices(config, ids).then(
+      (snapshot) => {
+        if (active) setResult({ ids, revision, snapshot });
+      },
+      () => {
+        if (active) setResult({ ids, revision });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [config, ids, revision]);
+
+  function save(next: bigint[]) {
+    let note = "";
+    try {
+      if (next.length)
+        localStorage.setItem(storageKey, serializeIds(config, next));
+      else localStorage.removeItem(storageKey);
+    } catch {
+      note =
+        "Browser storage could not be updated. Changes apply to this tab only.";
+    }
+    setList({ ids: next, note });
+    setMessage("");
+  }
+
+  function remove(id: bigint) {
+    save(ids.filter((item) => item !== id));
+  }
+
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const hash = invoiceHashFromUrl(value.trim());
+    const route = hash && routeFor(config, hash);
+    if (!route || route.page !== "invoice") {
+      setMessage("Paste an invoice link from this site and the current fork.");
+      return;
+    }
+    if (ids.includes(route.id)) {
+      setMessage("This invoice is already in the list.");
+      return;
+    }
+    if (ids.length >= invoiceLimit) {
+      setMessage(`Remove an invoice before adding more than ${invoiceLimit}.`);
+      return;
+    }
+    save([...ids, route.id]);
+    setValue("");
+  }
+
+  return (
+    <>
+      <form className="lookup" onSubmit={add}>
+        <label htmlFor="team-invoice">Invoice link</label>
+        <input
+          id="team-invoice"
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setMessage("");
+          }}
+          maxLength={2048}
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={!!message}
+          aria-describedby="team-message"
+        />
+        <p id="team-message" role="alert">
+          {message}
+        </p>
+        <button className="action">Add invoice</button>
+      </form>
+      <p>Saved in this browser. Clear the list when using a shared device.</p>
+      {note && (
+        <div className="teamActions">
+          <p role="status">{note}</p>
+          {!ids.length && (
+            <button className="textLink" onClick={() => save([])}>
+              Clear list
+            </button>
+          )}
+        </div>
+      )}
+      {ids.length > 0 && (
+        <>
+          <div className="teamActions">
+            <button
+              className="textLink"
+              onClick={() => setRevision((previous) => previous + 1)}
+            >
+              Refresh invoices
+            </button>
+            <button className="textLink" onClick={() => save([])}>
+              Clear list
+            </button>
+          </div>
+          <ReviewTotals current={current} snapshot={result?.snapshot} />
+          <ul className="teamRows" aria-label="Team invoices">
+            {ids.map((id, index) => (
+              <InvoiceRow
+                key={id.toString()}
+                config={config}
+                id={id}
+                current={current}
+                row={current ? result?.snapshot?.rows[index] : undefined}
+                remove={remove}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+export function TeamReview() {
+  const [config, setConfig] = useState<Config>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void loadConfig().then(setConfig, () => setFailed(true));
+  }, []);
+  return (
+    <article className="reading team">
+      <h1>
+        Team <em>invoices</em>
+      </h1>
+      <p>
+        Collect contributor links, check the total in Compute and review each
+        payment on the local Elysium fork.
+      </p>
+      {config ? (
+        <ReviewList config={config} />
+      ) : failed ? (
+        <p role="alert">
+          The local fork configuration is unavailable. Start the fork and
+          reload.
+        </p>
+      ) : (
+        <p role="status">Checking local configuration…</p>
+      )}
+    </article>
+  );
+}

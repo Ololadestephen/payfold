@@ -1,0 +1,108 @@
+import { zeroAddress } from "viem";
+import { date } from "../ui";
+
+import { display } from "../amounts";
+import { invoiceLink } from "../links";
+import type { Config } from "../network/local";
+import { summarizeRows, type ReviewSnapshot } from "./review";
+
+export function InvoiceRow({
+  config,
+  id,
+  row,
+  current,
+  remove,
+}: {
+  config: Config;
+  id: bigint;
+  row?: ReviewSnapshot["rows"][number];
+  current: boolean;
+  remove: (id: bigint) => void;
+}) {
+  const invoice = row && "invoice" in row ? row.invoice : undefined;
+  return (
+    <li>
+      <h3>Invoice #{id.toString()}</h3>
+      <p>{row?.status ?? (current ? "Unavailable" : "Checking")}</p>
+      {invoice && (
+        <dl>
+          <dt>Amount</dt>
+          <dd>{display(invoice.terms.shares)} Compute</dd>
+          <dt>Recipient</dt>
+          <dd>{invoice.recipient}</dd>
+          <dt>Delivery</dt>
+          <dd>
+            {invoice.terms.mode === 0
+              ? "Keep shares"
+              : "Receive underlying assets"}
+          </dd>
+          <dt>Expected payer</dt>
+          <dd>
+            {invoice.terms.expectedPayer === zeroAddress
+              ? "Any eligible wallet"
+              : invoice.terms.expectedPayer}
+          </dd>
+          <dt>Expiry</dt>
+          <dd>{date(invoice.terms.expiresAt)}</dd>
+        </dl>
+      )}
+      <div className="teamActions">
+        {invoice && (
+          <a
+            className="textLink"
+            href={invoiceLink(config, id)}
+            aria-label={`Review invoice ${id}`}
+          >
+            Review invoice
+          </a>
+        )}
+        <button
+          className="textLink"
+          aria-label={`Remove invoice ${id}`}
+          onClick={() => remove(id)}
+        >
+          Remove
+        </button>
+      </div>
+    </li>
+  );
+}
+
+export function ReviewTotals({
+  current,
+  snapshot,
+}: {
+  current: boolean;
+  snapshot?: ReviewSnapshot;
+}) {
+  if (!current) return <p role="status">Checking invoice status…</p>;
+  if (!snapshot)
+    return (
+      <p role="alert">Could not verify the local fork. Refresh to try again.</p>
+    );
+  const { outstanding, incomplete, openCount, paid } = summarizeRows(
+    snapshot.rows,
+  );
+  return (
+    <section className="teamTotals" aria-label="Invoice totals">
+      <p role="status">
+        <strong>{display(outstanding)} Compute</strong> outstanding across{" "}
+        {openCount} open {openCount === 1 ? "invoice" : "invoices"}. Checked at
+        block {snapshot.block.toLocaleString("en-US")}.
+        {incomplete && " Total incomplete. Some invoices are unavailable."}
+      </p>
+      {!!paid.size && (
+        <>
+          <h2>Verified payments by payer</h2>
+          <ul>
+            {[...paid].map(([payer, shares]) => (
+              <li key={payer}>
+                {display(shares)} Compute from {payer}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

@@ -56,6 +56,12 @@ Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The 
 
 Run `npm run e2e` from `apps/web` in a third terminal with Google Chrome installed and the seed invoice open. The [browser tests](apps/web/scripts/e2e.mjs) create fresh invoices and consume local test shares. Restarting the launcher creates a new deployment and invalidates old links. Rebuild and restart preview after each reset because the build copies the generated session configuration. An unknown broadcast can block further writes while the app checks it. Never assume it failed or retry blindly.
 
+### Review team invoices
+
+Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.
+
+The list is saved in this browser. Clearing it removes the saved links.
+
 ### Remote testing
 
 [Kinetiq lists an Elysium testnet](https://elysium.kinetiq.xyz/docs/connecting-to-elysium) on chain 99801. [Montra’s published addresses](https://composites.montramarkets.xyz/docs/addresses) cover chain 99901. At testnet block 37,336,853, `eth_getCode` returned empty code at all seven [configured addresses](apps/web/src/network/montra.ts) for the registry, factory, Compute and its four assets. Equivalent testnet deployments and a source of test Compute remain unverified.
