@@ -1,0 +1,135 @@
+import {
+  encodeFunctionData,
+  erc20Abi,
+  isAddressEqual,
+  parseAbi,
+  parseEventLogs,
+  zeroAddress,
+  type Address,
+  type Hex,
+  type Log,
+} from "viem";
+import {
+  checkChain,
+  client,
+  compute,
+  assets,
+  type Config,
+} from "../../network/protocol";
+import { verifyAtConfirmationHead } from "../../network/confirmation";
+
+const redemptionAbi = parseAbi([
+  "function redeem(uint256 shares,address to,uint256 skipMask,uint256[] minOut) returns (uint256[] amounts)",
+]);
+
+export type RedemptionTerms = {
+  holder: Address;
+  shares: bigint;
+  floors: readonly bigint[];
+};
+
+export function redemptionCall({ holder, shares, floors }: RedemptionTerms) {
+  if (
+    shares <= 0n ||
+    holder === zeroAddress ||
+    floors.length !== assets.length ||
+    floors.some((floor) => floor <= 0n)
+  )
+    throw Error("Invalid redemption terms.");
+  return {
+    to: compute,
+    data: encodeFunctionData({
+      abi: redemptionAbi,
+      functionName: "redeem",
+      args: [shares, holder, 0n, floors],
+    }),
+  };
+}
+
+export async function prepareRedemption(
+  config: Config,
+  terms: RedemptionTerms,
+) {
+  const block = await client.getBlock();
+  await checkChain(config, block.number);
+  const call = redemptionCall(terms);
+  const request = { ...call, account: terms.holder, blockNumber: block.number };
+  await client.call(request);
+  const gas = await client.estimateGas(request);
+  return { block, call, gas };
+}
+
+export function redemptionDelivery(
+  logs: readonly Log[],
+  terms: RedemptionTerms,
+) {
+  function transfers(token: Address) {
+    return parseEventLogs({
+      abi: erc20Abi,
+      eventName: "Transfer",
+      logs: logs.filter((log) => isAddressEqual(log.address, token)),
+    }).map((log) => log.args);
+  }
+  const burned = transfers(compute).reduce(
+    (total, event) =>
+      isAddressEqual(event.from, terms.holder) && event.to === zeroAddress
+        ? total + event.value
+        : total,
+    0n,
+  );
+  if (burned !== terms.shares)
+    throw Error("Share burn does not match the reviewed amount.");
+  return assets.map(({ address, symbol }, index) => {
+    const credit = transfers(address).reduce(
+      (total, { from, to, value }) =>
+        total +
+        (isAddressEqual(to, terms.holder) ? value : 0n) -
+        (isAddressEqual(from, terms.holder) ? value : 0n),
+      0n,
+    );
+    if (credit < terms.floors[index])
+      throw Error(symbol + " delivery is below the reviewed minimum.");
+    return credit;
+  });
+}
+
+export async function verifyRedemption(
+  config: Config,
+  terms: RedemptionTerms,
+  hash: Hex,
+) {
+  const [receipt, tx] = await Promise.all([
+    client.getTransactionReceipt({ hash }),
+    client.getTransaction({ hash }),
+  ]);
+  const call = redemptionCall(terms);
+  return verifyAtConfirmationHead(
+    "local",
+    receipt.blockNumber,
+    (ref) => client.getBlock(ref),
+    async (head) => {
+      await checkChain(config, head.number);
+      const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+      if (
+        block.hash !== receipt.blockHash ||
+        tx.blockHash !== block.hash ||
+        (block.number === head.number && block.hash !== head.hash) ||
+        block.transactions[receipt.transactionIndex] !== hash ||
+        tx.hash !== hash ||
+        receipt.transactionHash !== hash ||
+        !tx.to ||
+        !isAddressEqual(tx.to, call.to) ||
+        !isAddressEqual(tx.from, terms.holder) ||
+        tx.input !== call.data ||
+        tx.value !== 0n
+      )
+        throw Error("Redemption transaction could not be verified.");
+      if (receipt.status === "reverted") return { status: "reverted" as const };
+      return {
+        status: "verified" as const,
+        block: receipt.blockNumber,
+        amounts: redemptionDelivery(receipt.logs, terms),
+      };
+    },
+  );
+}
