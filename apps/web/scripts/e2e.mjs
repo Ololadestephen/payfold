@@ -779,6 +779,16 @@ async function checkTeamReview(blockedLink) {
       .getByText(/0.03 Compute outstanding across 2 open invoices/)
       .waitFor();
     await text(team, "Below minimum");
+    await team.getByText("Treasury funding", { exact: true }).click();
+    await button(team, "Check funding").click();
+    const funding = team.locator(".fundingValues");
+    const amounts = funding.getByRole("definition");
+    await amounts.first().waitFor();
+    assert.match(await amounts.nth(1).innerText(), /0.02 Compute$/);
+    assert.match(await amounts.nth(2).innerText(), /0.01 Compute$/);
+    assert.match(await amounts.nth(3).innerText(), /0 Compute$/);
+    await button(team, "Refresh invoices").click();
+    await funding.waitFor({ state: "detached" });
     await text(team, contributor.address);
     await auditWidths(team);
     await add(sharesLink.replace(config.address, config.address.toLowerCase()));

@@ -8,6 +8,7 @@ import {
   storedIds,
   type ReviewSnapshot,
 } from "./review";
+import { TreasuryFunding } from "./TreasuryFunding";
 import { PayrollExport } from "./PayrollExport";
 import { InvoiceRow, ReviewTotals } from "./ReviewSummary";
 import "./team.css";
@@ -144,6 +145,10 @@ function ReviewList({ config }: { config: Config }) {
             </button>
           </div>
           <ReviewTotals current={current} snapshot={result?.snapshot} />
+          <TreasuryFunding
+            config={config}
+            snapshot={current ? result?.snapshot : undefined}
+          />
           {current && result?.snapshot && (
             <PayrollExport config={config} snapshot={result.snapshot} />
           )}

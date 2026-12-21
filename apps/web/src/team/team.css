@@ -43,3 +43,29 @@
     margin-bottom: var(--s2);
   }
 }
+.site .funding {
+  margin-top: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--rule);
+}
+.funding form {
+  display: grid;
+  gap: var(--s2);
+}
+.funding form button {
+  justify-self: start;
+}
+.fundingValues {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+}
+.fundingValues dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .fundingValues {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
