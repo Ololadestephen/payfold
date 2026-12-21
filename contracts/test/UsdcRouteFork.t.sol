@@ -43,6 +43,17 @@ interface RoutePermit2 {
         returns (uint160 amount, uint48 expiration, uint48 nonce);
 }
 
+interface RegistryOwnership {
+    function owner() external view returns (address);
+    function pendingOwner() external view returns (address);
+}
+
+interface RegistryOwnerSafe {
+    function masterCopy() external view returns (address);
+    function getThreshold() external view returns (uint256);
+    function getOwners() external view returns (address[] memory);
+}
+
 contract UsdcRouteForkTest {
     ForkVm private constant VM = ForkVm(address(uint160(uint256(keccak256("hevm cheat code")))));
     Registry private constant REGISTRY = Registry(0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7);
@@ -52,6 +63,11 @@ contract UsdcRouteForkTest {
     RoutePermit2 private constant PERMIT2 = RoutePermit2(0x000000000022D473030F116dDEE9F6B43aC78BA3);
     RouteQuoter private constant QUOTER = RouteQuoter(0x379F556c5a748BD7Cc9baF0F7A344094Ac1814f5);
     address private constant POOL_MANAGER = 0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1;
+    RegistryOwnerSafe private constant REGISTRY_OWNER = RegistryOwnerSafe(0x21219961aE9c7eBC2733a371d8b1acd66b003cf4);
+    address private constant SAFE_SINGLETON = 0x3E5c63644E683549055b9Be8653de26E0B4CD36E;
+    bytes32 private constant IMPLEMENTATION_SLOT = bytes32(uint256(keccak256("eip1967.proxy.implementation")) - 1);
+    bytes32 private constant ADMIN_SLOT = bytes32(uint256(keccak256("eip1967.proxy.admin")) - 1);
+    bytes32 private constant BEACON_SLOT = bytes32(uint256(keccak256("eip1967.proxy.beacon")) - 1);
     address private constant HOLDER = 0x545cdEDE2D7793A88a9D0f2818C01398aa1DFbfF;
     address private constant PAYER = address(0xCAFE);
     uint128 private constant SHARES = 0.04 ether;
@@ -63,7 +79,7 @@ contract UsdcRouteForkTest {
 
     error V4TooLittleReceived(uint256 minAmountOutReceived, uint256 amountReceived);
 
-    function setUp() public {
+    function setUp() public view {
         require(block.chainid == 99901 && block.number == 28_803_052, "Run contracts/gate0.sh usdc");
         require(REGISTRY.get("universalRouter") == address(ROUTER), "registry router");
         require(REGISTRY.get("permit2") == address(PERMIT2), "registry Permit2");
@@ -79,7 +95,37 @@ contract UsdcRouteForkTest {
             "Permit2 runtime"
         );
         require(COMPUTE.decimals() == 18 && USDC.decimals() == 6, "token units");
+    }
 
+    function testRegistryOwnershipAndRouteDependencyIdentity() public view {
+        RegistryOwnership ownership = RegistryOwnership(address(REGISTRY));
+        require(ownership.owner() == address(REGISTRY_OWNER), "registry owner");
+        require(ownership.pendingOwner() == address(0), "registry pending owner");
+        require(REGISTRY_OWNER.masterCopy() == SAFE_SINGLETON, "owner singleton");
+        require(REGISTRY_OWNER.getThreshold() == 2 && REGISTRY_OWNER.getOwners().length == 3, "owner quorum");
+        require(
+            address(REGISTRY).codehash == 0xb74617829f4458f3229b6d49d92c4eb3863905aeb46df139c4c8d2fb8819163b,
+            "registry runtime"
+        );
+        require(
+            address(QUOTER).codehash == 0x469aa0c619f9e32d2e75aaf4e6d86c2d3ddeb43349936a912b4e0bd49fef7e9f,
+            "quoter runtime"
+        );
+        require(
+            POOL_MANAGER.codehash == 0xbb5fb2091cfd38e71f56d14a2b6b5e71a22ac2b8e5881faa422ccf92b40df7a1,
+            "pool manager runtime"
+        );
+        address[5] memory dependencies =
+            [address(REGISTRY), address(ROUTER), address(PERMIT2), address(QUOTER), POOL_MANAGER];
+        for (uint256 i = 0; i < dependencies.length; ++i) {
+            address target = dependencies[i];
+            require(VM.load(target, IMPLEMENTATION_SLOT) == bytes32(0), "EIP-1967 implementation slot");
+            require(VM.load(target, ADMIN_SLOT) == bytes32(0), "EIP-1967 admin slot");
+            require(VM.load(target, BEACON_SLOT) == bytes32(0), "EIP-1967 beacon slot");
+        }
+    }
+
+    function _prepareSwap() private {
         // Provision a distinct test wallet inside the fork by pulling exactly its test allocation.
         VM.prank(HOLDER);
         require(COMPUTE.approve(address(this), SHARES), "test allocation approval");
@@ -142,6 +188,7 @@ contract UsdcRouteForkTest {
     }
 
     function testExactInputMatchesQuoteAndConsumesBothAllowances() public {
+        _prepareSwap();
         _quote();
         uint256[6] memory beforeSwap = _balances();
         _swap(QUOTED_USDC);
@@ -156,6 +203,7 @@ contract UsdcRouteForkTest {
     }
 
     function testMinimumOneRawUnitAboveQuoteRollsBack() public {
+        _prepareSwap();
         _quote();
         uint256[6] memory beforeSwap = _balances();
         VM.expectRevert(abi.encodeWithSelector(V4TooLittleReceived.selector, QUOTED_USDC + 1, QUOTED_USDC));
