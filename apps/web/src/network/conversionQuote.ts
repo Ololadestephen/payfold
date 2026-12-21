@@ -138,6 +138,41 @@ async function quoteUsdc(
   };
 }
 
+function registryAddress(blockNumber: bigint, key: string) {
+  return client.readContract({
+    address: registry,
+    abi: registryAbi,
+    functionName: "get",
+    args: [stringToHex(key, { size: 32 })],
+    blockNumber,
+  });
+}
+
+async function quote(
+  quoteRequest: QuoteRequest,
+  withUsdc: boolean,
+  exactAmount: bigint,
+) {
+  const [hypeOut, quoterGasUnits] = await quoteSingle(
+    quoteRequest,
+    poolKey,
+    false,
+    exactAmount,
+  );
+  return {
+    hypeOut,
+    quoterGasUnits,
+    ...(withUsdc ? await quoteUsdc(quoteRequest, exactAmount, hypeOut) : {}),
+  };
+}
+
+async function confirmBlock(blockNumber: bigint, hash: Hex) {
+  check(
+    (await client.getBlock({ blockNumber })).hash === hash,
+    "Market quote block changed.",
+  );
+}
+
 export async function openConversionMarket(withUsdc = true) {
   const [chain, head] = await Promise.all([
     client.getChainId(),
@@ -145,17 +180,9 @@ export async function openConversionMarket(withUsdc = true) {
   ]);
   check(chain === chainId, "Unexpected market chain.");
   const blockNumber = head.number;
-  const registryAddress = (key: string) =>
-    client.readContract({
-      address: registry,
-      abi: registryAbi,
-      functionName: "get",
-      args: [stringToHex(key, { size: 32 })],
-      blockNumber,
-    });
   const [quoter, poolManager] = await Promise.all([
-    registryAddress("quoter"),
-    registryAddress("poolManager"),
+    registryAddress(blockNumber, "quoter"),
+    registryAddress(blockNumber, "poolManager"),
   ]);
   check(
     quoter !== zeroAddress && poolManager !== zeroAddress,
@@ -185,27 +212,6 @@ export async function openConversionMarket(withUsdc = true) {
   }
   const quoteRequest = { address: quoter, abi: quoterAbi, blockNumber };
 
-  async function quote(exactAmount: bigint) {
-    const [hypeOut, quoterGasUnits] = await quoteSingle(
-      quoteRequest,
-      poolKey,
-      false,
-      exactAmount,
-    );
-    return {
-      hypeOut,
-      quoterGasUnits,
-      ...(withUsdc ? await quoteUsdc(quoteRequest, exactAmount, hypeOut) : {}),
-    };
-  }
-
-  async function confirmBlock() {
-    check(
-      (await client.getBlock({ blockNumber })).hash === head.hash,
-      "Market quote block changed.",
-    );
-  }
-
   return {
     chainId,
     block: blockNumber,
@@ -215,7 +221,7 @@ export async function openConversionMarket(withUsdc = true) {
     quoter,
     poolManager,
     ...(withUsdc ? { usdc, usdcPoolId: usdcPool } : {}),
-    quote,
-    confirmBlock,
+    quote: quote.bind(null, quoteRequest, withUsdc),
+    confirmBlock: confirmBlock.bind(null, blockNumber, head.hash),
   };
 }
