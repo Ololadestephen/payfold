@@ -1,0 +1,91 @@
+.calculator .split {
+  grid-template-columns: 38% 55%;
+  align-items: start;
+}
+.calculator label {
+  margin-top: var(--s6);
+}
+.calculator .field input {
+  font-size: var(--title);
+}
+.payoutSheet {
+  border-radius: var(--panel);
+  background: var(--surface);
+  padding: var(--inset);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.payoutChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--s5);
+}
+.payoutChoices button {
+  flex-direction: column;
+  line-height: 1.25;
+  color: var(--muted);
+  padding: 0 var(--s1) var(--s3);
+  border-bottom: 3px solid transparent;
+}
+.payoutChoices button:is([aria-pressed="true"], :hover) {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.site .payoutSheet .stack p {
+  margin: 0;
+  font-size: var(--body);
+  max-width: none;
+}
+.payoutSheet small,
+.breakdown small {
+  color: var(--muted);
+  display: block;
+  font-size: var(--caption);
+}
+.payoutSheet .usdEstimate {
+  font-size: var(--title);
+  letter-spacing: -0.025em;
+}
+.calcActions {
+  margin-top: var(--s5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s5);
+}
+.breakdown {
+  display: block;
+}
+.breakdown > span,
+.breakdown > span > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+}
+.breakdown > span {
+  justify-content: space-between;
+  padding-block: var(--s3);
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.breakdown > span > span + span {
+  text-align: right;
+  font-weight: 400;
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .calculator .split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s5);
+  }
+}
+@media (max-width: 520px) {
+  .payoutChoices button {
+    font-size: var(--caption);
+  }
+  .breakdown {
+    font-size: var(--small);
+  }
+}

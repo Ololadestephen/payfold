@@ -55,11 +55,11 @@
     gap: var(--s6);
   }
   .intro {
-    padding-block: var(--s7);
+    padding-block: var(--s5);
     max-width: 560px;
   }
   .intro h1 {
-    font-size: clamp(2rem, 12.5vw, 4.75rem);
+    font-size: clamp(2rem, 11.5vw, 4.75rem);
   }
   .intro .action {
     margin-top: var(--s5);

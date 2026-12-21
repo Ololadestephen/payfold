@@ -89,7 +89,10 @@ export function PriceSource() {
         ? "Montra estimates " +
           dollars(10n ** 18n, price) +
           " per Compute as of " +
-          date(BigInt(Math.floor(price.at / millisecondsPerSecond)))
+          date(BigInt(Math.floor(price.at / millisecondsPerSecond))) +
+          (price.block
+            ? " at market block " + price.block.toLocaleString("en-US")
+            : "")
         : price === null
           ? "USD estimate unavailable"
           : "Checking USD estimate…"}

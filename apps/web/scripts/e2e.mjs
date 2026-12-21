@@ -782,7 +782,7 @@ async function checkSite() {
     );
     await visitor.keyboard.press("Escape");
     assert(await menu.evaluate((el) => el === document.activeElement));
-    for (const name of ["How it works", "Network", "FAQ"]) {
+    for (const name of ["How it works", "For teams", "FAQ"]) {
       await menu.click();
       await visitor
         .locator("nav")
@@ -791,12 +791,17 @@ async function checkSite() {
       await visitor
         .locator("nav a[aria-current=page]")
         .waitFor({ state: "attached" });
-      if (name === "Network") await text(visitor, config.address);
+
       if (name === "FAQ") await visitor.locator("summary").first().click();
       await auditWidths(visitor);
     }
     await visitor
-      .locator("nav")
+      .locator("footer")
+      .getByRole("link", { name: "Network" })
+      .click();
+    await text(visitor, config.address);
+    await visitor
+      .locator("footer")
       .getByRole("link", { name: "Open invoice" })
       .click();
     const input = visitor.getByLabel("Invoice link or number");
@@ -812,7 +817,7 @@ async function checkSite() {
     await text(visitor, "Open");
     await visitor.locator("nav .brand").click();
     await visitor
-      .locator("main")
+      .locator(".intro")
       .getByRole("link", { name: "Create invoice" })
       .click();
     await visitor.getByLabel("Share amount").waitFor();

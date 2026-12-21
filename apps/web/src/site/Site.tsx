@@ -1,16 +1,10 @@
 import { useRef, useState } from "react";
-import {
-  Plus,
-  Menu,
-  X,
-  FileText,
-  Layers,
-  Link2,
-  BadgeCheck,
-  Server,
-} from "lucide-react";
+import { Plus, Menu, X, Layers, Link2, BadgeCheck, Server } from "lucide-react";
 import { MONTRA_SECURITY_DOCS } from "../ui";
 import { Brand } from "../Brand";
+import { Calculator } from "./Calculator";
+import { usePayout } from "./usePayout";
+import { Confidence, ForTeams } from "./Confidence";
 import { InvoiceFolder } from "./InvoiceFolder";
 import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
@@ -28,9 +22,7 @@ import "./responsive.css";
 
 const navigation = [
   ["#/guide", "How it works"],
-  ["#/team", "Team invoices"],
-  [portfolioLink(), "Portfolio"],
-  ["#/network", "Network"],
+  ["#/for-teams", "For teams"],
   ["#/faq", "FAQ"],
 ] as const;
 
@@ -51,13 +43,8 @@ function Header({ hash }: { hash: string }) {
     >
       <nav aria-label="Main" className="wrap">
         <Brand />
-        <a
-          className="go"
-          href="/#/open"
-          aria-current={hash === "#/open" ? "page" : undefined}
-        >
-          <FileText />
-          Open invoice
+        <a className="go" href="/#/app">
+          Launch app
         </a>
         <button
           ref={trigger}
@@ -75,12 +62,7 @@ function Header({ hash }: { hash: string }) {
               key={href}
               href={"/" + href}
               onClick={() => setOpen(false)}
-              aria-current={
-                hash === href ||
-                (href === portfolioLink() && isPortfolioRoute(hash))
-                  ? "page"
-                  : undefined
-              }
+              aria-current={hash === href ? "page" : undefined}
             >
               {label}
             </a>
@@ -92,6 +74,7 @@ function Header({ hash }: { hash: string }) {
 }
 
 function Home() {
+  const payout = usePayout();
   return (
     <>
       <section className="intro wrap">
@@ -101,8 +84,9 @@ function Home() {
             in <em>portfolios.</em>
           </h1>
           <p>
-            Settle contributor invoices with Montra Composites. Each recipient
-            can keep the shares or receive the four assets inside.
+            Pay contributors with Montra Composites. They can keep Compute
+            shares, receive the four assets inside, or swap their shares for
+            USDC after payment.
           </p>
           <a className="action" href="/#/create">
             <Plus />
@@ -113,18 +97,15 @@ function Home() {
             Local Elysium fork, test funds only
           </a>
         </div>
-        <InvoiceFolder />
+        <InvoiceFolder payout={payout} />
       </section>
-      <Basket />
+      <Calculator payout={payout} />
       <section className="walkthrough wrap">
         <div>
           <h2>
             From request <br />
             <em>to receipt</em>
           </h2>
-          <a className="textLink" href="/#/team">
-            Review team invoices
-          </a>
         </div>
         <div>
           <h3>
@@ -156,6 +137,9 @@ function Home() {
           </a>
         </div>
       </section>
+      <ForTeams />
+      <Basket />
+      <Confidence />
       <ReceiptSearch />
       <section className="common wrap">
         <div>
@@ -167,6 +151,15 @@ function Home() {
           </a>
         </div>
         <Questions limit={4} />
+      </section>
+      <section className="wrap closing">
+        <h2>
+          Send your first <em>invoice</em>
+        </h2>
+        <a className="action" href="/#/create">
+          <Plus />
+          Create invoice
+        </a>
       </section>
     </>
   );
@@ -265,7 +258,7 @@ const titles: Record<string, string> = {
   "#/": "Pay your team in portfolios",
   "#/guide": "How it works",
   "#/open": "Open invoice",
-  "#/team": "Team invoices",
+  "#/for-teams": "For teams",
   "#/network": "Network",
   "#/faq": "Frequently asked questions",
 };
@@ -278,6 +271,8 @@ function Page({ page }: { page: string }) {
       return <Home />;
     case "#/guide":
       return <Guide />;
+    case "#/for-teams":
+      return <ForTeams page />;
     case "#/team":
       return <TeamReview />;
     case "#/open":

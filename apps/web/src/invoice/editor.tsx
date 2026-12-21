@@ -1,3 +1,4 @@
+import { payoutDraft } from "./payoutDraft";
 import { InvoiceValue, ShareEstimate } from "../MarketPrice";
 import { invoiceDefaults } from "../contributor/proposal";
 import { useQuote, type Quote } from "./quote";
@@ -132,13 +133,20 @@ function Review({
 }
 
 export function Editor({ config, old, id, account, session, connect }: Props) {
+  const [payout] = useState(() =>
+    old || invoiceDefaults(config.deploymentBlockHash)
+      ? undefined
+      : payoutDraft(),
+  );
   const [draft, setDraft] = useState<InvoiceDraft>(() => {
     const defaults = old
       ? undefined
       : invoiceDefaults(config.deploymentBlockHash);
     return {
-      text: old ? display(old.terms.shares) : (defaults?.shares ?? "0.25"),
-      mode: old?.terms.mode ?? 1,
+      text: old
+        ? display(old.terms.shares)
+        : (defaults?.shares ?? payout?.shares ?? "0.25"),
+      mode: old?.terms.mode ?? payout?.mode ?? 1,
       payer:
         old && old.terms.expectedPayer !== zeroAddress
           ? old.terms.expectedPayer
@@ -243,6 +251,12 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
   return (
     <article className="sheet body editor">
       <h1>{review ? "Review terms" : title}</h1>
+      {payout?.convert && mode === 0 && (
+        <p className="notice">
+          This invoice pays Compute. After settlement, review a separate USDC
+          swap in Portfolio.
+        </p>
+      )}
       {account && (
         <div className="inline">
           Recipient <CopyValue value={account.address} full label="recipient" />

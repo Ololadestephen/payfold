@@ -9,6 +9,7 @@ export type Price = {
   usd: bigint;
   at: number;
   expires: number;
+  block?: number;
   unitPrices?: readonly (bigint | undefined)[];
 };
 
@@ -35,6 +36,9 @@ export function readPrice(payload: unknown, now: number): Price {
   )
     throw Error("Incomplete Compute valuation.");
   const price = parseQuote(value, now);
+  const block = value.asOfBlock;
+  if (typeof block === "number" && Number.isSafeInteger(block) && block > 0)
+    price.block = block;
   if (Array.isArray(recipe))
     price.unitPrices = assets.map((asset) => {
       const entries = recipe.filter(

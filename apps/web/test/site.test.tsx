@@ -165,15 +165,15 @@ it("reveals the portfolio inside the example invoice without starting a payment"
   expect(location.hash).toBe("");
 });
 
-it("marks a linked portfolio as current and returns focus when the menu closes", () => {
-  render(<Site hash="#/portfolio" />);
+it("marks the team guide as current and returns focus when the menu closes", () => {
+  render(<Site hash="#/for-teams" />);
   const menu = screen.getByRole("button", { name: "Open menu" });
   fireEvent.click(menu);
   const current = screen.getByRole("link", {
-    name: "Portfolio",
+    name: "For teams",
     current: "page",
   });
-  expect(current.getAttribute("href")).toBe("/#/portfolio");
+  expect(current.getAttribute("href")).toBe("/#/for-teams");
   current.focus();
   fireEvent.keyDown(current, { key: "Escape" });
   expect(document.activeElement).toBe(menu);
@@ -187,4 +187,79 @@ it("announces the active folder view without loading quotes or a session", () =>
   fireEvent.click(screen.getByRole("button", { name: /View assets/ }));
   expect(status.textContent).toMatch(/wNVDAx, EQANT, EQSPCX, EQMU/);
   expect(rpc.loadConfig).not.toHaveBeenCalled();
+});
+
+import { MarketPrice } from "../src/MarketPrice";
+import { payoutDraft } from "../src/invoice/payoutDraft";
+import { openConversionMarket } from "../src/network/conversionQuote";
+vi.mock("../src/network/conversionQuote", () => ({
+  openConversionMarket: vi.fn(),
+  usdcDecimals: 6,
+}));
+afterEach(() => vi.unstubAllGlobals());
+
+function pricedHome() {
+  const at = Date.now();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({
+          address: compute,
+          value: {
+            usd: 50,
+            at,
+            inputsAt: at,
+            trusted: true,
+            stale: [],
+            unpriced: [],
+            asOfBlock: 99,
+          },
+        }),
+      ),
+  );
+  render(
+    <MarketPrice>
+      <Site hash="#/" />
+    </MarketPrice>,
+  );
+}
+
+it("carries precise shares and asset delivery after clearing an obsolete estimate", async () => {
+  pricedHome();
+  await screen.findByText("2 Compute");
+  fireEvent.click(screen.getByRole("button", { name: "Receive assets" }));
+  await screen.findByText("Minimum 0.000001");
+  const target = screen.getByLabelText("Invoice target");
+  fireEvent.change(target, { target: { value: "0.001" } });
+  expect(screen.queryByText("Minimum 0.000001")).toBeNull();
+  fireEvent.change(target, { target: { value: "2.50" } });
+  await screen.findByText("Minimum 0.000001");
+  fireEvent.click(screen.getByRole("button", { name: "Use these terms" }));
+  expect(payoutDraft()).toEqual({ shares: "0.05", mode: 1, convert: false });
+  expect(openConversionMarket).not.toHaveBeenCalled();
+});
+
+it("only quotes a separate swap on request and starts a share invoice", async () => {
+  const confirmBlock = vi.fn();
+  vi.mocked(openConversionMarket).mockResolvedValue({
+    quote: async () => ({ usdcOut: 100000001n }),
+    block: 45n,
+    timestamp: 1n,
+    confirmBlock,
+  } as unknown as Awaited<ReturnType<typeof openConversionMarket>>);
+  pricedHome();
+  await screen.findByText("2 Compute");
+  fireEvent.click(screen.getByRole("button", { name: "Convert to USDC" }));
+  await screen.findByText("100.000001 USDC estimated");
+  expect(confirmBlock).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Create share invoice" }));
+  expect(payoutDraft()).toEqual({ shares: "2", mode: 0, convert: true });
+  history.replaceState(
+    { payout: { shares: "-5", choice: "Keep portfolio" } },
+    "",
+    "/#/create",
+  );
+  expect(payoutDraft()).toBeUndefined();
 });

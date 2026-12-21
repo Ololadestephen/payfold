@@ -166,3 +166,70 @@
     min-height: 50px;
   }
 }
+.teams h3 {
+  margin-top: var(--s5);
+}
+.teams p,
+.confidence p {
+  margin-top: var(--s2);
+  color: var(--muted);
+  font-size: var(--copy);
+}
+.teams .textLink {
+  margin-top: var(--s3);
+}
+.teams.split,
+.closing {
+  border-top: 1px solid var(--line);
+}
+.teams.split,
+.confidence,
+.closing {
+  padding-block: clamp(var(--s7), 7vw, var(--s9));
+}
+.teams.split h3:first-child {
+  margin: 0;
+}
+.closing {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s5);
+}
+.confidence > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s6);
+  margin-top: var(--s7);
+}
+.spotlight {
+  position: relative;
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+.spotlight > span {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 72px;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+}
+.spotlight svg {
+  color: var(--accent);
+  margin-bottom: var(--s3);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .spotlight:hover > span {
+    opacity: 1;
+  }
+}
+@media (max-width: 760px) {
+  .confidence > div {
+    grid-template-columns: 1fr;
+    gap: var(--s5);
+    margin-top: var(--s5);
+  }
+}

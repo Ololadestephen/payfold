@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Layers, FileText } from "lucide-react";
 import { assets } from "../network/montra";
+import { AssetBreakdown } from "./Calculator";
+import type { Payout } from "./usePayout";
+import { display } from "../amounts";
+import { dollars } from "../valuation";
+import { payoutChoices } from "../invoice/payoutDraft";
 import { Coin } from "../ui";
 import logo from "../assets/fold.svg";
 import "./folder.css";
@@ -36,12 +41,19 @@ function FolderFace() {
   );
 }
 
-export function InvoiceFolder() {
+export function InvoiceFolder({ payout }: { payout?: Payout }) {
+  const value =
+    payout?.price && payout.shares
+      ? dollars(payout.shares, payout.price)
+      : !payout || (!payout.inShares && payout.input === "100")
+        ? "$100.00"
+        : "Compute";
   const [inside, setInside] = useState(false);
   return (
     <div className="folder-root">
       <button
         className="folder-stage"
+        aria-expanded={inside}
         type="button"
         data-open={inside}
         onClick={() => setInside(!inside)}
@@ -70,7 +82,7 @@ export function InvoiceFolder() {
             </span>
           ) : (
             <>
-              <span className="slipAmount">$2,500.00</span>
+              <span className="slipAmount">{value}</span>
               <span className="slipRow">
                 Montra Compute
                 <span>
@@ -90,10 +102,41 @@ export function InvoiceFolder() {
           </span>
         </span>
       </button>
+      {inside && payout && (
+        <div className="folderDetails">
+          <strong>
+            {value}{" "}
+            {payout.shares && <small>{display(payout.shares)} Compute</small>}
+          </strong>
+          <AssetBreakdown quote={payout.quote} />
+          <small>
+            {payout.quote
+              ? "Estimated at local block " +
+                payout.quote.at.toLocaleString("en-US")
+              : "See calculator for availability"}
+          </small>
+          <div>
+            {payoutChoices.map((choice) => (
+              <button
+                className="textLink"
+                key={choice}
+                onClick={() => {
+                  payout.select(choice);
+                  document
+                    .getElementById("payout-" + payoutChoices.indexOf(choice))
+                    ?.focus();
+                }}
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <span className="srOnly" role="status">
         {inside
           ? "Compute contains " + assets.map((a) => a.symbol).join(", ")
-          : "Example invoice for $2,500 in Montra Compute."}
+          : "Example invoice in Montra Compute."}
       </span>
     </div>
   );

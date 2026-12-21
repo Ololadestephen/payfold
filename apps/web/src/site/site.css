@@ -37,13 +37,12 @@
   display: grid;
   grid-template-columns: 54% 46%;
   align-items: center;
-  padding-block: var(--s8) var(--s9);
-  min-height: min(46vw, 680px);
+  padding-block: var(--s6) var(--s7);
 }
 .intro h1 {
-  font-size: var(--display);
+  font-size: calc(var(--display) * 0.92);
   line-height: 1.06;
-  letter-spacing: -0.044em;
+  letter-spacing: -0.034em;
   text-wrap: initial;
 }
 .site em {
