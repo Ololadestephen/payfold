@@ -32,3 +32,19 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+.redemptionForm {
+  display: grid;
+  gap: var(--s2);
+  margin-block: var(--s4);
+}
+.redemptionForm .action {
+  justify-self: start;
+}
+.redemptionForm .field,
+.redemptionForm select {
+  border-color: var(--control);
+}
+.redemptionResult .delivery {
+  margin-top: var(--s4);
+}

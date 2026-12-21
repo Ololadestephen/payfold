@@ -1,6 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { assets, compute } from "../../src/network/montra";
-import { readPortfolio } from "../../src/contributor/portfolio/readPortfolio";
+import {
+  previewPortfolioRedemption,
+  readPortfolio,
+} from "../../src/contributor/portfolio/readPortfolio";
 import { config } from "../localFixture";
 
 const rpc = vi.hoisted(() => ({
@@ -39,6 +42,7 @@ it("reads the wallet's shares, actual token balances and estimates at one block"
     holdings,
     estimates,
     block: 42n,
+    blockHash: head.hash,
   });
   expect(rpc.checkChain).toHaveBeenCalledWith(config, 42n);
   for (const address of [compute, ...assets.map((asset) => asset.address)]) {
@@ -73,6 +77,23 @@ it("withholds holdings if the block changes during the check", async () => {
     .mockResolvedValueOnce(head)
     .mockResolvedValueOnce({ ...head, hash: config.codeHash });
   await expect(readPortfolio(config.recipient)).rejects.toThrow(
+    "block changed",
+  );
+});
+
+it("prices the selected portion without exceeding the snapshot balance", async () => {
+  const snapshot = await readPortfolio(config.recipient);
+  rpc.preview.mockClear();
+  await expect(previewPortfolioRedemption(snapshot, 101n)).rejects.toThrow(
+    "exceeds",
+  );
+  expect(rpc.preview).not.toHaveBeenCalled();
+  await expect(previewPortfolioRedemption(snapshot, 20n)).resolves.toEqual(
+    estimates,
+  );
+  expect(rpc.preview).toHaveBeenCalledWith(20n, snapshot.block);
+  rpc.getBlock.mockResolvedValueOnce({ ...head, hash: config.codeHash });
+  await expect(previewPortfolioRedemption(snapshot, 20n)).rejects.toThrow(
     "block changed",
   );
 });

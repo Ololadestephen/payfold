@@ -66,6 +66,8 @@ Run `npm run e2e` from `apps/web` in a third terminal with Google Chrome install
 
 Open [Wallet portfolio](http://127.0.0.1:5173/#/portfolio) and enter a public address, or follow **View recipient portfolio** from a verified receipt. The page shows current Compute and constituent token balances at one checked block. It separately estimates what redeeming the wallet’s Compute would yield. Dollar estimates use Montra’s current Compute valuation. Looking up an address requires no wallet connection.
 
+For a funded wallet, enter a share amount under **Preview a redemption** and select a quantity tolerance. Payfold checks the amount against the portfolio balance and shows estimated outputs and suggested minimums for each token at the same block. The preview requires no signature.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.

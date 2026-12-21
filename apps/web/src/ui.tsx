@@ -164,6 +164,7 @@ export function Coin({ i }: { i: number }) {
 
 type DeliveryProps = { floors: readonly bigint[]; block: bigint } & (
   | { kind: "estimate"; values?: readonly bigint[] }
+  | { kind: "redemption"; values: readonly bigint[] }
   | { kind: "settlement"; values: readonly bigint[] }
   | { kind: "replacement"; previous: readonly bigint[] }
 );
@@ -174,16 +175,27 @@ export function Delivery(props: DeliveryProps) {
   const comparing = kind === "replacement";
   const minimums = comparing ? props.previous : floors;
   const values = comparing ? floors : props.values;
-  const minimumLabel = comparing ? "Previous minimum" : "Minimum agreed";
+  const minimumLabel = comparing
+    ? "Previous minimum"
+    : kind === "redemption"
+      ? "Suggested minimum"
+      : "Minimum agreed";
   const outputLabel = {
     estimate: "Estimated now",
+    redemption: "Estimated from redemption",
     settlement: "Actually received",
     replacement: "New minimum",
   }[kind];
   return (
     <div className="delivery">
       <div className="row">
-        <h2>{paid ? "Recipient received" : "Required delivery"}</h2>
+        <h2>
+          {paid
+            ? "Recipient received"
+            : kind === "redemption"
+              ? "Redemption estimate"
+              : "Required delivery"}
+        </h2>
         <span className="block">
           <Box size={14} />
           Block {block.toLocaleString("en-US")}

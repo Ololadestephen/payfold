@@ -34,7 +34,29 @@ export async function readPortfolio(holder: Address) {
     : undefined;
   const verified = await client.getBlock({ blockNumber });
   if (verified.hash !== block.hash) throw Error("Portfolio block changed.");
-  return { holder, shares, holdings, estimates, block: blockNumber };
+  return {
+    holder,
+    shares,
+    holdings,
+    estimates,
+    block: blockNumber,
+    blockHash: block.hash,
+  };
 }
 
 export type PortfolioSnapshot = Awaited<ReturnType<typeof readPortfolio>>;
+
+export async function previewPortfolioRedemption(
+  snapshot: PortfolioSnapshot,
+  shares: bigint,
+) {
+  if (shares > snapshot.shares)
+    throw Error("Amount exceeds the checked Compute balance.");
+  const estimates = await preview(shares, snapshot.block);
+  if (
+    (await client.getBlock({ blockNumber: snapshot.block })).hash !==
+    snapshot.blockHash
+  )
+    throw Error("Portfolio block changed. Check the portfolio again.");
+  return estimates;
+}

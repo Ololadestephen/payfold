@@ -312,6 +312,38 @@ async function checkRecipientPortfolio(page, after) {
       formatUnits(amounts[index], decimals),
     );
   }
+  const sharesToRedeem = page.getByLabel("Shares to redeem");
+  await sharesToRedeem.fill(formatUnits(after[1] + 1n, 18));
+  await button(page, "Check redemption estimate").click();
+  await text(page, "Amount exceeds the checked Compute balance.");
+  await sharesToRedeem.fill("0.01");
+  await button(page, "Check redemption estimate").click();
+  const table = page.getByRole("table");
+  await table
+    .getByRole("columnheader", { name: "Suggested minimum" })
+    .waitFor();
+  const part = await rpc.readContract({
+    address: compute,
+    abi: parseAbi(["function previewRedeem(uint256) view returns (uint256[])"]),
+    functionName: "previewRedeem",
+    args: [parseEther("0.01")],
+  });
+  for (const [index, decimals] of [18, 8, 8, 8].entries()) {
+    const cells = table
+      .getByRole("row")
+      .nth(index + 1)
+      .getByRole("cell");
+    assert.ok(
+      (await cells.nth(1).innerText()).endsWith(
+        formatUnits(part[index], decimals),
+      ),
+    );
+    assert.ok(
+      (await cells.nth(0).innerText()).endsWith(
+        formatUnits(part[index] - part[index] / 100n, decimals),
+      ),
+    );
+  }
   await auditWidths(page);
 }
 async function pay(p, link, mode, shares) {

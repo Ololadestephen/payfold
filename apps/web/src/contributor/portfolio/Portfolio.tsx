@@ -4,6 +4,7 @@ import { display } from "../../amounts";
 import { PriceSource, UsdEstimate } from "../../MarketPrice";
 import { assets } from "../../network/montra";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
+import { RedemptionPreview } from "./RedemptionPreview";
 import "./portfolio.css";
 
 function checkedAddress(input: string): Address | undefined {
@@ -143,7 +144,14 @@ export function Portfolio({
           Could not verify the portfolio. Check the local fork and try again.
         </p>
       )}
-      {current?.data && <Holdings data={current.data} />}
+      {current?.data && (
+        <>
+          <Holdings data={current.data} />
+          {current.data.shares > 0n && (
+            <RedemptionPreview snapshot={current.data} />
+          )}
+        </>
+      )}
     </article>
   );
 }
