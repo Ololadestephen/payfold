@@ -6,7 +6,6 @@ import {
   ContractFunctionRevertedError,
   createPublicClient,
   createTestClient,
-  encodeAbiParameters,
   encodeFunctionData,
   erc20Abi,
   formatEther,
@@ -14,100 +13,37 @@ import {
   http,
   isAddressEqual,
   keccak256,
-  parseAbi,
   parseEther,
   parseEventLogs,
   publicActions,
   stringToHex,
   walletActions,
-  zeroAddress,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import { minimum } from "../src/amounts.ts";
 import endpoints from "../src/network/montra-endpoints.json" with { type: "json" };
 
-const pin = 28_803_052n;
-const pinHash =
-  "0xd20813ac15184481904956dd023926fcc30a67680e3e455c20f21a2153e07996";
-const compute = "0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1";
-const usdc = "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65";
+import {
+  conversionCompute as compute,
+  conversionDependencies as dependencies,
+  conversionPath as path,
+  conversionPermit2 as permit2,
+  conversionPermitAbi as permitAbi,
+  conversionPin as pin,
+  conversionPinHash as pinHash,
+  conversionQuoteAbi as quoteAbi,
+  conversionQuoter as quoter,
+  conversionRegistry as registry,
+  conversionRegistryAbi as registryAbi,
+  conversionRouter as router,
+  conversionSwapAbi as swapAbi,
+  conversionUsdc as usdc,
+  swapArguments,
+} from "../src/network/conversionRoute.ts";
+
 const holder = "0x545cdEDE2D7793A88a9D0f2818C01398aa1DFbfF";
-const registry = "0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7";
-const dependencies = {
-  universalRouter: [
-    "0xA13f7611115752DEB2B13813BDDE16A5073e4b45",
-    "0x1a7af429c3883cbf53ec7e54fad35a99232faffe04505efb971a799a993ca6a8",
-  ],
-  permit2: [
-    "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    "0xecc8810a534829aab9326a3f868a21ed05f1c62b57dcc82429c8a78b3a27cfdc",
-  ],
-  quoter: [
-    "0x379F556c5a748BD7Cc9baF0F7A344094Ac1814f5",
-    "0x469aa0c619f9e32d2e75aaf4e6d86c2d3ddeb43349936a912b4e0bd49fef7e9f",
-  ],
-  poolManager: [
-    "0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1",
-    "0xbb5fb2091cfd38e71f56d14a2b6b5e71a22ac2b8e5881faa422ccf92b40df7a1",
-  ],
-};
-const [router] = dependencies.universalRouter;
-const [permit2] = dependencies.permit2;
-const [quoter] = dependencies.quoter;
 const shares = parseEther("0.04");
-const path = [zeroAddress, usdc].map((intermediateCurrency) => ({
-  intermediateCurrency,
-  fee: 3000,
-  tickSpacing: 60,
-  hooks: zeroAddress,
-  hookData: "0x",
-}));
-
-const pathKey =
-  "struct PathKey { address intermediateCurrency; uint24 fee; int24 tickSpacing; address hooks; bytes hookData; }";
-const quoteAbi = parseAbi([
-  pathKey,
-  "struct QuoteExactParams { address exactCurrency; PathKey[] path; uint128 exactAmount; }",
-  "function quoteExactInput(QuoteExactParams params) returns (uint256, uint256)",
-]);
-const swapAbi = parseAbi([
-  "function execute(bytes commands, bytes[] inputs, uint256 deadline) payable",
-  "error V4TooLittleReceived(uint256 minAmountOutReceived, uint256 amountReceived)",
-]);
-const swapParams = parseAbi([
-  pathKey,
-  "struct ExactInputParams { address currencyIn; PathKey[] path; uint256[] minHopPriceX36; uint128 amountIn; uint128 amountOutMinimum; }",
-  "function params(ExactInputParams value)",
-])[0].inputs;
-const settleTakeParams = [{ type: "address" }, { type: "uint256" }];
-const permitAbi = parseAbi([
-  "function approve(address token,address spender,uint160 amount,uint48 expiration)",
-  "function allowance(address owner,address token,address spender) view returns (uint160,uint48,uint48)",
-]);
-const registryAbi = parseAbi([
-  "function get(bytes32 key) view returns (address)",
-]);
-
-function swapArguments(floor, deadline) {
-  const swap = encodeAbiParameters(swapParams, [
-    {
-      currencyIn: compute,
-      path,
-      minHopPriceX36: [],
-      amountIn: shares,
-      amountOutMinimum: floor,
-    },
-  ]);
-  const settle = encodeAbiParameters(settleTakeParams, [compute, shares]);
-  const take = encodeAbiParameters(settleTakeParams, [usdc, floor]);
-  // V4_SWAP wraps SWAP_EXACT_IN, SETTLE_ALL and TAKE_ALL from the pinned ABI.
-  const input = encodeAbiParameters(
-    [{ type: "bytes" }, { type: "bytes[]" }],
-    ["0x070c0f", [swap, settle, take]],
-  );
-  return ["0x10", [input], deadline];
-}
 
 function transport(url) {
   return http(url, {
@@ -317,7 +253,7 @@ async function rehearse(local) {
   await assert.rejects(
     local.simulateContract({
       ...swap,
-      args: swapArguments(quoted + 1n, deadline),
+      args: swapArguments(shares, quoted + 1n, deadline),
     }),
     (error) => {
       const revert = error.walk?.(
@@ -330,7 +266,7 @@ async function rehearse(local) {
       );
     },
   );
-  const args = swapArguments(floor, deadline);
+  const args = swapArguments(shares, floor, deadline);
   await local.simulateContract({ ...swap, args });
   const [beforeShares, beforeUsdc] = await Promise.all([
     balance(compute, head.number),

@@ -39,6 +39,7 @@ import {
   attemptKey,
   attemptScope,
   clearAttempt,
+  conversionKey,
   readAttempt,
   redemptionKey,
   saveAttempt,
@@ -189,6 +190,8 @@ export async function submit(
   const key = attemptKey(config, account);
   const reviewed = structuredClone(action);
   const send = async () => {
+    if (localStorage.getItem(conversionKey(config, account)))
+      throw Error("Check the pending conversion in Wallet portfolio first.");
     if (localStorage.getItem(redemptionKey(config, account)))
       throw Error("Check the pending redemption in Wallet portfolio first.");
     if (readAttempt(config, account))

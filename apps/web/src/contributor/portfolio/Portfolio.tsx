@@ -5,6 +5,7 @@ import { PriceSource, UsdEstimate } from "../../MarketPrice";
 import { assets } from "../../network/montra";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
 import { ConversionPreview } from "./ConversionPreview";
+import { ConversionAction } from "./ConversionAction";
 import { RedemptionAction } from "./RedemptionAction";
 import { RedemptionPreview } from "./RedemptionPreview";
 import "./portfolio.css";
@@ -156,6 +157,10 @@ export function Portfolio({
               <ConversionPreview balance={current.data.shares} />
             </>
           )}
+          <ConversionAction
+            holder={current.data.holder}
+            block={current.data.block}
+          />
         </>
       )}
     </article>

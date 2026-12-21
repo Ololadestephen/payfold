@@ -14,11 +14,13 @@ export function WalletPicker({
   account,
   onChange,
   close,
+  browserOnly = false,
 }: {
   config: Config;
   account?: Account;
   onChange: (account?: Account) => void;
   close: () => void;
+  browserOnly?: boolean;
 }) {
   const [error, setError] = useState("");
   const [connecting, setConnecting] = useState(false);
@@ -49,32 +51,37 @@ export function WalletPicker({
   return (
     <Modal title="Connect wallet" onClose={close}>
       <p>
-        Use a test account on this local Elysium fork. No real funds or wallet
-        keys are needed.
+        {browserOnly
+          ? "Connect the disposable browser wallet funded on this local fork."
+          : "Use a test account on this local Elysium fork. No real funds or wallet keys are needed."}
       </p>
-      {(["payer", "recipient"] as const).map((role) => (
-        <button
-          disabled={connecting}
-          className="choice"
-          key={role}
-          onClick={() => onChange(localAccount(config, role))}
-        >
-          {role === "payer" ? <Wallet /> : <UserRound />}
-          <span>
-            <b>Test {role}</b>
-            <small>
-              {short(config[role])} ·{" "}
-              {role === "payer" ? "Approve and pay" : "Create and manage"}
-            </small>
-          </span>
-          <ArrowUpRight />
-        </button>
-      ))}
+      {!browserOnly &&
+        (["payer", "recipient"] as const).map((role) => (
+          <button
+            disabled={connecting}
+            className="choice"
+            key={role}
+            onClick={() => onChange(localAccount(config, role))}
+          >
+            {role === "payer" ? <Wallet /> : <UserRound />}
+            <span>
+              <b>Test {role}</b>
+              <small>
+                {short(config[role])} ·{" "}
+                {role === "payer" ? "Approve and pay" : "Create and manage"}
+              </small>
+            </span>
+            <ArrowUpRight />
+          </button>
+        ))}
       {injected() && (
         <button className="choice" disabled={connecting} onClick={browser}>
           <Wallet />
           Browser wallet · Anvil 31337
         </button>
+      )}
+      {browserOnly && !injected() && (
+        <p role="status">No browser wallet detected.</p>
       )}
       {error && <p role="alert">{error}</p>}
     </Modal>

@@ -33,8 +33,12 @@ export function redemptionKey(config: Config, account: Address) {
   return "redemption:" + attemptKey(config, account);
 }
 
+export function conversionKey(config: Config, account: Address) {
+  return "conversion:" + attemptKey(config, account);
+}
+
 // Actions retain their exact invoice terms and client reference for recovery.
-export function encodeAttempt(attempt: Attempt) {
+export function encodeAttempt(attempt: unknown) {
   return JSON.stringify(attempt, (_, value) =>
     typeof value === "bigint" ? `${value}n` : value,
   );

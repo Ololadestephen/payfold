@@ -13,6 +13,7 @@ import {
   erc20Abi,
   getAddress,
   http,
+  isAddress,
   keccak256,
   numberToHex,
   parseAbi,
@@ -20,15 +21,29 @@ import {
   toHex,
   zeroAddress,
 } from "viem";
+import {
+  conversionPin,
+  conversionPinHash,
+} from "../src/network/conversionRoute.ts";
 
 const source = "https://rpc.elysium.kinetiq.xyz";
 const origin = "http://127.0.0.1:5173";
 const port = 8547;
 const localRpc = `http://127.0.0.1:${port}`;
 const chainId = 31337;
-const pin = 28273272n;
+const [mode, browserAddress, ...extra] = process.argv.slice(2);
+assert(
+  (mode === undefined || mode === "--conversion") &&
+    extra.length === 0 &&
+    (!browserAddress ||
+      (isAddress(browserAddress) && browserAddress !== zeroAddress)),
+  "Usage: npm run fork -- [--conversion [disposable wallet address]]",
+);
+const pin = mode === "--conversion" ? conversionPin : 28273272n;
 const pinHash =
-  "0x34ef76d566e51edacbfc9b4dad7be3bae964ddde3d6f1f14c2349474da957a44";
+  mode === "--conversion"
+    ? conversionPinHash
+    : "0x34ef76d566e51edacbfc9b4dad7be3bae964ddde3d6f1f14c2349474da957a44";
 const factory = "0x8263E6DA770ee872c48A57E934Fc633f519205ab";
 const compute = "0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1";
 const holder = "0x545cdEDE2D7793A88a9D0f2818C01398aa1DFbfF";
@@ -128,8 +143,13 @@ async function send(from, data, to) {
   return receipt;
 }
 
-async function fundPayer(payer) {
-  const amount = parseEther("2");
+async function fundPayer(payer, amount = parseEther("2")) {
+  const before = await local.readContract({
+    address: compute,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: [payer],
+  });
   await write("anvil_impersonateAccount", holder);
   try {
     await write("anvil_setBalance", holder, numberToHex(parseEther("10")));
@@ -151,7 +171,7 @@ async function fundPayer(payer) {
     functionName: "balanceOf",
     args: [payer],
   });
-  assert.equal(balance, amount, "Unexpected Compute transfer");
+  assert.equal(balance - before, amount, "Unexpected Compute transfer");
 }
 
 async function seedInvoice(address, abi, recipient) {
@@ -200,6 +220,11 @@ async function initialize({ abi, bytecode }) {
     await write("anvil_setBalance", account, numberToHex(parseEther("100")));
   }
   await fundPayer(payer);
+  if (browserAddress) {
+    const browser = getAddress(browserAddress);
+    await write("anvil_setBalance", browser, numberToHex(parseEther("1")));
+    await fundPayer(browser, parseEther("0.08"));
+  }
   const deployment = await send(
     recipient,
     encodeDeployData({

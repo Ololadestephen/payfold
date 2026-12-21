@@ -109,7 +109,15 @@ From Payfold's `contracts` directory, run `npm run verify:router -- /path/to/uni
 
 From `apps/web`, run `npm run rehearse:usdc` with Node 24 and Anvil 1.5.1. The command starts and stops its own loopback fork of Elysium block 28,803,052, on a separate ephemeral port. It generates a wallet in memory and funds it with local balances. The signer submits two exact approvals for 0.04 Compute, with a five-minute Permit2 allowance to the router. After confirmation, it rechecks route dependencies, quotes at a fresh local block, and simulates both the reviewed swap and a one-unit-above-quote floor. Only the reviewed swap is signed.
 
-The rehearsal quoted and delivered 2.071886 USDC at a reviewed minimum of 2.051168 USDC. It checks the signed transaction, canonical receipt, token transfers and balance changes. Both allowances must finish at zero. The output lists the three signed transaction hashes and actual fork gas paid. This command exercises a software signer. The browser portfolio still offers conversion quotes.
+The rehearsal quoted and delivered 2.071886 USDC at a reviewed minimum of 2.051168 USDC. It checks the signed transaction, canonical receipt, token transfers and balance changes. Both allowances must finish at zero. The output lists the three signed transaction hashes and actual fork gas paid.
+
+### Try USDC conversion with a browser wallet
+
+Start the conversion fork from `apps/web` with `npm run fork -- --conversion`. To fund a disposable browser wallet with 0.08 local Compute and local HYPE, add its public address after `--conversion` when starting the fork. Starting a fresh fork replaces the previous local session and its invoice links. Build and serve the app after the launcher writes the current configuration.
+
+Connect the wallet to **Anvil 31337**, RPC `http://127.0.0.1:8547`, and open that address in [Wallet portfolio](http://127.0.0.1:5173/#/portfolio). Use **Convert to USDC on the local fork**. Review and sign the exact Compute approval for Permit2, the five-minute router allowance, and the freshly simulated swap separately. The confirmation displays estimated USDC, the exact minimum at 1% tolerance, and the signing wallet as recipient.
+
+If you decline the swap, the portfolio shows both remaining allowances and lets you revoke them independently. If the wallet loses the transaction hash, reload the portfolio and paste the hash from wallet activity. Payfold checks the saved request against the sender, nonce, calldata and canonical receipt. A successful swap shows the USDC transfer credit. Run `npm run e2e:conversion` against the conversion fork and built preview to exercise this flow in Chrome using an injected disposable signer.
 
 ### Review team invoices
 
