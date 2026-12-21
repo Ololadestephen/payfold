@@ -70,6 +70,10 @@ For a funded wallet, enter a share amount under **Preview a redemption** and sel
 
 To redeem on the local fork, select **Review redemption**, choose the wallet holding Compute, then check each minimum in the confirmation dialog before clicking **Sign redemption**. The wallet sends one simulated Montra redemption to itself. Use **Check previous redemption** after a reload to verify a saved transaction hash. If the wallet never returned a hash, use **Check previous redemption** and paste the transaction hash from wallet activity. Payfold checks the saved nonce, call data, and submission block before clearing the request. Older requests saved without a hash and nonce require manual inspection in the wallet. A verified redemption shows actual delivery from the transaction. Check the portfolio again to refresh balances.
 
+### Sample the direct Compute to HYPE market
+
+From `apps/web`, run `npm run quote:compute-hype`. The command reads Montra’s registry and simulates four exact-input sales through its Uniswap v4 quoter at one checked Elysium mainnet block. It prints HYPE output and quote gas units for each size. Each sample starts from the same pool state. A wallet, token approval and transaction signature are unnecessary. Execution gas and live proceeds can differ.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.

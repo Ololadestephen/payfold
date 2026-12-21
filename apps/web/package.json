@@ -13,7 +13,8 @@
     "fork": "node scripts/fork.mjs",
     "finality:sample": "node scripts/finality.mjs",
     "e2e": "node scripts/e2e.mjs",
-    "invite": "node scripts/invite.mjs"
+    "invite": "node scripts/invite.mjs",
+    "quote:compute-hype": "node scripts/compute-hype-quote.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "5.3.1",
