@@ -12,15 +12,18 @@ export function InvoiceRow({
   id,
   row,
   current,
+  labels,
   remove,
 }: {
   config: Config;
   id: bigint;
   row?: ReviewSnapshot["rows"][number];
   current: boolean;
+  labels?: ReadonlyMap<string, string>;
   remove: (id: bigint) => void;
 }) {
   const invoice = row && "invoice" in row ? row.invoice : undefined;
+  const label = invoice && labels?.get(invoice.recipient.toLowerCase());
   return (
     <li>
       <div className="row">
@@ -41,7 +44,14 @@ export function InvoiceRow({
             {display(invoice.terms.shares)} Compute
           </dd>
           <dt>Recipient</dt>
-          <dd>{invoice.recipient}</dd>
+          <dd>
+            {label && (
+              <span className="recipientLabel">
+                Local label <bdi>{label}</bdi>
+              </span>
+            )}
+            <span>{invoice.recipient}</span>
+          </dd>
           <dt>Delivery</dt>
           <dd>
             {invoice.terms.mode === 0

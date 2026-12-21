@@ -127,3 +127,18 @@
   color: var(--muted);
   max-width: 60ch;
 }
+
+.contributors label bdi,
+.recipientLabel {
+  display: block;
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 400;
+}
+.recipientLabel bdi {
+  font-weight: 600;
+  color: var(--text);
+}
+.contributors form {
+  margin-bottom: var(--s2);
+}

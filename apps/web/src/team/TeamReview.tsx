@@ -11,6 +11,7 @@ import {
 import { TreasuryFunding } from "./TreasuryFunding";
 import { PayrollExport } from "./PayrollExport";
 import { InvoiceRow, ReviewTotals } from "./ReviewSummary";
+import { Contributors, useContributorLabels } from "./Contributors";
 import "./team.css";
 
 const storageKey = "payfold-team-invoices";
@@ -32,6 +33,7 @@ function savedList(config: Config) {
 }
 
 function ReviewList({ config }: { config: Config }) {
+  const contributors = useContributorLabels(config);
   const [list, setList] = useState(() => savedList(config));
   const [value, setValue] = useState("");
   const [message, setMessage] = useState("");
@@ -70,6 +72,7 @@ function ReviewList({ config }: { config: Config }) {
       note =
         "Browser storage could not be updated. Changes apply to this tab only.";
     }
+    if (!next.length) contributors.save(new Map());
     setList({ ids: next, note });
     setMessage("");
   }
@@ -132,8 +135,10 @@ function ReviewList({ config }: { config: Config }) {
         <button className="action">Add invoice</button>
       </form>
       <p className="hint">
-        Saved in this browser. Clear the list when using a shared device.
+        Clearing the list removes its links and contributor labels from this
+        browser.
       </p>
+      {contributors.notice && <p role="status">{contributors.notice}</p>}
       {note && (
         <div className="teamActions">
           <p role="status">{note}</p>
@@ -170,6 +175,13 @@ function ReviewList({ config }: { config: Config }) {
             </button>
           </div>
           <ReviewTotals current={current} snapshot={result?.snapshot} />
+          {current && result?.snapshot && (
+            <Contributors
+              snapshot={result.snapshot}
+              labels={contributors.labels}
+              save={contributors.save}
+            />
+          )}
           <TreasuryFunding
             config={config}
             snapshot={current ? result?.snapshot : undefined}
@@ -185,6 +197,7 @@ function ReviewList({ config }: { config: Config }) {
                 id={id}
                 current={current}
                 row={current ? result?.snapshot?.rows[index] : undefined}
+                labels={contributors.labels}
                 remove={remove}
               />
             ))}
