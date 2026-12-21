@@ -105,6 +105,12 @@ forge build --offline contracts/UniversalRouter.sol --skip test --skip script \
 
 From Payfold's `contracts` directory, run `npm run verify:router -- /path/to/universal-router/out/UniversalRouter.sol/UniversalRouter.json`. The verifier uses Foundry's `cast`, `jq`, and the public Elysium RPC.
 
+### Rehearse a USDC conversion with a disposable signer
+
+From `apps/web`, run `npm run rehearse:usdc` with Node 24 and Anvil 1.5.1. The command starts and stops its own loopback fork of Elysium block 28,803,052, on a separate ephemeral port. It generates a wallet in memory and funds it with local balances. The signer submits two exact approvals for 0.04 Compute, with a five-minute Permit2 allowance to the router. After confirmation, it rechecks route dependencies, quotes at a fresh local block, and simulates both the reviewed swap and a one-unit-above-quote floor. Only the reviewed swap is signed.
+
+The rehearsal quoted and delivered 2.071886 USDC at a reviewed minimum of 2.051168 USDC. It checks the signed transaction, canonical receipt, token transfers and balance changes. Both allowances must finish at zero. The output lists the three signed transaction hashes and actual fork gas paid. This command exercises a software signer. The browser portfolio still offers conversion quotes.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.

@@ -15,7 +15,8 @@
     "e2e": "node scripts/e2e.mjs",
     "invite": "node scripts/invite.mjs",
     "quote:compute-hype": "node scripts/compute-hype-quote.mjs",
-    "quote:compute-usdc": "node scripts/compute-hype-quote.mjs --usdc"
+    "quote:compute-usdc": "node scripts/compute-hype-quote.mjs --usdc",
+    "rehearse:usdc": "node scripts/rehearse-usdc.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "5.3.1",
