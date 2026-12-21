@@ -123,24 +123,8 @@
     width: 100%;
   }
 }
-.portfolioAssets h3 small,
-.line small {
-  display: block;
-  font-weight: 400;
-  color: var(--muted);
-  letter-spacing: normal;
-}
 .portfolioAssets li {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-}
-.assetNumbers {
-  text-align: right;
-}
-.assetUsd {
-  display: block;
-  font-weight: 600;
-  color: var(--text);
-  font-size: var(--body);
 }
 @media (max-width: 600px) {
   .portfolioAssets li {

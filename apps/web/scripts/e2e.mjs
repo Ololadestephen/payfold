@@ -841,6 +841,18 @@ async function checkUsdDisplay() {
       return route.fulfill({
         json: {
           address: compute,
+          recipe: [
+            {
+              address: legs[0],
+              symbol: "wNVDAx",
+              decimals: 18,
+              usd: 25,
+              usdAt: at,
+              trusted: true,
+              usdBasis: "elysium",
+              blocked: null,
+            },
+          ],
           value: {
             usd: 50,
             at,
@@ -860,6 +872,12 @@ async function checkUsdDisplay() {
       .locator(".folderDetails")
       .getByText(/Estimated at local block/)
       .waitFor();
+    const legValue = viewer.locator(".folderDetails .assetUsd");
+    await legValue.waitFor();
+    assert.equal(
+      await legValue.evaluate((el) => getComputedStyle(el).display),
+      "block",
+    );
     await auditWidths(viewer);
     await button(viewer.locator(".folderDetails"), "Receive assets").click();
     const assetsChoice = button(calc, "Receive assets");

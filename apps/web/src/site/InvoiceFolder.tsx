@@ -116,15 +116,13 @@ export function InvoiceFolder({ payout }: { payout?: Payout }) {
               : "See calculator for availability"}
           </small>
           <div>
-            {payoutChoices.map((choice) => (
+            {payoutChoices.map((choice, i) => (
               <button
                 className="textLink"
                 key={choice}
                 onClick={() => {
                   payout.select(choice);
-                  document
-                    .getElementById("payout-" + payoutChoices.indexOf(choice))
-                    ?.focus();
+                  document.getElementById("payout-" + i)?.focus();
                 }}
               >
                 {choice}
