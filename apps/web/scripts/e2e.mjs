@@ -464,9 +464,9 @@ async function recoverRedemptionWithMissingHash(page, earlierHash) {
     await button(page, "Check redemption estimate").click();
     await button(page, "Review redemption").click();
     await page
-      .getByRole("dialog", { name: "Connect wallet" })
-      .getByRole("button", { name: /Test recipient/ })
-      .click();
+      .locator("header")
+      .getByRole("button", { name: "Test recipient" })
+      .waitFor();
     await button(page, "Sign redemption").click();
     await text(
       page,
@@ -852,7 +852,31 @@ async function checkUsdDisplay() {
         },
       });
     });
-    await viewer.goto(base + "#/create");
+    await viewer.goto(base);
+    const calc = viewer.getByRole("region", { name: "What will you receive?" });
+    await text(calc, "2 Compute");
+    await button(viewer, "View assets in the example invoice").click();
+    await viewer
+      .locator(".folderDetails")
+      .getByText(/Estimated at local block/)
+      .waitFor();
+    await auditWidths(viewer);
+    await button(viewer.locator(".folderDetails"), "Receive assets").click();
+    const assetsChoice = button(calc, "Receive assets");
+    assert(await assetsChoice.evaluate((el) => el === document.activeElement));
+    await calc.getByLabel("Invoice target").fill("2.50");
+    await text(calc, "0.05 Compute");
+    await calc
+      .getByText(/^Minimum /)
+      .first()
+      .waitFor();
+    assert.equal(await calc.getByText(/^Minimum /).count(), 4);
+    await button(calc, "Use these terms").click();
+    assert.equal(await viewer.getByLabel("Share amount").inputValue(), "0.05");
+    assert.equal(
+      await button(viewer, "Underlying assets").getAttribute("aria-pressed"),
+      "true",
+    );
     await viewer.getByText("Calculate shares from USD").click();
     await viewer.getByLabel("Target value in USD").fill("2.50");
     await button(viewer, "Use share amount").click();
@@ -872,6 +896,60 @@ async function checkUsdDisplay() {
     );
   } finally {
     await viewer.close();
+  }
+}
+
+async function checkDashboard(paidLink) {
+  const user = await page(390);
+  try {
+    await user.goto(base);
+    await user.getByRole("link", { name: "Launch app" }).click();
+    const nav = user.getByRole("navigation", { name: "Workspace" });
+    const tab = (name) => nav.getByRole("link", { name, exact: true }).click();
+    await user.getByText(/All wallets on this local fork at block/).waitFor();
+    await auditWidths(user);
+    await tab("Invoices");
+    const filter = user.getByLabel("Filter this page");
+    await filter.selectOption("Verified payment");
+    const paidHash = new URL(paidLink).hash;
+    await user.locator('.records a[href="' + paidHash + '"]').waitFor();
+    await auditWidths(user);
+    await tab("Activity");
+    await user
+      .locator('.eventRow a[href="' + paidHash + '"]')
+      .filter({ hasText: "Verified payment" })
+      .waitFor();
+    await auditWidths(user);
+    await wallet(user, "payer");
+    await tab("Overview");
+    await text(
+      user.locator(".ledgerTotals"),
+      formatUnits(await balance(compute, payer), 18) + " Compute",
+    );
+    await tab("Portfolio");
+    assert.equal(await user.getByLabel("Wallet address").inputValue(), payer);
+    await tab("Settings");
+    await text(user, payer);
+    await user.getByLabel("Use compact rows").check();
+    await auditWidths(user);
+    await user.getByRole("link", { name: "Network details" }).click();
+    await text(user, config.address);
+    await tab("Invoices");
+    await filter.waitFor();
+    assert.equal(
+      await user.locator(".desk").getAttribute("data-compact"),
+      "true",
+    );
+    await button(user, "Test payer").click();
+    await button(user, "Disconnect").click();
+    await user.getByText(/All wallets on this local fork at block/).waitFor();
+    await user.locator('.records a[href="' + paidHash + '"]').click();
+    await text(user, "Settlement verified");
+    console.log(
+      "Dashboard, scoped balance, activity, preferences, disconnect and walletless receipt passed",
+    );
+  } finally {
+    await user.close();
   }
 }
 
@@ -1172,6 +1250,7 @@ try {
   assert.equal(await button(visitor, "Pay invoice").count(), 0);
   const direct = await create(creator, "shares", "0.02");
   await pay(visitor, direct, "shares", "0.02");
+  await checkDashboard(direct);
   await create(creator, "shares", "0.03");
   await keyboardDialog(
     creator,

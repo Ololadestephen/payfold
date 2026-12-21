@@ -1,0 +1,179 @@
+import { useState } from "react";
+import {
+  LayoutDashboard,
+  FileText,
+  Users,
+  Layers,
+  History,
+  Settings,
+  Server,
+} from "lucide-react";
+import type { Account } from "../account";
+import {
+  isPortfolioRoute,
+  portfolioAddress,
+} from "../contributor/portfolio/routes";
+import { Network } from "../site/Network";
+import { Portfolio } from "../contributor/portfolio/Portfolio";
+import { TeamReview } from "../team/TeamReview";
+import type { Config } from "../network/local";
+import { CopyValue } from "../ui";
+import { Records } from "./Records";
+import { AnimatedContent } from "./Motion";
+import "./dashboard.css";
+
+const pages = [
+  ["#/dashboard", "Overview", LayoutDashboard],
+  ["#/invoices", "Invoices", FileText],
+  ["#/team", "Team", Users],
+  ["#/portfolio", "Portfolio", Layers],
+  ["#/activity", "Activity", History],
+  ["#/settings", "Settings", Settings],
+] as const;
+export function dashboardView(hash: string) {
+  if (hash === "#/settings/network") return "Settings";
+  return pages.find(
+    ([href]) => href === (isPortfolioRoute(hash) ? "#/portfolio" : hash),
+  )?.[1];
+}
+type View = NonNullable<ReturnType<typeof dashboardView>>;
+const densityKey = "payfold-dashboard-density";
+
+function savedDensity() {
+  try {
+    return localStorage.getItem(densityKey) === "compact";
+  } catch {
+    return false;
+  }
+}
+
+function Preferences({
+  account,
+  compact,
+  setCompact,
+  config,
+}: {
+  account?: Account;
+  compact: boolean;
+  setCompact: (value: boolean) => void;
+  config: Config;
+}) {
+  const [note, setNote] = useState("");
+  return (
+    <article className="preferences stack">
+      <h1>Settings</h1>
+      <section>
+        <h2>Wallet</h2>
+        {account ? (
+          <>
+            <p>{account.name}</p>
+            <CopyValue full label="connected wallet" value={account.address} />
+          </>
+        ) : (
+          <p>
+            Use Connect wallet to see your balance and invoices. You can check
+            receipts while signed out.
+          </p>
+        )}
+      </section>
+      <section>
+        <h2>Invoice lists</h2>
+        <label className="includeUnassigned">
+          <input
+            type="checkbox"
+            checked={compact}
+            onChange={(event) => {
+              const selected = event.target.checked;
+              setCompact(selected);
+              try {
+                localStorage.setItem(
+                  densityKey,
+                  selected ? "compact" : "comfortable",
+                );
+                setNote("Saved in this browser.");
+              } catch {
+                setNote(
+                  "Storage unavailable. This change applies until you leave the workspace.",
+                );
+              }
+            }}
+          />
+          Use compact rows
+        </label>
+        <p role="status">{note}</p>
+      </section>
+      <section>
+        <h2>Local Elysium fork</h2>
+        <p>
+          Anvil 31337 uses test funds. Invoice links belong to this session. The
+          current Payfold contract is
+        </p>
+        <CopyValue full label="Payfold contract" value={config.address} />
+        <div>
+          <a href="#/settings/network" className="textLink">
+            <Server />
+            Network details
+          </a>
+        </div>
+      </section>
+    </article>
+  );
+}
+
+export function Dashboard({
+  view,
+  hash,
+  config,
+  account,
+  revision,
+}: {
+  view: View;
+  hash: string;
+  config: Config;
+  account?: Account;
+  revision: number;
+}) {
+  const [compact, setCompact] = useState(savedDensity);
+  return (
+    <div className="desk inner" data-compact={compact}>
+      {/* Adapted from React Bits Dock. Navigation remains stable for touch and keyboard users. */}
+      <nav className="deskNav" aria-label="Workspace">
+        {pages.map(([path, label, Icon]) => (
+          <a
+            key={path}
+            href={path}
+            aria-current={label === view ? "page" : undefined}
+          >
+            <Icon />
+            {label}
+          </a>
+        ))}
+      </nav>
+      <AnimatedContent key={hash}>
+        {hash === "#/settings/network" ? (
+          <Network />
+        ) : view === "Team" ? (
+          <TeamReview />
+        ) : view === "Portfolio" ? (
+          <Portfolio
+            initialAddress={portfolioAddress(hash) || account?.address}
+          />
+        ) : view === "Settings" ? (
+          <Preferences
+            account={account}
+            config={config}
+            compact={compact}
+            setCompact={setCompact}
+          />
+        ) : (
+          <Records
+            view={view}
+            key={String(account?.address) + revision}
+            config={config}
+            wallet={account?.address}
+          />
+        )}
+      </AnimatedContent>
+    </div>
+  );
+}

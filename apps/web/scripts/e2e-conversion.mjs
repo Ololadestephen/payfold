@@ -104,6 +104,8 @@ try {
   });
   await page.addInitScript(() => {
     window.ethereum = {
+      on() {},
+      removeListener() {},
       request: async (request) => {
         const result = await window.conversionWallet(request);
         if (result.declined)

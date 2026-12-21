@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
-import { WalletPicker } from "../src/wallet";
+import { WalletPicker } from "../src/dashboard/wallet";
 import { localAccount } from "../src/account";
 import { config } from "./localFixture";
 import { installDialogShim } from "./dom";

@@ -5,10 +5,10 @@ import {
   injected,
   localAccount,
   type Account,
-} from "./account";
-import { Modal, short } from "./ui";
-import type { Config } from "./network/protocol";
-import { explain } from "./errors";
+} from "../account";
+import { Modal, short } from "../ui";
+import type { Config } from "../network/protocol";
+import { explain } from "../errors";
 export function WalletPicker({
   config,
   account,

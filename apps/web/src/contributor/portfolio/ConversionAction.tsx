@@ -1,3 +1,4 @@
+import { usePortfolioWallet } from "./WalletContext";
 import { usePortfolioAction } from "./controls/usePortfolioAction";
 import { useEffect, useState, type FormEvent } from "react";
 import { isAddressEqual, isHash, zeroHash, type Address, type Hex } from "viem";
@@ -12,7 +13,7 @@ import {
 } from "../../network/conversionRoute";
 import { loadConfig, type Config } from "../../network/local";
 import { CopyValue, Modal, date } from "../../ui";
-import { WalletPicker } from "../../wallet";
+import { WalletPicker } from "../../dashboard/wallet";
 import {
   discardQueuedConversion,
   pendingConversion,
@@ -112,9 +113,15 @@ export function ConversionAction({
 }) {
   const [config, setConfig] = useState<Config>();
   const [shares, setShares] = useState("0.04");
-  const [account, setAccount] = useState<Account>();
+  const { account, setAccount } = usePortfolioWallet();
+  const signer =
+    account && !account.local && isAddressEqual(account.address, holder)
+      ? account
+      : undefined;
   const [state, setState] = useState<ConversionState>();
-  const [dialog, setDialog] = useState<ConversionReview | "wallet">();
+  const [dialog, setDialog] = useState<
+    { review: ConversionReview; account: Account } | "wallet"
+  >();
   const { busy, error, setError, run } = usePortfolioAction();
   const [{ entry, receipt, queued, cleared }, setProgress] = useState<Progress>(
     {},
@@ -144,6 +151,7 @@ export function ConversionAction({
   const local = config;
 
   function prepare(revoke?: "token" | "router") {
+    if (!signer) return;
     setProgress({});
     void run(async () => {
       const current = await reviewConversion(
@@ -153,7 +161,7 @@ export function ConversionAction({
         { revoke },
       );
       setState(current.state);
-      setDialog(current);
+      setDialog({ account: signer, review: current });
     });
   }
 
@@ -179,11 +187,12 @@ export function ConversionAction({
   }
 
   function sign() {
-    if (!dialog || dialog === "wallet" || !account) return;
+    if (!dialog || dialog === "wallet" || !signer || signer !== dialog.account)
+      return;
     setDialog(undefined);
     void run(async () => {
       try {
-        await submitConversion(local, account, holder, dialog);
+        await submitConversion(local, signer, holder, dialog.review);
       } finally {
         setProgress({ entry: pendingConversion(local, holder) });
       }
@@ -230,16 +239,24 @@ export function ConversionAction({
       )}
       {!entry && (
         <>
-          <button
-            className="outline"
-            disabled={busy}
-            onClick={() => setDialog("wallet")}
-          >
-            {account ? "Manage conversion wallet" : "Connect browser wallet"}
-          </button>
-          {account && (
+          {!account && (
+            <button
+              className="outline"
+              disabled={busy}
+              onClick={() => setDialog("wallet")}
+            >
+              Connect browser wallet
+            </button>
+          )}
+          {account && !signer && (
+            <p className="hint">
+              Disconnect your current wallet and connect the browser wallet that
+              holds these shares to convert them.
+            </p>
+          )}
+          {signer && (
             <>
-              <p className="wallet-address">{account.address}</p>
+              <p className="wallet-address">{signer.address}</p>
               <form
                 className="redemptionForm"
                 onSubmit={(event) => {
@@ -284,10 +301,9 @@ export function ConversionAction({
           )}
         </>
       )}
-      {dialog === "wallet" && (
+      {dialog === "wallet" && !account && (
         <WalletPicker
           browserOnly
-          account={account}
           config={local}
           close={() => setDialog(undefined)}
           onChange={(selected) => {
@@ -301,9 +317,9 @@ export function ConversionAction({
           }}
         />
       )}
-      {dialog && dialog !== "wallet" && (
+      {dialog && dialog !== "wallet" && dialog.account === signer && (
         <Review
-          review={dialog}
+          review={dialog.review}
           holder={holder}
           close={() => setDialog(undefined)}
           sign={sign}

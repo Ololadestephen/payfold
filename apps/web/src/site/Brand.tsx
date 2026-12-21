@@ -1,4 +1,4 @@
-import logo from "./assets/fold.svg";
+import logo from "../assets/fold.svg";
 export function Brand() {
   return (
     <a href="/" className="brand" aria-label="Payfold home">

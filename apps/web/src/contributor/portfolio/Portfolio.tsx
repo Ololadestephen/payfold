@@ -101,6 +101,18 @@ export function Portfolio({
   const [invalid, setInvalid] = useState(
     !!initialAddress && !checkedAddress(initialAddress),
   );
+  const [previousAddress, setPreviousAddress] = useState(initialAddress);
+  if (initialAddress !== previousAddress) {
+    setPreviousAddress(initialAddress);
+    const holder = checkedAddress(initialAddress);
+    // A picker opened from a pasted portfolio can connect its holder.
+    // Keep that same snapshot mounted through the pending review.
+    if (!holder || holder !== query?.holder) {
+      setInput(initialAddress);
+      setInvalid(!!initialAddress && !holder);
+      setQuery(holder ? { holder } : undefined);
+    }
+  }
   const current = result?.query === query ? result : undefined;
 
   useEffect(() => {

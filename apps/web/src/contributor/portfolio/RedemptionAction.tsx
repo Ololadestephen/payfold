@@ -1,3 +1,4 @@
+import { usePortfolioWallet } from "./WalletContext";
 import { usePortfolioAction } from "./controls/usePortfolioAction";
 import { Fragment, useState, type FormEvent } from "react";
 import { isAddressEqual, isHash, zeroHash, type Hex } from "viem";
@@ -6,7 +7,7 @@ import { display } from "../../amounts";
 import { client, loadConfig, type Config } from "../../network/local";
 import { assets } from "../../network/montra";
 import { CopyValue, Delivery, Modal } from "../../ui";
-import { WalletPicker } from "../../wallet";
+import { WalletPicker } from "../../dashboard/wallet";
 import type { PortfolioSnapshot } from "./readPortfolio";
 import { verifyRedemption, type RedemptionTerms } from "./redemption";
 import {
@@ -63,8 +64,8 @@ export function RedemptionAction({
 }) {
   const { holder } = snapshot;
   const [config, setConfig] = useState<Config>();
-  const [account, setAccount] = useState<Account>();
-  const [dialog, setDialog] = useState<"wallet" | "review">();
+  const { account, setAccount } = usePortfolioWallet();
+  const [dialog, setDialog] = useState<"wallet" | Account>();
   const [attempt, setAttempt] = useState<RedemptionAttempt>();
   const [receipt, setReceipt] = useState<{
     request: RedemptionAttempt & { hash: Hex };
@@ -110,13 +111,25 @@ export function RedemptionAction({
       setConfig(local);
       const saved = readRedemption(local, holder);
       if (saved) await reconcile(local, saved);
-      else if (terms) setDialog("wallet");
-      else setError("No pending redemption for this wallet.");
+      else if (terms) {
+        if (account && !isAddressEqual(account.address, holder))
+          throw Error(
+            "Disconnect your current wallet and connect the wallet that holds these Compute shares.",
+          );
+        setDialog(account ?? "wallet");
+      } else setError("No pending redemption for this wallet.");
     });
   }
 
   function sign() {
-    if (!config || !account || !terms) return;
+    if (
+      !config ||
+      !account ||
+      !terms ||
+      dialog !== account ||
+      !isAddressEqual(account.address, terms.holder)
+    )
+      return;
     setDialog(undefined);
     void run(async () => {
       if (
@@ -137,7 +150,7 @@ export function RedemptionAction({
           {terms ? "Review redemption" : "Check previous redemption"}
         </button>
       )}
-      {dialog === "wallet" && config && (
+      {dialog === "wallet" && !account && config && (
         <WalletPicker
           config={config}
           close={() => setDialog(undefined)}
@@ -148,11 +161,11 @@ export function RedemptionAction({
               return;
             }
             setAccount(selected);
-            setDialog(selected ? "review" : undefined);
+            setDialog(selected);
           }}
         />
       )}
-      {dialog === "review" && terms && (
+      {account && dialog === account && terms && (
         <Review
           terms={terms}
           close={() => setDialog(undefined)}

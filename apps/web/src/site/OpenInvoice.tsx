@@ -31,7 +31,7 @@ function validate(value: string, report: (message: string) => void) {
   }
 }
 
-function InvoiceLookup() {
+export function InvoiceLookup() {
   const [value, setValue] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);

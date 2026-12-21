@@ -1,20 +1,14 @@
 import { useRef, useState } from "react";
 import { Plus, Menu, X, Layers, Link2, BadgeCheck, Server } from "lucide-react";
 import { MONTRA_SECURITY_DOCS } from "../ui";
-import { Brand } from "../Brand";
+import { Brand } from "./Brand";
 import { Calculator } from "./Calculator";
 import { usePayout } from "./usePayout";
 import { Confidence, ForTeams } from "./Confidence";
 import { InvoiceFolder } from "./InvoiceFolder";
 import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
-import { Portfolio } from "../contributor/portfolio/Portfolio";
-import {
-  isPortfolioRoute,
-  portfolioAddress,
-  portfolioLink,
-} from "../contributor/portfolio/routes";
-import { TeamReview } from "../team/TeamReview";
+import { portfolioLink } from "../contributor/portfolio/routes";
 import { Basket, Network } from "./Network";
 import "./site.css";
 import "./sections.css";
@@ -43,7 +37,7 @@ function Header({ hash }: { hash: string }) {
     >
       <nav aria-label="Main" className="wrap">
         <Brand />
-        <a className="go" href="/#/app">
+        <a className="go" href="/#/dashboard">
           Launch app
         </a>
         <button
@@ -264,8 +258,6 @@ const titles: Record<string, string> = {
 };
 
 function Page({ page }: { page: string }) {
-  if (isPortfolioRoute(page))
-    return <Portfolio initialAddress={portfolioAddress(page)} />;
   switch (page) {
     case "#/":
       return <Home />;
@@ -273,8 +265,6 @@ function Page({ page }: { page: string }) {
       return <Guide />;
     case "#/for-teams":
       return <ForTeams page />;
-    case "#/team":
-      return <TeamReview />;
     case "#/open":
       return <OpenInvoice />;
     case "#/network":
@@ -308,11 +298,9 @@ function Page({ page }: { page: string }) {
 export function Site({ hash }: { hash: string }) {
   const page = location.pathname === "/" ? hash || "#/" : "#/missing";
   const invitation = page.match(/^#\/invite\/([a-f0-9]{64})$/);
-  const title = isPortfolioRoute(page)
-    ? "Wallet portfolio"
-    : invitation
-      ? "Contributor invitation"
-      : (titles[page] ?? "Page unavailable");
+  const title = invitation
+    ? "Contributor invitation"
+    : (titles[page] ?? "Page unavailable");
   return (
     <div className="site">
       <title>{title + " | Payfold"}</title>
