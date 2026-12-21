@@ -40,35 +40,53 @@ export function readPrice(payload: unknown, now: number): Price {
   if (typeof block === "number" && Number.isSafeInteger(block) && block > 0)
     price.block = block;
   if (Array.isArray(recipe))
-    price.unitPrices = assets.map((asset) => {
-      const entries = recipe.filter(
-        (row) =>
-          typeof row?.address === "string" &&
-          row.address.toLowerCase() === asset.address.toLowerCase(),
-      );
-      if (entries.length !== 1) return;
-      const row = entries[0];
-      if (
-        row.symbol !== asset.symbol ||
-        row.decimals !== asset.decimals ||
-        row.trusted !== true ||
-        row.blocked ||
-        row.usdBasis !== "elysium" ||
-        !validTimestamp(row.usdAt) ||
-        row.usdAt < price.expires - maxPriceAge ||
-        row.usdAt > price.at ||
-        typeof row.usd !== "number" ||
-        !Number.isFinite(row.usd) ||
-        row.usd <= 0
-      )
-        return;
-      try {
-        return amount(String(row.usd));
-      } catch {
-        return undefined;
-      }
-    });
+    price.unitPrices = assets.map((asset) =>
+      constituentPrice(recipe, asset, price),
+    );
   return price;
+}
+
+function constituentPrice(
+  recipe: unknown[],
+  asset: (typeof assets)[number],
+  price: Price,
+) {
+  const matches = recipe.filter((item): item is Record<string, unknown> => {
+    if (!item || typeof item !== "object" || !("address" in item)) return false;
+    return (
+      typeof item.address === "string" &&
+      item.address.toLowerCase() === asset.address.toLowerCase()
+    );
+  });
+  return matches.length === 1
+    ? trustedUnitPrice(matches[0], asset, price)
+    : undefined;
+}
+
+function trustedUnitPrice(
+  row: Record<string, unknown>,
+  asset: (typeof assets)[number],
+  price: Price,
+) {
+  if (
+    row.symbol !== asset.symbol ||
+    row.decimals !== asset.decimals ||
+    row.trusted !== true ||
+    row.blocked ||
+    row.usdBasis !== "elysium" ||
+    !validTimestamp(row.usdAt) ||
+    row.usdAt < price.expires - maxPriceAge ||
+    row.usdAt > price.at ||
+    typeof row.usd !== "number" ||
+    !Number.isFinite(row.usd) ||
+    row.usd <= 0
+  )
+    return;
+  try {
+    return amount(String(row.usd));
+  } catch {
+    return undefined;
+  }
 }
 
 function parseQuote(value: Record<string, unknown>, now: number): Price {
