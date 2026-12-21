@@ -58,6 +58,24 @@
     padding-block: var(--s5) var(--s7);
     max-width: 560px;
   }
+  .incoming {
+    top: calc(var(--s5) + 13vw);
+    left: 73%;
+    width: min(72%, 320px);
+  }
+  .outgoing {
+    width: 180px;
+    left: 0;
+    bottom: -8px;
+  }
+  .flightPath {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1;
+    stroke-dasharray: 3 5;
+  }
+  .paperEdge {
+    height: var(--s7);
+  }
   .intro h1 {
     font-size: clamp(2rem, 11.5vw, 4.75rem);
   }

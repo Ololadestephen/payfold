@@ -165,3 +165,59 @@
     order: 1;
   }
 }
+
+.heroScene {
+  position: relative;
+  isolation: isolate;
+}
+.paperSky {
+  --wing: #b6caff;
+  --crease: #7692ed;
+  --fold-shadow: #506ac7;
+  --wing-tip: #96afff;
+  --paper: #e4ecff;
+  --paper-shadow: #d4e1ff;
+  --paper-crease: #dee8fc;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.paperSky svg {
+  position: absolute;
+  overflow: visible;
+}
+.paperEdge {
+  width: 100%;
+  height: min(14%, 9vw);
+  bottom: 0;
+}
+.outgoing {
+  width: min(46%, 610px);
+  bottom: 0;
+  right: 54%;
+}
+.incoming {
+  width: min(36%, 425px);
+  right: 0;
+  top: 0;
+}
+.flightPath {
+  stroke: var(--crease);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 7;
+  stroke-linecap: round;
+  fill: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paperPlane {
+    transition: transform 320ms ease;
+  }
+  .heroScene:has(
+      .folder-stage:is(:hover, :focus-visible, [aria-expanded="true"])
+    )
+    .paperPlane {
+    transform: translate(10px, -6px);
+  }
+}

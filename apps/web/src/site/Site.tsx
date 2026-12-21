@@ -67,31 +67,84 @@ function Header({ hash }: { hash: string }) {
   );
 }
 
+function PaperPlane() {
+  return (
+    <g className="paperPlane">
+      <path fill="var(--wing)" d="M0 29 104 0 37 48Z" />
+      <path fill="var(--crease)" d="M37 48 104 0 43 77Z" />
+      <path fill="var(--fold-shadow)" d="M43 77 51 52 70 57Z" />
+      <path fill="var(--wing-tip)" d="M46 51 104 0 76 72Z" />
+      <path fill="var(--surface)" d="M46 51 104 0 50 51 76 72Z" />
+    </g>
+  );
+}
+
+function PaperSky() {
+  return (
+    <div className="paperSky" aria-hidden="true">
+      <svg
+        className="paperEdge"
+        viewBox="0 0 1440 140"
+        preserveAspectRatio="none"
+      >
+        <path fill="var(--paper)" d="M0 10 490 140H0ZM1440 0 880 140H1440Z" />
+        <path
+          fill="var(--paper-shadow)"
+          d="M0 10 242 112 490 140ZM1440 0 1200 112 880 140Z"
+        />
+        <path fill="var(--tint)" d="M0 75 605 140H0ZM1440 78 690 140H1440Z" />
+        <path
+          fill="var(--paper-crease)"
+          d="M0 75 155 140H0ZM1440 78 1250 140H1440Z"
+        />
+      </svg>
+      <svg className="outgoing" viewBox="0 0 600 180">
+        <path
+          className="flightPath"
+          d="M-2000 90H0C96 90 150 175 294 138C375 117 347 75 311 96C268 121 355 218 491 82"
+        />
+        <g transform="translate(478 15) rotate(-7 52 38)">
+          <PaperPlane />
+        </g>
+      </svg>
+      <svg className="incoming" viewBox="0 0 550 180">
+        <path className="flightPath" d="M560 38C409 6 355 224 81 65" />
+        <g transform="translate(85 15) scale(-.64 .64) rotate(-9 52 38)">
+          <PaperPlane />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 function Home() {
   const payout = usePayout();
   return (
     <>
-      <section className="intro wrap">
-        <div className="introText">
-          <h1>
-            Pay your team <br />
-            in <em>portfolios.</em>
-          </h1>
-          <p>
-            Pay contributors with Montra Composites. They can keep Compute
-            shares, receive the four assets inside, or swap their shares for
-            USDC after payment.
-          </p>
-          <a className="action" href="/#/create">
-            <Plus />
-            Create invoice
-          </a>
-          <a className="networkNote" href="/#/network">
-            <Server />
-            Local Elysium fork, test funds only
-          </a>
+      <section className="heroScene">
+        <PaperSky />
+        <div className="intro wrap">
+          <div className="introText">
+            <h1>
+              Pay your team <br />
+              in <em>portfolios.</em>
+            </h1>
+            <p>
+              Pay contributors with Montra Composites. They can keep Compute
+              shares, receive the four assets inside, or swap their shares for
+              USDC after payment.
+            </p>
+            <a className="action" href="/#/create">
+              <Plus />
+              Create invoice
+            </a>
+            <a className="networkNote" href="/#/network">
+              <Server />
+              Local Elysium fork, test funds only
+            </a>
+          </div>
+          <InvoiceFolder payout={payout} />
         </div>
-        <InvoiceFolder payout={payout} />
       </section>
       <Calculator payout={payout} />
       <section className="walkthrough wrap">
