@@ -8,28 +8,46 @@ import {
   maxUint256,
   zeroAddress,
   zeroHash,
+  defineChain,
   type Address,
   type Hex,
 } from "viem";
 import { foundry } from "viem/chains";
+import development from "./development.json";
 
 export type Config = {
   address: Address;
   codeHash: Hex;
-  recipient: Address;
-  payer: Address;
+  recipient?: Address;
+  payer?: Address;
   invoiceId: string;
   deploymentBlockHash: Hex;
   deploymentBlock: string;
 };
-export const LOCAL_CHAIN_ID = foundry.id;
-export const LOCAL_RPC_URL = "http://127.0.0.1:8547";
+export const SANDBOX = import.meta.env.MODE === "sandbox";
+const { sandbox } = development;
+const sandboxBase = sandbox.gatewayOrigin;
+export const LOCAL_CHAIN_ID = SANDBOX ? sandbox.chainId : foundry.id;
+export const LOCAL_RPC_URL = SANDBOX
+  ? `${sandboxBase}/rpc`
+  : development.localRpc;
+export const NETWORK_NAME = SANDBOX
+  ? `Payfold sandbox (${LOCAL_CHAIN_ID})`
+  : "local Anvil (31337)";
+const chain = SANDBOX
+  ? defineChain({
+      id: sandbox.chainId,
+      name: "Payfold sandbox",
+      nativeCurrency: { name: "Test HYPE", symbol: "HYPE", decimals: 18 },
+      rpcUrls: { default: { http: [LOCAL_RPC_URL] } },
+    })
+  : foundry;
 
 export const client = createPublicClient({
-  chain: foundry,
+  chain,
   cacheTime: 0,
   transport: http(LOCAL_RPC_URL, {
-    batch: true,
+    batch: SANDBOX ? { batchSize: 16 } : true,
     retryCount: 0,
     fetchOptions: { redirect: "error" },
   }),
@@ -63,7 +81,10 @@ function localAddress(value: unknown): Address {
 }
 
 export async function loadConfig(): Promise<Config> {
-  const response = await fetch("/local.json", { cache: "no-store" });
+  const response = await fetch(
+    SANDBOX ? `${sandboxBase}/sandbox.json` : "/local.json",
+    { cache: "no-store" },
+  );
   requireCheck(
     response.ok &&
       response.headers.get("content-type")?.includes("application/json"),
@@ -85,21 +106,21 @@ export async function loadConfig(): Promise<Config> {
     "Invalid fork identifiers.",
   );
   const address = localAddress(data.address);
+  const config: Config = {
+    address,
+    codeHash: data.codeHash,
+    invoiceId: data.invoiceId,
+    deploymentBlockHash,
+    deploymentBlock: data.deploymentBlock,
+  };
+  if (SANDBOX) return config;
   const recipient = localAddress(data.recipient);
   const payer = localAddress(data.payer);
   requireCheck(
     new Set([address, recipient, payer]).size === 3,
     "Invalid local accounts.",
   );
-  return {
-    address,
-    codeHash: data.codeHash,
-    recipient,
-    payer,
-    invoiceId: data.invoiceId,
-    deploymentBlockHash,
-    deploymentBlock: data.deploymentBlock,
-  };
+  return { ...config, recipient, payer };
 }
 
 export async function checkCode(

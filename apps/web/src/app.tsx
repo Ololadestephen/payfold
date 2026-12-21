@@ -2,6 +2,7 @@ import { lazy, Suspense, useSyncExternalStore } from "react";
 import { MarketPrice } from "./MarketPrice";
 import { Site } from "./site/Site";
 import { isPortfolioRoute } from "./contributor/portfolio/routes";
+import { SandboxBanner } from "./ui";
 const LocalApp = lazy(() => import("./dashboard/LocalApp"));
 function subscribeToRoute(change: () => void) {
   function navigate() {
@@ -12,7 +13,7 @@ function subscribeToRoute(change: () => void) {
   return () => window.removeEventListener("hashchange", navigate);
 }
 
-export function App() {
+function RoutedPage() {
   const hash = useSyncExternalStore(subscribeToRoute, () => location.hash);
   if (
     location.pathname === "/" &&
@@ -40,4 +41,13 @@ export function App() {
     location.pathname === "/" &&
     (!hash || hash === "#/" || hash.startsWith("#/invite/"));
   return priced ? <MarketPrice>{site}</MarketPrice> : site;
+}
+
+export function App() {
+  return (
+    <>
+      <SandboxBanner />
+      <RoutedPage />
+    </>
+  );
 }

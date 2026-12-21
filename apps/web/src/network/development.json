@@ -1,0 +1,9 @@
+{
+  "localRpc": "http://127.0.0.1:8547",
+  "sandbox": {
+    "chainId": 420031337,
+    "webPort": 5174,
+    "gatewayOrigin": "http://127.0.0.1:8657",
+    "nodePort": 8658
+  }
+}

@@ -16,7 +16,7 @@ import {
 import { Network } from "../site/Network";
 import { Portfolio } from "../contributor/portfolio/Portfolio";
 import { TeamReview } from "../team/TeamReview";
-import type { Config } from "../network/local";
+import { NETWORK_NAME, SANDBOX, type Config } from "../network/local";
 import { CopyValue } from "../ui";
 import { Records } from "./Records";
 import { AnimatedContent } from "./Motion";
@@ -103,10 +103,10 @@ function Preferences({
         <p role="status">{note}</p>
       </section>
       <section>
-        <h2>Local Elysium fork</h2>
+        <h2>{SANDBOX ? "Payfold sandbox" : "Local Elysium fork"}</h2>
         <p>
-          Anvil 31337 uses test funds. Invoice links belong to this session. The
-          current Payfold contract is
+          {SANDBOX ? NETWORK_NAME : "Anvil 31337"} uses test funds. Invoice
+          links belong to this session. The current Payfold contract is
         </p>
         <CopyValue full label="Payfold contract" value={config.address} />
         <div>

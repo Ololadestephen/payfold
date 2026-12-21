@@ -23,6 +23,7 @@ import { amount, basisPoints, minimum, display } from "../amounts";
 import { simulate, type Terms } from "../settlement/transactions";
 import { CopyValue, Delivery, date } from "../ui";
 import { explain } from "../network/errors";
+import { SANDBOX } from "../network/local";
 import type { Account } from "../account";
 import type { Session } from "../settlement/session";
 import { invoiceLink } from "../links";
@@ -255,8 +256,9 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
       <DraftSteps reviewing={!!review} />
       {payout?.convert && mode === 0 && (
         <p className="notice">
-          This invoice pays Compute. After settlement, review a separate USDC
-          swap in Portfolio.
+          {SANDBOX
+            ? "This invoice pays Compute. USDC swaps are available as quotes in the sandbox."
+            : "This invoice pays Compute. After settlement, review a separate USDC swap in Portfolio."}
         </p>
       )}
       {account && (

@@ -10,6 +10,7 @@ import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
 import { portfolioLink } from "../contributor/portfolio/routes";
 import { Basket, Network } from "./Network";
+import { LOCAL_CHAIN_ID, SANDBOX } from "../network/local";
 import "./site.css";
 import "./sections.css";
 import "./responsive.css";
@@ -140,7 +141,9 @@ function Home() {
             </a>
             <a className="networkNote" href="/#/network">
               <Server />
-              Local Elysium fork, test funds only
+              {SANDBOX
+                ? "Payfold sandbox, test funds only"
+                : "Local Elysium fork, test funds only"}
             </a>
           </div>
           <InvoiceFolder payout={payout} />
@@ -243,7 +246,7 @@ const questions = [
   ],
   [
     "Can I send real funds here?",
-    "Payfold currently runs on a local fork of Elysium. Your wallet signs transactions on chain 31337 using test balances. Both parties need access to the same fork.",
+    `Payfold runs on an isolated fork of Elysium. Your wallet signs transactions on chain ${LOCAL_CHAIN_ID} using test balances. Both parties need access to the same fork.`,
   ],
 ];
 

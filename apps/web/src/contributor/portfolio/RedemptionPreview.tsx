@@ -2,6 +2,7 @@ import { ToleranceField } from "./controls/ToleranceField";
 import { useState, type FormEvent } from "react";
 import { amount, basisPoints, display, minimum } from "../../amounts";
 import { explain } from "../../network/errors";
+import { SANDBOX } from "../../network/local";
 import { UsdEstimate } from "../../MarketPrice";
 import { RedemptionAction } from "./RedemptionAction";
 import { Delivery } from "../../ui";
@@ -95,11 +96,13 @@ export function RedemptionPreview({
             portfolio’s checked block. Check the portfolio again for newer
             balances.
           </p>
-          <RedemptionAction
-            key={tolerance}
-            snapshot={snapshot}
-            terms={{ holder: snapshot.holder, shares: result.shares, floors }}
-          />
+          {!SANDBOX && (
+            <RedemptionAction
+              key={tolerance}
+              snapshot={snapshot}
+              terms={{ holder: snapshot.holder, shares: result.shares, floors }}
+            />
+          )}
         </div>
       )}
     </section>

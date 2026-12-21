@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { loadConfig, type Config } from "../network/protocol";
+import { SANDBOX } from "../network/local";
 import { invoiceLink, routeFor } from "../links";
 import { useInvoice } from "../invoice/read";
 import { explain } from "../network/errors";
@@ -103,7 +104,9 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
       <main className={view ? "deskMain" : undefined}>
         <a className="network" href="#/settings/network">
           <Server size={16} />
-          Local Elysium fork, test funds only
+          {SANDBOX
+            ? "Payfold sandbox, test funds only"
+            : "Local Elysium fork, test funds only"}
         </a>
         {picker && (
           <WalletPicker

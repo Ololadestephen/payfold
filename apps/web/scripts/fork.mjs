@@ -18,6 +18,7 @@ import {
   numberToHex,
   parseAbi,
   parseEther,
+  toFunctionSelector,
   toHex,
   zeroAddress,
 } from "viem";
@@ -25,19 +26,28 @@ import {
   conversionPin,
   conversionPinHash,
 } from "../src/network/conversionRoute.ts";
+import development from "../src/network/development.json" with { type: "json" };
+import { createSandboxGateway } from "./sandbox/gateway.mjs";
 
+const { sandbox } = development;
 const source = "https://rpc.elysium.kinetiq.xyz";
-const origin = "http://127.0.0.1:5173";
-const port = 8547;
+const [mode, ...addresses] = process.argv.slice(2);
+const shared = mode === "--sandbox";
+const origin = `http://127.0.0.1:${shared ? sandbox.webPort : 5173}`;
+const port = shared ? sandbox.nodePort : 8547;
+const gatewayPort = Number(new URL(sandbox.gatewayOrigin).port);
 const localRpc = `http://127.0.0.1:${port}`;
-const chainId = 31337;
-const [mode, browserAddress, ...extra] = process.argv.slice(2);
+const chainId = shared ? sandbox.chainId : 31337;
 assert(
-  (mode === undefined || mode === "--conversion") &&
-    extra.length === 0 &&
-    (!browserAddress ||
-      (isAddress(browserAddress) && browserAddress !== zeroAddress)),
-  "Usage: npm run fork -- [--conversion [disposable wallet address]]",
+  (mode === undefined ||
+    (mode === "--conversion" && addresses.length <= 1) ||
+    (shared && addresses.length === 2)) &&
+    addresses.every(
+      (value) => isAddress(value) && getAddress(value) !== zeroAddress,
+    ) &&
+    new Set(addresses.map((value) => value.toLowerCase())).size ===
+      addresses.length,
+  "Usage: npm run fork -- [--conversion [wallet] | --sandbox <recipient wallet> <payer wallet>]",
 );
 const pin = mode === "--conversion" ? conversionPin : 28273272n;
 const pinHash =
@@ -58,11 +68,16 @@ const local = createPublicClient({
   cacheTime: 0,
 });
 
+async function checkPort(target) {
+  const probe = createServer().listen(target, "127.0.0.1");
+  await once(probe, "listening");
+  await new Promise((resolve) => probe.close(resolve));
+}
+
 async function verifyInputs() {
   // Do not seed an existing node, even an existing Anvil session.
-  const probe = createServer().listen(port, "127.0.0.1");
-  await once(probe, "listening");
-  probe.close();
+  await checkPort(port);
+  if (shared) await checkPort(gatewayPort);
   execFileSync("bash", ["test/artifact_test.sh"], {
     cwd: contracts,
     stdio: "inherit",
@@ -215,15 +230,16 @@ async function initialize({ abi, bytecode }) {
   // Fresh addresses keep links distinct across local resets. No private keys are created.
   const recipient = getAddress(toHex(randomBytes(20)));
   const payer = getAddress(toHex(randomBytes(20)));
-  for (const account of [recipient, payer]) {
+  for (const account of shared ? [recipient] : [recipient, payer]) {
     await write("anvil_impersonateAccount", account);
     await write("anvil_setBalance", account, numberToHex(parseEther("100")));
   }
-  await fundPayer(payer);
-  if (browserAddress) {
-    const browser = getAddress(browserAddress);
+  if (!shared) await fundPayer(payer);
+  for (const [i, address] of addresses.entries()) {
+    const browser = getAddress(address);
     await write("anvil_setBalance", browser, numberToHex(parseEther("1")));
-    await fundPayer(browser, parseEther("0.08"));
+    if (!shared || i === 1)
+      await fundPayer(browser, parseEther(shared ? "0.5" : "0.08"));
   }
   const deployment = await send(
     recipient,
@@ -238,15 +254,18 @@ async function initialize({ abi, bytecode }) {
   const runtime = await local.getCode({ address });
   assert.ok(runtime && runtime !== "0x", "Settlement code unavailable");
   const invoiceId = await seedInvoice(address, abi, recipient);
-  const config = {
+  const deploymentConfig = {
     address: getAddress(address),
     codeHash: keccak256(runtime),
-    recipient,
-    payer,
     invoiceId,
     deploymentBlockHash: deployment.blockHash,
     deploymentBlock: deployment.blockNumber.toString(),
   };
+  if (shared) {
+    await write("anvil_stopImpersonatingAccount", recipient);
+    return deploymentConfig;
+  }
+  const config = { ...deploymentConfig, recipient, payer };
   await mkdir(publicDir, { recursive: true });
   const temporary = new URL("../node_modules/.local.json.tmp", publicDir);
   await writeFile(temporary, JSON.stringify(config, null, 2) + "\n");
@@ -257,6 +276,36 @@ async function initialize({ abi, bytecode }) {
   );
 }
 
+function startGateway(config) {
+  const entrypoints = new Set([
+    "createInvoice",
+    "pay",
+    "replaceInvoice",
+    "cancelInvoice",
+  ]);
+  const gateway = createSandboxGateway({
+    upstream: localRpc,
+    origin,
+    walletOrigin: process.env.PAYFOLD_SANDBOX_WALLET_ORIGIN,
+    port: gatewayPort,
+    manifest: config,
+    scope: {
+      chainId,
+      settlement: config.address,
+      compute,
+      selectors: new Set(
+        contract.abi
+          .filter(
+            (item) => item.type === "function" && entrypoints.has(item.name),
+          )
+          .map(toFunctionSelector),
+      ),
+      writes: process.env.PAYFOLD_SANDBOX_READ_ONLY !== "1",
+    },
+  });
+  return gateway.listen(gatewayPort, "127.0.0.1");
+}
+
 const contract = await verifyInputs();
 const node = spawn(
   "anvil",
@@ -265,8 +314,7 @@ const node = spawn(
     "127.0.0.1",
     "--port",
     String(port),
-    "--allow-origin",
-    origin,
+    ...(shared ? ["--no-cors"] : ["--allow-origin", origin]),
     "--accounts",
     "0",
     "--quiet",
@@ -289,12 +337,24 @@ const node = spawn(
 const stop = () => node.kill("SIGTERM");
 process.once("SIGINT", stop);
 process.once("SIGTERM", stop);
+const exited = once(node, "exit");
+let gateway;
 try {
   await once(node, "spawn");
   console.log(`Starting isolated Anvil fork on ${localRpc} at block ${pin}…`);
   await waitForFork(node);
-  await initialize(contract);
-  await once(node, "exit");
+  const config = await initialize(contract);
+  if (config) {
+    gateway = startGateway(config);
+    await once(gateway, "listening");
+    console.log(
+      `Sandbox ready on ${origin}. Wallet RPC ${sandbox.gatewayOrigin}/rpc, chain ${chainId}.`,
+      config,
+    );
+  }
+  await exited;
 } finally {
+  gateway?.closeAllConnections();
+  gateway?.close();
   stop();
 }

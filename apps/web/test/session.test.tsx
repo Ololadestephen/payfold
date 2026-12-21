@@ -23,7 +23,7 @@ const tx = vi.hoisted(() => ({
 }));
 vi.mock("../src/settlement/transactions", () => tx);
 
-const config: Config = {
+const config: Required<Config> = {
   address: "0x2222222222222222222222222222222222222222",
   recipient: "0x3333333333333333333333333333333333333333",
   payer: "0x4444444444444444444444444444444444444444",

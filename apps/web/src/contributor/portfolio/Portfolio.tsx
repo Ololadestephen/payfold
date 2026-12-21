@@ -3,6 +3,7 @@ import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { display } from "../../amounts";
 import { AssetValue, PriceSource, UsdEstimate } from "../../MarketPrice";
 import { assets } from "../../network/montra";
+import { SANDBOX } from "../../network/local";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
 import { ConversionPreview } from "./ConversionPreview";
 import { ConversionAction } from "./ConversionAction";
@@ -184,17 +185,25 @@ export function Portfolio({
       {current?.data && (
         <>
           <Holdings data={current.data} />
-          <RedemptionAction snapshot={current.data} />
+          {!SANDBOX && <RedemptionAction snapshot={current.data} />}
           {current.data.shares > 0n && (
             <>
               <RedemptionPreview snapshot={current.data} />
               <ConversionPreview balance={current.data.shares} />
             </>
           )}
-          <ConversionAction
-            holder={current.data.holder}
-            block={current.data.block}
-          />
+          {!SANDBOX && (
+            <ConversionAction
+              holder={current.data.holder}
+              block={current.data.block}
+            />
+          )}
+          {SANDBOX && (
+            <p className="hint">
+              This sandbox supports invoice settlement. Portfolio previews are
+              read-only.
+            </p>
+          )}
         </>
       )}
     </article>

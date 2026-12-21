@@ -8,7 +8,16 @@ import {
 import { Copy, Link2, X, ChevronDown, Box } from "lucide-react";
 import endpoints from "./network/montra-endpoints.json";
 import { assets, compute, type Config } from "./network/protocol";
+import { NETWORK_NAME, SANDBOX } from "./network/local";
 import { display } from "./amounts";
+
+export function SandboxBanner() {
+  return SANDBOX ? (
+    <aside className="notice">
+      Payfold sandbox · Test funds only. Use a disposable wallet.
+    </aside>
+  ) : null;
+}
 
 export function short(text: string) {
   return text.slice(0, 6) + "…" + text.slice(-4);
@@ -245,7 +254,7 @@ export function Details({
       <div className="detailList">
         {children}
         <span>Network</span>
-        <strong>Local Elysium fork (31337)</strong>
+        <strong>{SANDBOX ? NETWORK_NAME : "Local Elysium fork (31337)"}</strong>
         <span>Settlement contract</span>
         <CopyValue value={config.address} full label="settlement contract" />
         <span>Compute</span>

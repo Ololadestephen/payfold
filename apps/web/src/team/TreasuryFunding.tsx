@@ -66,7 +66,7 @@ export function TreasuryFunding({
   config: Config;
   snapshot?: ReviewSnapshot;
 }) {
-  const [address, setAddress] = useState<string>(config.payer);
+  const [address, setAddress] = useState<string>(config.payer ?? "");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
     snapshot: ReviewSnapshot;

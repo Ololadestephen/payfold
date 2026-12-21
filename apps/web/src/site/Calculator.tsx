@@ -3,6 +3,7 @@ import { AssetValue, PriceSource, UsdEstimate } from "../MarketPrice";
 import { display, minimum } from "../amounts";
 import { openPayout, payoutChoices } from "../invoice/payoutDraft";
 import { assets } from "../network/montra";
+import { SANDBOX } from "../network/local";
 import { usdcDecimals } from "../network/conversionQuote";
 import { Coin, date } from "../ui";
 import type { Payout } from "./usePayout";
@@ -50,8 +51,9 @@ function Output({ payout }: { payout: Payout }) {
     return (
       <>
         <p>
-          Receive Compute first. A separate swap via HYPE needs a new quote and
-          signature after payment.
+          {SANDBOX
+            ? "The sandbox can settle the invoice in Compute and show a USDC swap quote."
+            : "Receive Compute first. A separate swap via HYPE needs a new quote and signature after payment."}
         </p>
         {swap ? (
           <>

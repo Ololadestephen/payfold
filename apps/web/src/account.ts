@@ -9,7 +9,12 @@ import {
   type Address,
 } from "viem";
 import { client, compute, type Config } from "./network/protocol";
-import { LOCAL_CHAIN_ID, LOCAL_RPC_URL } from "./network/local";
+import {
+  LOCAL_CHAIN_ID,
+  LOCAL_RPC_URL,
+  NETWORK_NAME,
+  SANDBOX,
+} from "./network/local";
 
 export type WalletRequests = Pick<EIP1193Provider, "request">;
 export type Account = { address: Address; name: string } & (
@@ -17,12 +22,7 @@ export type Account = { address: Address; name: string } & (
   | { local: false; provider: EIP1193Provider }
 );
 
-export function localAccount(
-  config: Config,
-  role: "payer" | "recipient",
-): Account {
-  const address = config[role];
-  // No signing keys. Anvil impersonates these two throwaway accounts on loopback.
+function localProvider(address: Address, config: Config): WalletRequests {
   const local = createWalletClient({
     transport: http(LOCAL_RPC_URL, {
       retryCount: 0,
@@ -58,11 +58,22 @@ export function localAccount(
       throw Error("Invalid local transaction.");
     return local.request(input, { retryCount: 0 });
   };
+  return { request: request as WalletRequests["request"] };
+}
+
+export function localAccount(
+  config: Config,
+  role: "payer" | "recipient",
+): Account {
+  const address = config[role];
+  if (SANDBOX || !address)
+    throw Error("Test roles are disabled in this session.");
+  // No signing keys. Anvil impersonates these two throwaway accounts on loopback.
   return {
     address,
     name: role === "payer" ? "Test payer" : "Test recipient",
     local: true,
-    provider: { request: request as WalletRequests["request"] },
+    provider: localProvider(address, config),
   };
 }
 
@@ -80,7 +91,7 @@ export async function connectBrowser(config: Config): Promise<Account> {
     );
   const chain = await provider.request({ method: "eth_chainId" });
   if (Number(chain) !== LOCAL_CHAIN_ID)
-    throw Error("Wrong network. Select local Anvil (31337) in your wallet.");
+    throw Error(`Wrong network. Select ${NETWORK_NAME} in your wallet.`);
   const block = await provider.request({
     method: "eth_getBlockByNumber",
     params: [`0x${BigInt(config.deploymentBlock).toString(16)}`, false],
