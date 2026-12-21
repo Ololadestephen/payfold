@@ -74,6 +74,8 @@ To redeem on the local fork, select **Review redemption**, choose the wallet hol
 
 From `apps/web`, run `npm run quote:compute-hype`. The command reads Montra’s registry and simulates four exact-input sales through its Uniswap v4 quoter at one checked Elysium mainnet block. It prints HYPE output and quote gas units for each size. Each sample starts from the same pool state. A wallet, token approval and transaction signature are unnecessary. Execution gas and live proceeds can differ.
 
+Run `npm run quote:compute-usdc` to sample the direct Compute → HYPE → canonical Elysium USDC path. It checks token decimals and both pool IDs, then compares the two-hop quote with the two single-pool simulations at the same block. At block 28,803,052, the route quoted 2.071886 USDC for 0.04 Compute before transaction gas. Router execution remains to be rehearsed.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.
