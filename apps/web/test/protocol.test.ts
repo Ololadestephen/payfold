@@ -77,6 +77,7 @@ function fixture(
   const block = {
     number: 105n,
     hash: hash(20),
+    timestamp: 1_800_000_000n,
     transactions: [hash(18), transactionHash],
   };
   const log: Log<bigint, number, false> = {
@@ -303,6 +304,9 @@ it("rechecks the original local head after reading settlement evidence", async (
   await expect(verifyReceipt(config, id, payment.invoice)).resolves.toEqual({
     hash: payment.evidence.receipt.transactionHash,
     amounts: floors,
+    blockHash: payment.evidence.block.hash,
+    timestamp: payment.evidence.block.timestamp,
+    logIndex: 7,
   });
   expect(client.getBlock).toHaveBeenLastCalledWith({ blockNumber: 106n });
 });

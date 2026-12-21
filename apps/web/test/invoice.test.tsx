@@ -75,7 +75,13 @@ describe("invoice card", () => {
         data={{
           invoice,
           block: 21n,
-          receipt: { hash: config.deploymentBlockHash, amounts: [100n] },
+          receipt: {
+            hash: config.deploymentBlockHash,
+            amounts: [100n],
+            blockHash: config.deploymentBlockHash,
+            timestamp: 1_800_000_000n,
+            logIndex: 0,
+          },
         }}
       />,
     );

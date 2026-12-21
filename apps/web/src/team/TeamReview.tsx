@@ -8,6 +8,7 @@ import {
   storedIds,
   type ReviewSnapshot,
 } from "./review";
+import { PayrollExport } from "./PayrollExport";
 import { InvoiceRow, ReviewTotals } from "./ReviewSummary";
 import "./team.css";
 
@@ -143,6 +144,9 @@ function ReviewList({ config }: { config: Config }) {
             </button>
           </div>
           <ReviewTotals current={current} snapshot={result?.snapshot} />
+          {current && result?.snapshot && (
+            <PayrollExport config={config} snapshot={result.snapshot} />
+          )}
           <ul className="teamRows" aria-label="Team invoices">
             {ids.map((id, index) => (
               <InvoiceRow

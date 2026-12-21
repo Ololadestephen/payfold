@@ -1,3 +1,4 @@
+import type { Hex } from "viem";
 import { invoiceLink, routeFor } from "../links";
 import {
   checkChain,
@@ -7,12 +8,19 @@ import {
   verifyReceipt,
   type Config,
   type Invoice,
+  type VerifiedReceipt,
 } from "../network/protocol";
 
 export const invoiceLimit = 12;
 
-type ReviewRow =
+export type ReviewRow =
   | { id: bigint; status: "Unavailable" }
+  | {
+      id: bigint;
+      invoice: Invoice;
+      status: "Verified payment";
+      receipt: VerifiedReceipt;
+    }
   | {
       id: bigint;
       invoice: Invoice;
@@ -21,7 +29,6 @@ type ReviewRow =
         | "Below minimum"
         | "Estimate unavailable"
         | "Receipt unverified"
-        | "Verified payment"
         | "Canceled"
         | "Replaced"
         | "Expired";
@@ -42,8 +49,8 @@ async function readRow(
   const { status, terms } = invoice;
   if (status === 1) {
     try {
-      await verifyReceipt(config, id, invoice);
-      return { id, invoice, status: "Verified payment" };
+      const receipt = await verifyReceipt(config, id, invoice);
+      return { id, invoice, status: "Verified payment", receipt };
     } catch {
       return { id, invoice, status: "Receipt unverified" };
     }
@@ -63,7 +70,11 @@ async function readRow(
   }
 }
 
-export type ReviewSnapshot = { block: bigint; rows: ReviewRow[] };
+export type ReviewSnapshot = {
+  block: bigint;
+  blockHash: Hex;
+  rows: ReviewRow[];
+};
 
 export async function reviewInvoices(
   config: Config,
@@ -76,7 +87,7 @@ export async function reviewInvoices(
     throw Error(
       "The review block changed. Refresh to check the invoices again.",
     );
-  return { block: number, rows };
+  return { block: number, blockHash: hash, rows };
 }
 
 export function summarizeRows(rows: readonly ReviewRow[]) {

@@ -68,6 +68,8 @@ Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice li
 
 The list is saved in this browser. Clearing it removes the saved links.
 
+Choose **Download verified payments CSV** after a paid invoice has been verified. The file covers verified payments in the current list and includes exact shares, delivered token quantities, UTC settlement time, block and transaction identifiers, and receipt links. It records the review block and rechecks its hash before download. Historical USD values appear as unavailable. Import address, hash and exact quantity columns as text to preserve precision in spreadsheet apps.
+
 ### Try a contributor invitation
 
 With the local fork and preview running, open a third terminal in `apps/web`.

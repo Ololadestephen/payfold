@@ -813,6 +813,18 @@ async function checkTeamReview(blockedLink) {
       .waitFor();
     await text(team, "Verified payment");
     await text(team, "0.02 Compute from " + payer.toLowerCase());
+    const downloaded = team.waitForEvent("download");
+    await button(team, "Download verified payments CSV").click();
+    const download = await downloaded;
+    assert.match(download.suggestedFilename(), /^payfold-payments-\d+\.csv$/);
+    const csv = await readFile(await download.path(), "utf8");
+    const rows = csv.trim().split("\r\n");
+    assert.equal(rows.length, 2);
+    assert.ok(
+      rows[1].includes('"0.02","20000000000000000","Compute shares","0.02"'),
+    );
+    assert.ok(rows[1].includes('"' + contributor.address + '"'));
+    assert.ok(rows[1].endsWith('"' + sharesLink + '"'));
     await button(team, "Clear list").click();
     await team.reload();
     await team.getByLabel("Invoice link").waitFor();

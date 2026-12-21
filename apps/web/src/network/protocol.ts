@@ -118,7 +118,7 @@ function paymentLog(logs: readonly Log[], emitter: Address, id: bigint) {
       log.logIndex >= 0,
     "Invalid settlement log.",
   );
-  return log;
+  return { ...log, logIndex: log.logIndex };
 }
 
 function checkDelivery(log: Log, invoice: Invoice) {
@@ -156,7 +156,13 @@ function encodedInvoice(result: Invoice) {
   return encodeFunctionResult({ abi, functionName: "getInvoice", result });
 }
 
-type VerifiedReceipt = { hash: Hex; amounts: readonly bigint[] };
+export type VerifiedReceipt = {
+  hash: Hex;
+  amounts: readonly bigint[];
+  blockHash: Hex;
+  timestamp: bigint;
+  logIndex: number;
+};
 
 // Local Anvil only: one canonical mined block. No cached transaction hash required.
 export async function verifyReceipt(
@@ -213,7 +219,13 @@ async function verifyReceiptEvidence(
     receipt,
     logs,
   });
-  return { hash, amounts };
+  return {
+    hash,
+    amounts,
+    blockHash: block.hash,
+    timestamp: block.timestamp,
+    logIndex: log.logIndex,
+  };
 }
 
 type Evidence = {
