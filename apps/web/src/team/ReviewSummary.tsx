@@ -23,8 +23,16 @@ export function InvoiceRow({
   const invoice = row && "invoice" in row ? row.invoice : undefined;
   return (
     <li>
-      <h3>Invoice #{id.toString()}</h3>
-      <p>{row?.status ?? (current ? "Unavailable" : "Checking")}</p>
+      <div className="row">
+        <h3>Invoice #{id.toString()}</h3>
+        <p
+          className={
+            row?.status === "Verified payment" ? "verifiedPayment" : undefined
+          }
+        >
+          {row?.status ?? (current ? "Unavailable" : "Checking")}
+        </p>
+      </div>
       {invoice && (
         <dl>
           <dt>Amount</dt>

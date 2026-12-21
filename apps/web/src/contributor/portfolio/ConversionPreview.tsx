@@ -1,3 +1,4 @@
+import { ToleranceField } from "./controls/ToleranceField";
 import { useState, type FormEvent } from "react";
 import { amount, basisPoints, display, minimum } from "../../amounts";
 import {
@@ -42,10 +43,10 @@ function ConversionResult({
           {display(minimum(out, basisPoints(tolerance)), decimals)} {symbol}
         </dd>
         <dt>Route</dt>
-        <dd>{toUsdc ? "Compute → HYPE → USDC" : "Compute → HYPE"}</dd>
+        <dd>{toUsdc ? "Compute to USDC via HYPE" : "Compute to HYPE"}</dd>
       </dl>
       <p className="hint">
-        Elysium mainnet block {block.toLocaleString("en-US")} ·{" "}
+        Elysium mainnet block {block.toLocaleString("en-US")} at{" "}
         {date(timestamp)}. Output includes pool fees. Network fees are separate.
       </p>
     </div>
@@ -143,17 +144,12 @@ export function ConversionPreview({ balance }: { balance: bigint }) {
           <option value="USDC">USDC</option>
           <option value="HYPE">HYPE</option>
         </select>
-        <label htmlFor="conversion-tolerance">Conversion tolerance</label>
-        <select
-          id="conversion-tolerance"
+        <ToleranceField
+          label="Conversion tolerance"
           value={tolerance}
-          onChange={(event) => setTolerance(event.target.value)}
-        >
-          <option value="0.5">0.5%</option>
-          <option value="1">1%</option>
-          <option value="2">2%</option>
-        </select>
-        <button className="action" disabled={busy}>
+          onChange={setTolerance}
+        />
+        <button className="outline" disabled={busy}>
           {busy ? "Checking market quote…" : "Check conversion quote"}
         </button>
         {error && <p role="alert">{error}</p>}

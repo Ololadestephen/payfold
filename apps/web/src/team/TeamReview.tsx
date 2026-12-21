@@ -78,8 +78,7 @@ function ReviewList({ config }: { config: Config }) {
     save(ids.filter((item) => item !== id));
   }
 
-  function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function checkLink() {
     const hash = invoiceHashFromUrl(value.trim());
     const route = hash && routeFor(config, hash);
     if (!route || route.page !== "invoice") {
@@ -94,13 +93,20 @@ function ReviewList({ config }: { config: Config }) {
       setMessage(`Remove an invoice before adding more than ${invoiceLimit}.`);
       return;
     }
-    save([...ids, route.id]);
+    return route.id;
+  }
+
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const id = checkLink();
+    if (!id) return;
+    save([...ids, id]);
     setValue("");
   }
 
   return (
     <>
-      <form className="lookup" onSubmit={add}>
+      <form className="lookup quickLookup" onSubmit={add}>
         <label htmlFor="team-invoice">Invoice link</label>
         <input
           id="team-invoice"
@@ -109,6 +115,11 @@ function ReviewList({ config }: { config: Config }) {
             setValue(event.target.value);
             setMessage("");
           }}
+          onBlur={() => {
+            if (value.trim()) checkLink();
+          }}
+          autoCapitalize="none"
+          placeholder="Paste a Payfold invoice link"
           maxLength={2048}
           autoComplete="off"
           spellCheck={false}
@@ -120,7 +131,9 @@ function ReviewList({ config }: { config: Config }) {
         </p>
         <button className="action">Add invoice</button>
       </form>
-      <p>Saved in this browser. Clear the list when using a shared device.</p>
+      <p className="hint">
+        Saved in this browser. Clear the list when using a shared device.
+      </p>
       {note && (
         <div className="teamActions">
           <p role="status">{note}</p>
@@ -130,6 +143,18 @@ function ReviewList({ config }: { config: Config }) {
             </button>
           )}
         </div>
+      )}
+      {!ids.length && !note && (
+        <section className="emptyTeam">
+          <h2>No invoices yet</h2>
+          <p>
+            Add up to {invoiceLimit} contributor links to check funding and
+            review each payment. You can export verified payments as a CSV.
+          </p>
+          <a className="textLink" href="#/create">
+            Create an invoice
+          </a>
+        </section>
       )}
       {ids.length > 0 && (
         <>

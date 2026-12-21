@@ -50,7 +50,7 @@ export function InvoiceCard(props: InvoiceProps) {
               <BadgeCheck size={18} /> Settlement verified
             </strong>
             <p>
-              One local confirmation ·{" "}
+              One local confirmation at block{" "}
               {invoice.settlementBlock.toLocaleString("en-US")}
             </p>
             <CopyValue value={receipt.hash} label="transaction hash" full />
@@ -133,7 +133,11 @@ function InvoiceHeading({
           <h1>
             {paid ? "Receipt" : "Invoice"} #{String(id).padStart(4, "0")}
           </h1>
-          <span className={"badge state" + status}>
+          <span
+            className={
+              "badge state" + (label === "Unverified" ? "Unknown" : status)
+            }
+          >
             {paid ? <BadgeCheck size={15} /> : <i />}
             {label}
           </span>
@@ -158,7 +162,7 @@ function InvoiceHeading({
       <div className="meta">
         <div className="inline">
           <span>To</span>
-          <i className="ident" />
+
           <CopyValue value={recipient} label="recipient" />
         </div>
         <div className="inline">

@@ -1,6 +1,6 @@
 import { UsdEstimate } from "../MarketPrice";
 import { useState } from "react";
-import { ArrowRight, Wallet, RefreshCw } from "lucide-react";
+import { Wallet, RefreshCw } from "lucide-react";
 import { isAddressEqual } from "viem";
 import { invoiceLink } from "../links";
 import { display } from "../amounts";
@@ -65,7 +65,7 @@ export function InvoiceControls({
     <>
       {approved && (
         <p className="hint">
-          Current allowance · {display(wallet.allowance)} Compute.{" "}
+          Current allowance of {display(wallet.allowance)} Compute.{" "}
           {status !== 0 || data.failure
             ? "Approval can remain after cancellation or failure. Manage it in your wallet."
             : ""}
@@ -75,7 +75,7 @@ export function InvoiceControls({
         <div className="stack">
           <strong>This invoice was replaced</strong>
           <a className="primary" href={invoiceLink(config, successor)}>
-            Review new invoice <ArrowRight />
+            Review new invoice
           </a>
         </div>
       ) : status !== 0 ? (
@@ -84,7 +84,6 @@ export function InvoiceControls({
         <div className="stack">
           <a className="primary" href={invoiceLink(config, id) + "/replace"}>
             Replace invoice
-            <ArrowRight />
           </a>
           <button
             className="quiet danger"
@@ -113,7 +112,6 @@ export function InvoiceControls({
             onClick={() => setConfirm(action)}
           >
             {titles[action]}
-            <ArrowRight />
           </button>
         </>
       ) : (
@@ -139,11 +137,11 @@ export function InvoiceControls({
               label="destination"
               value={confirm === "approve" ? config.address : recipient}
             />
-            <span>Signing account · {account.name}</span>
+            <span>Signing with {account.name}</span>
             <CopyValue full label="account" value={account.address} />
           </div>
           <p className="hint">
-            Local fork · Estimated gas{" "}
+            Estimated gas on the local fork{" "}
             {(confirm === "cancel" ? cancelGas : gas)?.toLocaleString("en-US")}
           </p>
           <button

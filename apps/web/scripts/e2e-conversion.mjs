@@ -120,7 +120,7 @@ try {
     .getByRole("button", { name: "Connect browser wallet", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Browser wallet · Anvil 31337" })
+    .getByRole("button", { name: "Browser wallet on Anvil 31337" })
     .click();
   const review = panel.getByRole("button", {
     name: "Review next conversion step",
@@ -216,7 +216,7 @@ try {
   await recover.fill(sent[6]);
   await verify.click();
   await panel
-    .getByText("Conversion verified · " + formatUnits(estimate, 6) + " USDC")
+    .getByText("Conversion verified for " + formatUnits(estimate, 6) + " USDC")
     .waitFor();
   assert.equal(sent.length, 7);
   assert.equal(

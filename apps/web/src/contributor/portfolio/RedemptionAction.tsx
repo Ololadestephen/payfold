@@ -1,8 +1,8 @@
+import { usePortfolioAction } from "./controls/usePortfolioAction";
 import { Fragment, useState, type FormEvent } from "react";
 import { isAddressEqual, isHash, zeroHash, type Hex } from "viem";
 import type { Account } from "../../account";
 import { display } from "../../amounts";
-import { explain } from "../../errors";
 import { client, loadConfig, type Config } from "../../network/local";
 import { assets } from "../../network/montra";
 import { CopyValue, Delivery, Modal } from "../../ui";
@@ -70,8 +70,7 @@ export function RedemptionAction({
     request: RedemptionAttempt & { hash: Hex };
     delivery: Verified;
   }>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, setError, run } = usePortfolioAction();
   const [recoveryHash, setRecoveryHash] = useState("");
 
   async function reconcile(
@@ -103,19 +102,6 @@ export function RedemptionAction({
       return;
     }
     void run(() => reconcile(config, attempt, hash));
-  }
-
-  async function run(action: () => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-    } catch (failure) {
-      setError(explain(failure));
-    } finally {
-      setBusy(false);
-    }
   }
 
   function open() {

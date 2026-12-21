@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { InvoiceRow } from "../src/team/ReviewSummary";
 import { TeamReview } from "../src/team/TeamReview";
+import { InvoiceFolder } from "../src/site/InvoiceFolder";
 import { Site } from "../src/site/Site";
 import { OpenInvoice } from "../src/site/OpenInvoice";
 import { Basket, Network } from "../src/site/Network";
@@ -177,4 +178,13 @@ it("marks a linked portfolio as current and returns focus when the menu closes",
   fireEvent.keyDown(current, { key: "Escape" });
   expect(document.activeElement).toBe(menu);
   expect(menu.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("announces the active folder view without loading quotes or a session", () => {
+  render(<InvoiceFolder />);
+  const status = screen.getByRole("status");
+  expect(status.textContent).toContain("Example invoice");
+  fireEvent.click(screen.getByRole("button", { name: /View assets/ }));
+  expect(status.textContent).toMatch(/wNVDAx, EQANT, EQSPCX, EQMU/);
+  expect(rpc.loadConfig).not.toHaveBeenCalled();
 });

@@ -1,58 +1,125 @@
 .portfolioHoldings {
   margin-top: var(--s6);
-  padding: var(--s4);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  padding: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.site .portfolioHoldings h2 {
-  margin-top: var(--s4);
-}
-.portfolioAssets {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: var(--s3);
-  padding: 0;
-  list-style: none;
-}
-.portfolioAssets li {
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: var(--s3);
-}
-.portfolioAssets h3 {
+.portfolioHoldings h2:first-child {
   margin: 0;
 }
-.portfolioAssets dl {
-  margin-bottom: 0;
-}
-.portfolioAssets dd {
-  margin: 0 0 var(--s2);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.redemptionForm {
-  display: grid;
-  gap: var(--s2);
-  margin-block: var(--s4);
-}
-.redemptionForm .action {
-  justify-self: start;
-}
-.redemptionForm .field,
-.redemptionForm select {
-  border-color: var(--control);
-}
-.redemptionResult .delivery {
-  margin-top: var(--s4);
-}
-
+.portfolioHoldings h2 + p,
+.portfolioHoldings > p + button,
+.portfolioHoldings > .notice,
+.portfolioHoldings > .proof,
 .redeemAction {
   margin-top: var(--s4);
 }
-.redeemAction .outline {
-  width: auto;
-  padding-inline: var(--s4);
+.portfolioHoldings h2 + p {
+  color: var(--muted);
+}
+.balanceHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+.balanceHeading img {
+  width: 22%;
+  height: auto;
+}
+.balanceHeading .usdEstimate,
+.teamTotals > .usdEstimate {
+  font-size: var(--heading);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.balanceHeading h2 {
+  font-size: var(--copy);
+  margin-bottom: var(--s2);
+}
+.balanceHeading p {
+  font-size: var(--lead);
+  font-variant-numeric: tabular-nums;
+}
+.portfolioAssets {
+  list-style: none;
+  margin: var(--s4) 0 0;
+  padding: 0;
+}
+.portfolioAssets li,
+.portfolioAssets dl {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--s3);
+}
+.portfolioAssets li {
+  padding: var(--s4) 0;
+  border-top: 1px solid var(--line);
+}
+.portfolioAssets h3 {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  font-size: var(--body);
+  letter-spacing: normal;
+}
+.portfolioAssets dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  margin: 0;
+  text-align: right;
+}
+.portfolioAssets dt {
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.portfolioAssets dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.redemptionForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: var(--s5);
+}
+.redemptionForm label:not(:first-child),
+.redemptionForm button,
+.redemptionResult .delivery,
+.portfolioHoldings > .outline,
+.portfolioHoldings > .wallet-address {
+  margin-top: var(--s4);
+}
+.redemptionForm button {
+  justify-self: start;
+}
+.redemptionResult .connection {
+  background: var(--tint);
+  border: none;
+}
+.portfolioHoldings .outline + .outline {
+  margin-inline-end: var(--s2);
+}
+.modal .connection {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.modal .connection dd + dt {
+  margin-top: var(--s3);
+}
+@media (max-width: 600px) {
+  .portfolioAssets li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .portfolioAssets dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .redemptionForm button,
+  .portfolioHoldings > .outline {
+    width: 100%;
+  }
 }

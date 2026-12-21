@@ -1,13 +1,14 @@
 import { isPortfolioRoute } from "./contributor/portfolio/routes";
 import { MarketPrice } from "./MarketPrice";
 import { Site } from "./site/Site";
-import logo from "./assets/fold.svg";
+import { Brand } from "./Brand";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Plus,
   Wallet,
   ChevronDown,
-  ArrowLeft,
+  FileText,
+  Server,
   LoaderCircle,
   X,
 } from "lucide-react";
@@ -60,12 +61,9 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
   return (
     <>
       <title>{title + " | Payfold"}</title>
-      <header>
-        <nav>
-          <a className="brand" href="/">
-            <img alt="" src={logo} width="30" height="32" />
-            Payfold
-          </a>
+      <header className="workspace">
+        <nav aria-label="Invoice navigation">
+          <Brand />
           <div className="actions">
             {page === "invoice" ? (
               <a href="#/create" className="new">
@@ -74,8 +72,8 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
               </a>
             ) : (
               <a className="new" href={id ? invoiceLink(config, id) : "#/open"}>
-                <ArrowLeft />
-                Invoice
+                <FileText />
+                {id ? "View invoice" : "Open invoice"}
               </a>
             )}
             <button
@@ -98,8 +96,8 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
       </header>
       <main>
         <div className="network">
-          <span className="networkMark" />
-          Elysium <span>Local fork</span>
+          <Server size={16} />
+          Local Elysium fork, test funds only
         </div>
         {picker && (
           <WalletPicker
@@ -162,7 +160,11 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         ) : (
           <Editor {...shared} id={id} key={hash} old={result?.data?.invoice} />
         )}
-        <footer>Local simulation. No real funds move.</footer>
+        <footer>
+          <a href="#/team">Team invoices</a>
+          <a href="#/portfolio">Portfolio</a>
+          <a href="#/network">Network</a>
+        </footer>
       </main>
     </>
   );
@@ -196,9 +198,17 @@ function LocalApp({ hash }: { hash: string }) {
   }, []);
   if (error)
     return (
-      <main>
-        <Problem text={error + " Start the local fork and reload."} />
-      </main>
+      <>
+        <title>Session unavailable | Payfold</title>
+        <header>
+          <nav>
+            <Brand />
+          </nav>
+        </header>
+        <main>
+          <Problem text={error + " Start the local fork and reload."} />
+        </main>
+      </>
     );
   return config ? <Workspace config={config} hash={hash} /> : <Loading />;
 }

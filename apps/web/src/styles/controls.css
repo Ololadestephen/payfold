@@ -187,3 +187,7 @@ input[aria-invalid="true"] {
   gap: var(--s3);
   padding: var(--s9) 0;
 }
+.reverted {
+  background: var(--tint);
+  color: var(--danger);
+}

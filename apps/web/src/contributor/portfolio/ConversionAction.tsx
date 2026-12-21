@@ -1,3 +1,4 @@
+import { usePortfolioAction } from "./controls/usePortfolioAction";
 import { useEffect, useState, type FormEvent } from "react";
 import { isAddressEqual, isHash, zeroHash, type Address, type Hex } from "viem";
 import type { Account } from "../../account";
@@ -114,8 +115,7 @@ export function ConversionAction({
   const [account, setAccount] = useState<Account>();
   const [state, setState] = useState<ConversionState>();
   const [dialog, setDialog] = useState<ConversionReview | "wallet">();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, setError, run } = usePortfolioAction();
   const [{ entry, receipt, queued, cleared }, setProgress] = useState<Progress>(
     {},
   );
@@ -142,19 +142,6 @@ export function ConversionAction({
 
   if (!config) return null;
   const local = config;
-
-  async function run(action: () => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-    } catch (failure) {
-      setError(explain(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function prepare(revoke?: "token" | "router") {
     setProgress({});
@@ -223,8 +210,9 @@ export function ConversionAction({
     >
       <h2 id="local-conversion-heading">Convert to USDC on the local fork</h2>
       <p>
-        Use a funded disposable browser wallet. Review each approval and the
-        swap separately.
+        Use a funded disposable browser wallet. With no existing allowances,
+        you’ll sign twice for approvals and once for the swap. Only the swap
+        converts your Compute.
       </p>
       {state && (
         <dl className="connection">
@@ -235,8 +223,8 @@ export function ConversionAction({
             {display(state.granted)} Compute
             {state.granted > 0n &&
               (BigInt(state.expiry) <= state.timestamp
-                ? " · Expired"
-                : " · Until " + date(BigInt(state.expiry)))}
+                ? " (expired)"
+                : " until " + date(BigInt(state.expiry)))}
           </dd>
         </dl>
       )}
@@ -381,13 +369,16 @@ export function ConversionAction({
         </p>
       )}
       {receipt && (
-        <div className="proof" aria-live="polite">
+        <div
+          className={receipt.status === "reverted" ? "proof reverted" : "proof"}
+          aria-live="polite"
+        >
           <strong>
             {receipt.status === "reverted"
               ? "Transaction reverted"
               : receipt.delivered === undefined
                 ? "Allowance transaction verified"
-                : "Conversion verified · " +
+                : "Conversion verified for " +
                   display(receipt.delivered, 6) +
                   " USDC"}
           </strong>

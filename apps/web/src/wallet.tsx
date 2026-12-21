@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Wallet, UserRound, ArrowUpRight } from "lucide-react";
+import { Wallet, UserRound } from "lucide-react";
 import {
   connectBrowser,
   injected,
@@ -39,7 +39,7 @@ export function WalletPicker({
     return (
       <Modal title="Connected wallet" onClose={close}>
         <p>
-          <strong>{account.name}</strong> · Local Anvil 31337
+          <strong>{account.name}</strong> on local Anvil (31337)
         </p>
         <p className="wallet-address">{account.address}</p>
         <button className="outline" onClick={() => onChange()}>
@@ -67,17 +67,17 @@ export function WalletPicker({
             <span>
               <b>Test {role}</b>
               <small>
-                {short(config[role])} ·{" "}
+                {short(config[role])}
+                {" / "}
                 {role === "payer" ? "Approve and pay" : "Create and manage"}
               </small>
             </span>
-            <ArrowUpRight />
           </button>
         ))}
       {injected() && (
         <button className="choice" disabled={connecting} onClick={browser}>
           <Wallet />
-          Browser wallet · Anvil 31337
+          {connecting ? "Connecting…" : "Browser wallet on Anvil 31337"}
         </button>
       )}
       {browserOnly && !injected() && (

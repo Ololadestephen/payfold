@@ -9,7 +9,7 @@ import {
   toHex,
   zeroAddress,
 } from "viem";
-import { ArrowRight, Layers, Boxes, Wallet } from "lucide-react";
+import { Layers, Boxes, Wallet } from "lucide-react";
 import {
   compute,
   assets,
@@ -47,6 +47,16 @@ type InvoiceDraft = {
 const SECONDS_PER_DAY = 86_400n;
 const DEFAULT_TOLERANCE = "1";
 
+function validatePayer(value: string, account?: Account) {
+  const address = value.trim();
+  if (!address) return;
+  if (!isAddress(address)) return "Check the payer address and its checksum.";
+  if (address === zeroAddress)
+    return "Leave payer empty for an unrestricted invoice.";
+  if (account && isAddressEqual(address, account.address))
+    return "The payer must be different from the recipient.";
+}
+
 function Review({
   terms,
   old,
@@ -62,9 +72,9 @@ function Review({
     <>
       {old && (
         <div className="notice">
-          Replacing {display(old.terms.shares)} Compute ·{" "}
-          {old.terms.mode ? "Underlying assets" : "Keep shares"} ·{" "}
-          {date(old.terms.expiresAt)} ·{" "}
+          Replacing {display(old.terms.shares)} Compute,{" "}
+          {old.terms.mode ? "Underlying assets" : "Keep shares"},{" "}
+          {date(old.terms.expiresAt)},{" "}
           {old.terms.expectedPayer === zeroAddress
             ? "Any payer"
             : old.terms.expectedPayer}
@@ -73,18 +83,19 @@ function Review({
             terms.mode === 0 &&
             assets.map((a, i) => (
               <div key={a.symbol}>
-                {a.symbol} · {display(old.terms.minimumOut[i], a.decimals)}
+                {a.symbol} minimum{" "}
+                {display(old.terms.minimumOut[i], a.decimals)}
               </div>
             ))}
         </div>
       )}
       <InvoiceValue shares={terms.shares} label="Requested shares" />
       <p>
-        {terms.mode ? "Receive underlying assets" : "Keep shares"} · Expires{" "}
+        {terms.mode ? "Receive underlying assets" : "Keep shares"}. Expires{" "}
         {date(terms.expiresAt)}
       </p>
       <p>
-        Assigned payer ·{" "}
+        Assigned payer{" "}
         {terms.expectedPayer === zeroAddress
           ? "Any other wallet"
           : terms.expectedPayer}
@@ -113,7 +124,7 @@ function Review({
         </>
       )}
       <p className="hint">
-        Registration uses gas · Estimated {gas.toLocaleString("en-US")} gas on
+        Registration requires an estimated {gas.toLocaleString("en-US")} gas on
         the local fork.
       </p>
     </>
@@ -139,9 +150,14 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
     };
   });
   const { text, mode, payer, days, tolerance, custom, manual } = draft;
-  const edit = (changes: Partial<InvoiceDraft>) =>
-    setDraft((current) => ({ ...current, ...changes }));
   const [error, setError] = useState("");
+  const [checkPayer, setCheckPayer] = useState(false);
+  const payerError = validatePayer(payer, account);
+  function edit(changes: Partial<InvoiceDraft>) {
+    setError("");
+    if ("payer" in changes) setCheckPayer(false);
+    setDraft((current) => ({ ...current, ...changes }));
+  }
   const [busy, setBusy] = useState(false);
   const quoteAllowed =
     !id ||
@@ -175,20 +191,18 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
     return quote.estimates.map((q) => minimum(q, b));
   }
   async function prepare() {
+    if (payerError) {
+      setCheckPayer(true);
+      return;
+    }
     if (!account) return connect();
     setBusy(true);
     setError("");
     try {
       const recipient = account.address;
-      if (payer.trim() && !isAddress(payer.trim()))
-        throw Error("Check the payer address and its checksum.");
       const expectedPayer = payer.trim()
         ? getAddress(payer.trim())
         : zeroAddress;
-      if (payer.trim() && expectedPayer === zeroAddress)
-        throw Error("Leave payer empty for an unrestricted invoice.");
-      if (isAddressEqual(expectedPayer, recipient))
-        throw Error("The payer must be different from the recipient.");
       const shares = amount(text);
       const minimumOut = minimums();
       const block = await client.getBlock();
@@ -245,7 +259,6 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
             }
           >
             {title}
-            <ArrowRight />
           </button>
           <button
             className="quiet"
@@ -263,26 +276,28 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
           }}
         >
           <fieldset disabled={busy || session.blocked}>
-            <label>
-              Share amount
-              <div className="field">
-                <input
-                  inputMode="decimal"
-                  aria-label="Share amount"
-                  required
-                  value={text}
-                  onChange={(e) => edit({ text: e.target.value })}
-                />
-                <strong>Compute</strong>
-              </div>
-            </label>
-            <ShareEstimate
-              text={text}
-              onApply={(value) => edit({ text: value })}
-            />
+            <div className="shareEntry">
+              <label>
+                Share amount
+                <div className="field">
+                  <input
+                    inputMode="decimal"
+                    aria-label="Share amount"
+                    required
+                    value={text}
+                    onChange={(e) => edit({ text: e.target.value })}
+                  />
+                  <strong>Compute</strong>
+                </div>
+              </label>
+              <ShareEstimate
+                text={text}
+                onApply={(value) => edit({ text: value })}
+              />
+            </div>
             <div>
               <strong>Delivery</strong>
-              <div className="segments">
+              <div className="segments" role="group" aria-label="Delivery">
                 <button
                   type="button"
                   aria-pressed={!mode}
@@ -301,8 +316,8 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                 </button>
               </div>
             </div>
-            {mode === 1 && (
-              <>
+            <div className="terms">
+              {mode === 1 && (
                 <label>
                   Quantity tolerance
                   <select
@@ -330,67 +345,86 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                     <option value="manual">Manual minimums</option>
                   </select>
                 </label>
-                {tolerance === "custom" && (
-                  <label>
-                    Custom percentage
-                    <input
-                      required
-                      inputMode="decimal"
-                      value={custom}
-                      onChange={(e) => edit({ custom: e.target.value })}
-                    />
-                  </label>
-                )}
-                {tolerance === "manual" &&
-                  assets.map((a, i) => (
-                    <label key={a.symbol}>
-                      {a.symbol} minimum
+              )}
+              <label>
+                Expires in
+                <select
+                  value={days}
+                  onChange={(e) => edit({ days: e.target.value })}
+                >
+                  {[1, 3, 7, 14, 30].map((n) => (
+                    <option key={n} value={n}>
+                      {n} day{n === 1 ? "" : "s"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {mode === 1 && (
+                <>
+                  {tolerance === "custom" && (
+                    <label className="custom">
+                      Custom percentage
                       <input
-                        inputMode="decimal"
                         required
-                        value={manual[i] ?? ""}
-                        onChange={(e) => {
-                          const next = [...manual];
-                          next[i] = e.target.value;
-                          edit({ manual: next });
-                        }}
+                        inputMode="decimal"
+                        value={custom}
+                        onChange={(e) => edit({ custom: e.target.value })}
                       />
                     </label>
-                  ))}
-                {quoteError ? (
-                  <p role="alert">{quoteError}</p>
-                ) : quote ? (
-                  <p className="hint">
-                    Estimated at block {quote.at.toLocaleString("en-US")} ·
-                    Review each minimum before signing. Protection applies to
-                    quantities only.
-                  </p>
-                ) : (
-                  <small>Waiting for estimate…</small>
-                )}
-              </>
-            )}
-            <label>
-              Expires in
-              <select
-                value={days}
-                onChange={(e) => edit({ days: e.target.value })}
-              >
-                {[1, 3, 7, 14, 30].map((n) => (
-                  <option key={n} value={n}>
-                    {n} day{n === 1 ? "" : "s"}
-                  </option>
-                ))}
-              </select>
-            </label>
+                  )}
+                  {tolerance === "manual" &&
+                    assets.map((a, i) => (
+                      <label key={a.symbol}>
+                        {a.symbol} minimum
+                        <input
+                          inputMode="decimal"
+                          required
+                          value={manual[i] ?? ""}
+                          onChange={(e) => {
+                            const next = [...manual];
+                            next[i] = e.target.value;
+                            edit({ manual: next });
+                          }}
+                        />
+                      </label>
+                    ))}
+                  {quoteError ? (
+                    <p role="alert">{quoteError}</p>
+                  ) : quote ? (
+                    <p className="hint">
+                      Estimated at block {quote.at.toLocaleString("en-US")}.
+                      Review each minimum before signing. Protection applies to
+                      quantities only.
+                    </p>
+                  ) : (
+                    <small className="hint" role="status">
+                      Waiting for estimate…
+                    </small>
+                  )}
+                </>
+              )}
+            </div>
             <label>
               Assigned payer (optional)
               <input
+                autoComplete="off"
+                spellCheck={false}
+                autoCapitalize="none"
                 value={payer}
+                aria-invalid={checkPayer && !!payerError}
+                aria-describedby={
+                  checkPayer && payerError ? "payer-error" : undefined
+                }
+                onBlur={() => setCheckPayer(true)}
                 onChange={(e) => edit({ payer: e.target.value })}
                 placeholder="Any wallet except the recipient"
               />
             </label>
+            {checkPayer && payerError && (
+              <p role="alert" id="payer-error">
+                {payerError}
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
             <button className="primary" disabled={busy || !!(mode && !quote)}>
               {!account ? (
@@ -401,9 +435,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
               ) : busy ? (
                 "Checking terms…"
               ) : (
-                <>
-                  Review invoice <ArrowRight />
-                </>
+                "Review invoice"
               )}
             </button>
           </fieldset>

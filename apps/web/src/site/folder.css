@@ -169,3 +169,11 @@
     width: min(100%, 420px);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .folder-stage[data-open] .slip {
+    transform: rotate(-7deg);
+  }
+  .folder-stage[data-open] .folder-front {
+    transform: rotate(7deg);
+  }
+}

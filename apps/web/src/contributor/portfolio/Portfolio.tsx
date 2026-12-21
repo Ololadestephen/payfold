@@ -8,6 +8,7 @@ import { ConversionPreview } from "./ConversionPreview";
 import { ConversionAction } from "./ConversionAction";
 import { RedemptionAction } from "./RedemptionAction";
 import { RedemptionPreview } from "./RedemptionPreview";
+import { Coin } from "../../ui";
 import "./portfolio.css";
 
 function checkedAddress(input: string): Address | undefined {
@@ -21,12 +22,17 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
   const estimateAvailable = !!data.estimates;
   return (
     <section className="portfolioHoldings" aria-label="Wallet holdings">
-      <h2>Compute held</h2>
-      <UsdEstimate shares={data.shares} />
-      <p>
-        <strong>{display(data.shares)} Compute</strong>
-      </p>
-      <PriceSource />
+      <div className="balanceHeading">
+        <div>
+          <h2>Compute held</h2>
+          <UsdEstimate shares={data.shares} />
+          <p>
+            <strong>{display(data.shares)} Compute</strong>
+          </p>
+          <PriceSource />
+        </div>
+        <img alt="" src="/fold-art.svg" width="210" height="136" />
+      </div>
       <p className="hint">
         Local balances at block {data.block.toLocaleString("en-US")}. USD uses
         Montra’s current market valuation.
@@ -35,7 +41,10 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
       <ul className="portfolioAssets">
         {assets.map(({ symbol, decimals }, index) => (
           <li key={symbol}>
-            <h3>{symbol}</h3>
+            <h3>
+              <Coin i={index} />
+              {symbol}
+            </h3>
             <dl>
               <dt>Held in wallet</dt>
               <dd>{display(data.holdings[index], decimals)}</dd>
@@ -114,15 +123,19 @@ export function Portfolio({
         Wallet <em>portfolio</em>
       </h1>
       <p>
-        Check Compute shares and underlying tokens on the local Elysium fork.
+        Paste a wallet address to check its Compute shares and tokens on the
+        local Elysium fork. No connection needed.
       </p>
-      <form className="lookup" onSubmit={submit}>
+      <form className="lookup quickLookup" onSubmit={submit}>
         <label htmlFor="portfolio-address">Wallet address</label>
         <input
           id="portfolio-address"
           autoComplete="off"
           spellCheck={false}
           maxLength={42}
+          autoCapitalize="none"
+          placeholder="0x…"
+          onBlur={() => setInvalid(!!input && !checkedAddress(input))}
           value={input}
           aria-invalid={invalid}
           aria-describedby={invalid ? "portfolio-error" : undefined}
@@ -133,7 +146,7 @@ export function Portfolio({
           }}
         />
         <button className="action" disabled={!!query && !current}>
-          Check portfolio
+          {query && !current ? "Checking…" : "Check portfolio"}
         </button>
         {invalid && (
           <p id="portfolio-error" role="alert">

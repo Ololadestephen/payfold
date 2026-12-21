@@ -67,9 +67,9 @@ export function PriceSource() {
   return (
     <small className="priceSource">
       {price
-        ? "Montra · " +
+        ? "Montra estimates " +
           dollars(10n ** 18n, price) +
-          " per Compute · " +
+          " per Compute as of " +
           date(BigInt(Math.floor(price.at / millisecondsPerSecond)))
         : price === null
           ? "USD estimate unavailable"

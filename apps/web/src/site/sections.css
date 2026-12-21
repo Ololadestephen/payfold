@@ -148,3 +148,21 @@
 .questions details:first-child summary {
   padding-top: 0;
 }
+@media (min-width: 761px) {
+  .inner .quickLookup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--s4);
+  }
+  .inner .quickLookup label,
+  .inner .quickLookup p {
+    grid-column: 1/-1;
+  }
+  .inner .quickLookup .action {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: var(--s2);
+    min-height: 50px;
+  }
+}

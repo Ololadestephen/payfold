@@ -58,7 +58,7 @@ function InvoiceLookup() {
     }
   }
   return (
-    <form className="lookup" onSubmit={open} noValidate>
+    <form className="lookup quickLookup" onSubmit={open} noValidate>
       <label htmlFor="invoice-search">Invoice link or number</label>
       <input
         id="invoice-search"

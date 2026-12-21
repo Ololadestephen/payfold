@@ -160,3 +160,8 @@
   margin-top: var(--s2);
   color: var(--muted);
 }
+@media (min-width: 1001px) {
+  .go {
+    order: 1;
+  }
+}

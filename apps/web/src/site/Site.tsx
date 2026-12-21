@@ -39,6 +39,9 @@ function Header({ hash }: { hash: string }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <header
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {
           setOpen(false);
@@ -48,23 +51,6 @@ function Header({ hash }: { hash: string }) {
     >
       <nav aria-label="Main" className="wrap">
         <Brand />
-        <div id="pages" className={open ? "pages expanded" : "pages"}>
-          {navigation.map(([href, label]) => (
-            <a
-              key={href}
-              href={"/" + href}
-              onClick={() => setOpen(false)}
-              aria-current={
-                hash === href ||
-                (href === portfolioLink() && isPortfolioRoute(hash))
-                  ? "page"
-                  : undefined
-              }
-            >
-              {label}
-            </a>
-          ))}
-        </div>
         <a
           className="go"
           href="/#/open"
@@ -83,6 +69,23 @@ function Header({ hash }: { hash: string }) {
         >
           {open ? <X /> : <Menu />}
         </button>
+        <div id="pages" className={open ? "pages expanded" : "pages"}>
+          {navigation.map(([href, label]) => (
+            <a
+              key={href}
+              href={"/" + href}
+              onClick={() => setOpen(false)}
+              aria-current={
+                hash === href ||
+                (href === portfolioLink() && isPortfolioRoute(hash))
+                  ? "page"
+                  : undefined
+              }
+            >
+              {label}
+            </a>
+          ))}
+        </div>
       </nav>
     </header>
   );
@@ -296,7 +299,10 @@ function Page({ page }: { page: string }) {
           <h1>
             Page <em>unavailable</em>
           </h1>
-          <p>Check the address or return to the Payfold home page.</p>
+          <p>
+            Check the address. If you have an invoice number, you can look it up
+            on the current fork.
+          </p>
           <a className="action" href="/">
             Back to Payfold
           </a>

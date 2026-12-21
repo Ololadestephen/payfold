@@ -24,7 +24,7 @@ function PreparationList({
             Review invoice #{row.id.toString()}
           </a>
           <p>
-            {display(row.invoice.terms.shares)} Compute · Expires{" "}
+            {display(row.invoice.terms.shares)} Compute. Expires{" "}
             {date(row.invoice.terms.expiresAt)}
           </p>
           {reason && <p className="hint">{reason}</p>}

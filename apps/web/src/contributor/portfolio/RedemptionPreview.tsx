@@ -1,3 +1,4 @@
+import { ToleranceField } from "./controls/ToleranceField";
 import { useState, type FormEvent } from "react";
 import { amount, basisPoints, display, minimum } from "../../amounts";
 import { explain } from "../../errors";
@@ -67,17 +68,12 @@ export function RedemptionPreview({
           />
           <strong>Compute</strong>
         </div>
-        <label htmlFor="redemption-tolerance">Quantity tolerance</label>
-        <select
-          id="redemption-tolerance"
+        <ToleranceField
+          label="Quantity tolerance"
           value={tolerance}
-          onChange={(event) => setTolerance(event.target.value)}
-        >
-          <option value="0.5">0.5%</option>
-          <option value="1">1%</option>
-          <option value="2">2%</option>
-        </select>
-        <button className="action" disabled={busy}>
+          onChange={setTolerance}
+        />
+        <button className="outline" disabled={busy}>
           {busy ? "Checking estimate…" : "Check redemption estimate"}
         </button>
         {error && <p role="alert">{error}</p>}

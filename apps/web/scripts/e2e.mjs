@@ -257,7 +257,7 @@ async function rejectedApproval(link) {
   await text(p, "Open");
   await audit(p);
   await p.locator("nav button").click();
-  const connect = button(p, "Browser wallet · Anvil 31337");
+  const connect = button(p, "Browser wallet on Anvil 31337");
   await connect.click();
   await text(p, "Wrong network. Select local Anvil (31337) in your wallet.");
   await p.evaluate(() => {
@@ -341,7 +341,7 @@ async function checkConversionPreview(page) {
     await check.click();
     await text(preview, "0.500001 USDC");
     await text(preview, "0.495001 USDC");
-    await text(preview, "Compute → HYPE → USDC");
+    await text(preview, "Compute to USDC via HYPE");
     await auditWidths(page);
     await preview.getByLabel("Receive").selectOption("HYPE");
     await preview.getByText("0.500001 USDC", { exact: true }).waitFor({
@@ -350,7 +350,7 @@ async function checkConversionPreview(page) {
     await check.click();
     await text(preview, "0.01 HYPE");
     await text(preview, "0.0099 HYPE");
-    await text(preview, "Compute → HYPE");
+    await text(preview, "Compute to HYPE");
     assert.equal(calls.length, 0);
     console.log(
       "Portfolio conversion preview and same-block quote requests passed",
@@ -649,7 +649,7 @@ async function raceCancellation(creator, visitor) {
   );
   await text(visitor, "Transaction reverted. Check your remaining allowance.");
   await text(visitor, "Canceled");
-  await visitor.getByText(/Current allowance · 0.02 Compute/).waitFor();
+  await visitor.getByText(/Current allowance of 0.02 Compute/).waitFor();
   console.log(
     "Cancellation mined before payment",
     hash,
@@ -731,6 +731,29 @@ async function verifySharedRecovery() {
     await context.close();
   }
 }
+async function checkBasketMinimums(visitor) {
+  const [block] = (
+    await visitor.getByText(/^Local block [0-9,]+$/).innerText()
+  ).match(/[0-9,]+/);
+  const amounts = await rpc.readContract({
+    address: compute,
+    abi: parseAbi(["function previewRedeem(uint256) view returns (uint256[])"]),
+    functionName: "previewRedeem",
+    args: [parseEther("1")],
+    blockNumber: BigInt(block.replaceAll(",", "")),
+  });
+  assert.equal(amounts.length, 4);
+  const minimums = amounts.map((quantity, index) =>
+    formatUnits((quantity * 99n + 99n) / 100n, index === 0 ? 18 : 8),
+  );
+  if (config.deploymentBlock === "28273274")
+    assert.equal(minimums[0], "0.115024068731566962");
+  assert.deepEqual(
+    await visitor.locator(".payout .quantity").allTextContents(),
+    minimums,
+  );
+}
+
 async function checkSite() {
   const visitor = await page(390);
   try {
@@ -739,12 +762,24 @@ async function checkSite() {
     await auditWidths(visitor);
     await button(visitor, "1%").click();
     await text(visitor, "Minimum for 1 Compute");
-    await text(visitor, "0.115024068731566962");
+    await checkBasketMinimums(visitor);
     await button(visitor, "Refresh estimate").click();
-    await text(visitor, "0.115024068731566962");
+    await text(visitor, "Minimum for 1 Compute");
+    await checkBasketMinimums(visitor);
+    const folder = button(visitor, "View assets in the example invoice");
+    await folder.focus();
+    await visitor.keyboard.press("Enter");
+    await button(visitor, "View example invoice").waitFor();
+    await visitor.keyboard.press("Space");
+    await folder.waitFor();
     const menu = button(visitor, "Open menu");
     await menu.focus();
     await visitor.keyboard.press("Enter");
+    await visitor.keyboard.press("Tab");
+    assert.equal(
+      await visitor.evaluate(() => document.activeElement.textContent),
+      "How it works",
+    );
     await visitor.keyboard.press("Escape");
     assert(await menu.evaluate((el) => el === document.activeElement));
     for (const name of ["How it works", "Network", "FAQ"]) {

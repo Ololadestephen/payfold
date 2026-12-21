@@ -3,99 +3,127 @@
   flex-wrap: wrap;
   gap: var(--s2) var(--s5);
 }
-.site .teamActions button {
-  font-weight: 600;
+.team .teamActions .textLink {
+  margin: 0;
+}
+.teamActions button[aria-label^="Remove"],
+.teamActions button:last-child:not(:first-child) {
+  color: var(--danger);
+}
+.teamRows,
+.payrollReviewList {
+  padding: 0;
+  list-style: none;
 }
 .teamRows {
   display: grid;
   gap: var(--s4);
-  padding: 0;
-  list-style: none;
+  margin-top: var(--s5);
 }
 .teamRows > li,
 .teamTotals {
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  padding: var(--inset);
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.site .teamRows h3,
-.site .teamTotals h2 {
-  margin: 0;
+.teamTotals {
+  margin-block: var(--s4);
+}
+.teamTotals:not(.funding) {
+  background: var(--tint);
+  border-color: var(--tint);
+}
+.teamTotals h2,
+.teamTotals h3 {
   font-size: var(--lead);
+  margin: var(--s5) 0 var(--s2);
 }
-.teamRows dl {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--s2) var(--s4);
-  margin-bottom: var(--s2);
+.teamTotals ul {
+  padding: 0;
+  list-style: none;
 }
-.teamRows dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
+.teamTotals li + li {
+  margin-top: var(--s3);
 }
-@media (max-width: 480px) {
-  .teamRows dl {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .teamRows dd {
-    margin-bottom: var(--s2);
-  }
+.teamRows .row p {
+  font-weight: 600;
 }
-.site .funding {
-  margin-top: var(--s4);
-  padding: var(--s4);
-  border: 1px solid var(--rule);
-}
-.funding form {
-  display: grid;
-  gap: var(--s2);
-}
-.funding form button {
-  justify-self: start;
-}
+.teamRows dl,
 .fundingValues {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s2) var(--s4);
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
+  margin-block: var(--s5);
+  gap: var(--s3) var(--s4);
 }
+.teamRows dt,
+.fundingValues dt {
+  color: var(--muted);
+}
+.teamRows dd,
 .fundingValues dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 480px) {
-  .fundingValues {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.funding {
+  padding-block: var(--s3);
+}
+.funding summary {
+  font-size: var(--copy);
+}
+.funding form {
+  margin-block: var(--s4);
+}
+.fundingValues {
+  grid-template-columns: 1fr 1fr;
 }
 .payrollPreparation {
-  margin-top: var(--s4);
-  padding-top: var(--s4);
-  border-top: 1px solid var(--rule);
-}
-.payrollPreparation h3 {
-  margin: var(--s4) 0 var(--s2);
+  margin-block: var(--s5);
 }
 .includeUnassigned {
   display: flex;
   align-items: center;
   gap: var(--s2);
   min-height: 44px;
+  cursor: pointer;
+  margin-top: var(--s3);
 }
 .includeUnassigned input {
   width: 1.125rem;
   height: 1.125rem;
+  min-height: 0;
   margin: 0;
   flex: none;
-  accent-color: var(--accent);
+  accent-color: var(--text);
+  cursor: pointer;
 }
 .payrollReviewList {
-  list-style: none;
-  padding: 0;
   margin: 0;
 }
 .payrollReviewList li + li {
+  border-top: 1px solid var(--line);
+  padding-bottom: var(--s3);
+}
+@media (max-width: 560px) {
+  .teamRows dl,
+  .fundingValues {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s1);
+  }
+  .teamRows dd,
+  .fundingValues dd {
+    margin-bottom: var(--s2);
+  }
+}
+.verifiedPayment {
+  color: var(--success);
+}
+.emptyTeam h2 {
+  font-size: var(--lead);
+}
+.emptyTeam p {
   margin-top: var(--s2);
-  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  max-width: 60ch;
 }

@@ -120,7 +120,7 @@ export function Invitation({ token }: { token: string }) {
       <h1>
         Contributor <em>invitation</em>
       </h1>
-      <p>Local Elysium fork · Test mailbox</p>
+      <p>Test mailbox on the local Elysium fork</p>
       {declined ? (
         <p role="status">Invitation declined.</p>
       ) : (

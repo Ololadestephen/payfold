@@ -153,3 +153,19 @@ describe("invoice editor", () => {
     expect(chain.simulate).not.toHaveBeenCalled();
   });
 });
+
+it("explains an invalid payer before wallet review and clears the error on edit", () => {
+  const props = editorProps();
+  render(<Editor {...props} />);
+  const field = screen.getByLabelText("Assigned payer (optional)");
+  fireEvent.change(field, { target: { value: props.account.address } });
+  fireEvent.blur(field);
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("alert").textContent).toMatch(
+    /different from the recipient/,
+  );
+  fireEvent.change(field, { target: { value: "" } });
+  expect(field.getAttribute("aria-invalid")).toBe("false");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(props.session.send).not.toHaveBeenCalled();
+});

@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Copy, Link2, X, ChevronDown, Box, ArrowUpRight } from "lucide-react";
+import { Copy, Link2, X, ChevronDown, Box } from "lucide-react";
 import endpoints from "./network/montra-endpoints.json";
 import { assets, compute, type Config } from "./network/protocol";
 import { display } from "./amounts";
@@ -272,7 +272,7 @@ export function Details({
       <div className="detailList">
         {children}
         <span>Network</span>
-        <strong>Local Elysium fork · 31337</strong>
+        <strong>Local Elysium fork (31337)</strong>
         <span>Settlement contract</span>
         <CopyValue value={config.address} full label="settlement contract" />
         <span>Compute</span>
@@ -284,7 +284,7 @@ export function Details({
           </div>
         ))}
         <a href={MONTRA_SECURITY_DOCS} target="_blank" rel="noreferrer">
-          Montra asset risks <ArrowUpRight size={14} />
+          Montra asset risks
         </a>
       </div>
     </details>
