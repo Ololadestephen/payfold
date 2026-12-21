@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import {
   createPublicClient,
   createWalletClient,
+  encodeAbiParameters,
   parseEventLogs,
   keccak256,
   toHex,
@@ -13,7 +14,9 @@ import {
   http,
   isAddressEqual,
   parseEther,
+  stringToHex,
 } from "viem";
+import endpoints from "../src/network/montra-endpoints.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import {
@@ -288,12 +291,81 @@ async function approve(p) {
   await button(p, "Approve shares").click();
   await button(p, "Confirm approval").click();
 }
+async function checkConversionPreview(page) {
+  const marketBlock = "0x1b7a762";
+  const block = {
+    number: marketBlock,
+    hash: toHex(123, { size: 32 }),
+    timestamp: toHex(1797840000),
+  };
+  const quoter = "0x379F556c5a748BD7Cc9baF0F7A344094Ac1814f5";
+  const manager = "0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1";
+  const encoded = (type, value) => encodeAbiParameters([{ type }], [value]);
+  const quote = (out) =>
+    encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }], [out, 1n]);
+  const quotes = [quote(parseEther("0.01")), quote(500001n), quote(500001n)];
+  const calls = [
+    encoded("address", manager),
+    encoded("uint8", 6),
+    ...quotes,
+    encoded("address", manager),
+    quotes[0],
+  ];
+  await page.route(endpoints.marketRpc, async (route) => {
+    const { id, method, params } = route.request().postDataJSON();
+    let result;
+    if (method === "eth_chainId") result = toHex(99901);
+    if (method === "eth_getBlockByNumber") result = block;
+    if (method === "eth_call") {
+      const [call, at] = params;
+      assert.equal(at, marketBlock);
+      assert.equal(call.from, undefined);
+      assert(
+        !call.data.toLowerCase().includes(recipient.slice(2).toLowerCase()),
+      );
+      if (call.data.endsWith(stringToHex("quoter", { size: 32 }).slice(2)))
+        result = encoded("address", quoter);
+      else if (
+        call.data.endsWith(stringToHex("poolManager", { size: 32 }).slice(2))
+      )
+        result = encoded("address", manager);
+      else result = calls.shift();
+    }
+    assert(result, `Unexpected market RPC call ${method}`);
+    await route.fulfill({ json: { jsonrpc: "2.0", id, result } });
+  });
+  try {
+    const preview = page.getByRole("region", { name: "Preview a conversion" });
+    const check = button(preview, "Check conversion quote");
+    await preview.getByLabel("Shares to convert").fill("0.01");
+    await check.click();
+    await text(preview, "0.500001 USDC");
+    await text(preview, "0.495001 USDC");
+    await text(preview, "Compute → HYPE → USDC");
+    await auditWidths(page);
+    await preview.getByLabel("Receive").selectOption("HYPE");
+    await preview.getByText("0.500001 USDC", { exact: true }).waitFor({
+      state: "hidden",
+    });
+    await check.click();
+    await text(preview, "0.01 HYPE");
+    await text(preview, "0.0099 HYPE");
+    await text(preview, "Compute → HYPE");
+    assert.equal(calls.length, 0);
+    console.log(
+      "Portfolio conversion preview and same-block quote requests passed",
+    );
+  } finally {
+    await page.unroute(endpoints.marketRpc);
+  }
+}
 async function checkRecipientPortfolio(page, after) {
   await page.getByRole("link", { name: "View recipient portfolio" }).click();
   await page.waitForURL("**/#/portfolio/" + recipient);
   const holdings = page.getByRole("region", { name: "Wallet holdings" });
   await text(holdings, formatUnits(after[1], 18) + " Compute");
   assert.equal(await page.getByLabel("Wallet address").inputValue(), recipient);
+  await checkConversionPreview(page);
   const amounts = await rpc.readContract({
     address: compute,
     abi: parseAbi(["function previewRedeem(uint256) view returns (uint256[])"]),
