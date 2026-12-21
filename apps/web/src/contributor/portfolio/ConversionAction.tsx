@@ -13,6 +13,7 @@ import { loadConfig, type Config } from "../../network/local";
 import { CopyValue, Modal, date } from "../../ui";
 import { WalletPicker } from "../../wallet";
 import {
+  discardQueuedConversion,
   pendingConversion,
   submitConversion,
   verifyConversion,
@@ -34,7 +35,15 @@ const labels: Record<ConversionStep["kind"], string> = {
 
 type Progress = {
   entry?: ReturnType<typeof pendingConversion>;
-  receipt?: Awaited<ReturnType<typeof verifyConversion>>;
+  receipt?: Exclude<
+    Awaited<ReturnType<typeof verifyConversion>>,
+    { status: "queued" }
+  >;
+  queued?: Extract<
+    Awaited<ReturnType<typeof verifyConversion>>,
+    { status: "queued" }
+  >;
+  cleared?: boolean;
 };
 
 function Review({
@@ -107,7 +116,9 @@ export function ConversionAction({
   const [dialog, setDialog] = useState<ConversionReview | "wallet">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [{ entry, receipt }, setProgress] = useState<Progress>({});
+  const [{ entry, receipt, queued, cleared }, setProgress] = useState<Progress>(
+    {},
+  );
 
   useEffect(() => {
     if (block <= conversionPin) return;
@@ -161,10 +172,23 @@ export function ConversionAction({
 
   async function reconcile(supplied?: Hex) {
     const outcome = await verifyConversion(local, holder, supplied);
+    if (outcome?.status === "queued") {
+      setProgress({ entry: pendingConversion(local, holder), queued: outcome });
+      return;
+    }
     setProgress({ entry: pendingConversion(local, holder), receipt: outcome });
     if (outcome) {
       setState(await conversionState(local, holder));
     }
+  }
+
+  function discard() {
+    if (!queued) return;
+    void run(async () => {
+      await discardQueuedConversion(local, holder, queued.hash);
+      setProgress({ cleared: true });
+      setState(await conversionState(local, holder));
+    });
   }
 
   function sign() {
@@ -300,10 +324,21 @@ export function ConversionAction({
       {entry && (
         <div className="notice">
           <p>
-            {entry.hash
-              ? "Conversion request submitted. Verify it before signing again."
-              : "Wallet response unknown. Check wallet activity for the transaction hash."}
+            {queued
+              ? "Your wallet signed nonce " +
+                queued.signedNonce +
+                ", but Anvil expects nonce " +
+                queued.nextNonce +
+                ". This request is queued and has not changed the allowances or balance."
+              : entry.hash
+                ? "Conversion request submitted. Verify it before signing again."
+                : "Wallet response unknown. Check wallet activity for the transaction hash."}
           </p>
+          {queued && (
+            <button className="outline" disabled={busy} onClick={discard}>
+              Discard queued local request
+            </button>
+          )}
           {entry.hash ? (
             <>
               <CopyValue
@@ -337,6 +372,13 @@ export function ConversionAction({
             </form>
           )}
         </div>
+      )}
+      {cleared && (
+        <p role="status">
+          Queued request removed from Anvil. If your wallet still proposes the
+          old nonce, use the current Anvil nonce in the wallet or use a fresh
+          disposable account.
+        </p>
       )}
       {receipt && (
         <div className="proof" aria-live="polite">

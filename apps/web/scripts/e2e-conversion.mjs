@@ -96,7 +96,7 @@ try {
       to: tx.to,
       data: tx.data,
       gas: BigInt(tx.gas),
-      nonce: Number(tx.nonce),
+      nonce: Number(tx.nonce) + (mode === "future nonce" ? 2 : 0),
       value: 0n,
     });
     sent.push(hash);
@@ -132,6 +132,36 @@ try {
     return dialog;
   }
   const approvals = ["Approve Compute for Permit2", "Approve router allowance"];
+  mode = "future nonce";
+  const queuedApproval = await openStep(approvals[0]);
+  await queuedApproval.getByRole("button", { name: approvals[0] }).click();
+  await panel
+    .getByText(/wallet signed nonce 2, but Anvil expects nonce 0/)
+    .waitFor();
+  const [queuedHash] = sent;
+  assert.equal(
+    (await local.getTransaction({ hash: queuedHash })).blockNumber,
+    null,
+  );
+  assert.equal(await local.getTransactionCount({ address }), 0);
+  await panel
+    .getByRole("button", { name: "Discard queued local request" })
+    .click();
+  const removed = panel.getByText(/Queued request removed from Anvil/);
+  const discardError = panel.getByRole("alert");
+  await removed.or(discardError).first().waitFor();
+  assert.equal(
+    await discardError.count(),
+    0,
+    await discardError.allTextContents(),
+  );
+  await assert.rejects(
+    local.getTransaction({ hash: queuedHash }),
+    /could not be found/,
+  );
+  assert.equal(await local.getTransactionCount({ address }), 0);
+  sent.pop();
+  mode = "approve";
   async function submitAllowance(step, trigger) {
     const dialog = await openStep(step, trigger);
     await dialog.getByRole("button", { name: step }).click();
@@ -232,7 +262,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Browser conversion passed: exact approvals, declined swap, revocation, reload, wrong hash rejection, recovered USDC credit and 320 px accessibility.",
+    "Browser conversion passed: queued nonce recovery, exact approvals, declined swap, revocation, reload, wrong hash rejection, recovered USDC credit and 320 px accessibility.",
   );
 } finally {
   await browser.close();

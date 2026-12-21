@@ -1,10 +1,15 @@
 import {
+  createClient,
+  http,
   isAddressEqual,
   isHash,
   numberToHex,
+  rpcSchema,
+  TransactionNotFoundError,
   zeroHash,
   type Address,
   type Hex,
+  type Transaction,
 } from "viem";
 import type { Account } from "../../account";
 import {
@@ -12,7 +17,12 @@ import {
   maxConversionShares,
   type ConversionStep,
 } from "../../network/conversionRoute";
-import { client, requireCheck, type Config } from "../../network/local";
+import {
+  client,
+  LOCAL_RPC_URL,
+  requireCheck,
+  type Config,
+} from "../../network/local";
 import {
   attemptKey,
   conversionKey,
@@ -37,6 +47,7 @@ type Request = {
 
 const walletRejected = 4001;
 const unreadable = "Saved conversion could not be read. Check wallet activity.";
+const mismatch = "Transaction does not match the saved conversion request.";
 
 function validShares(shares: unknown) {
   return (
@@ -188,34 +199,27 @@ export async function verifyConversion(
   const raw = localStorage.getItem(key);
   const hash = saved?.hash ?? supplied;
   if (!saved || !hash) return;
-  const [receipt, tx, start] = await Promise.all([
+  const tx = await client.getTransaction({ hash });
+  requireCheck(matchesConversion(tx, hash, holder, saved), mismatch);
+  const gap = await queuedNonceGap(tx, holder);
+  if (gap) return { hash, status: "queued" as const, ...gap };
+  const [receipt, start] = await Promise.all([
     client.waitForTransactionReceipt({
       hash,
       timeout: 8000,
       checkReplacement: false,
     }),
-    client.getTransaction({ hash }),
     client.getBlock({ blockNumber: saved.block }),
   ]);
-  const call = conversionCall(saved.step);
-  const matchesCall =
-    tx.to &&
-    isAddressEqual(tx.to, call.to) &&
-    isAddressEqual(tx.from, holder) &&
-    tx.input === call.data &&
-    tx.value === 0n;
-  const matchesOrigin =
+  requireCheck(
     tx.nonce === saved.nonce &&
-    receipt.blockNumber > saved.block &&
-    start.hash === saved.blockHash;
-  requireCheck(
-    matchesCall && matchesOrigin,
-    "Transaction does not match the saved conversion request.",
+      receipt.blockNumber > saved.block &&
+      start.hash === saved.blockHash,
+    mismatch,
   );
+  const mined = tx.blockHash ? tx : await client.getTransaction({ hash });
   requireCheck(
-    tx.hash === hash &&
-      receipt.transactionHash === hash &&
-      tx.blockHash === receipt.blockHash,
+    receipt.transactionHash === hash && mined.blockHash === receipt.blockHash,
     "Conversion transaction and receipt do not match.",
   );
   await checkConversionFork(config, receipt.blockNumber);
@@ -230,4 +234,115 @@ export async function verifyConversion(
       : undefined;
   if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
   return { hash, delivered, status: receipt.status };
+}
+
+function matchesConversion(
+  tx: Transaction,
+  hash: Hex,
+  holder: Address,
+  saved: Request,
+) {
+  const call = conversionCall(saved.step);
+  return (
+    tx.hash === hash &&
+    tx.to &&
+    isAddressEqual(tx.to, call.to) &&
+    isAddressEqual(tx.from, holder) &&
+    tx.input === call.data &&
+    tx.value === 0n
+  );
+}
+
+async function queuedNonceGap(tx: Transaction, holder: Address) {
+  if (tx.blockNumber !== null) return;
+  const next = await client.getTransactionCount({
+    address: holder,
+    blockTag: "pending",
+  });
+  if (tx.nonce > next) return { nextNonce: next, signedNonce: tx.nonce };
+}
+
+type PoolSection = Record<string, Record<string, { hash: Hex }>>;
+
+export async function discardQueuedConversion(
+  config: Config,
+  holder: Address,
+  hash: Hex,
+) {
+  const key = conversionKey(config, holder);
+  async function discard() {
+    const saved = pendingConversion(config, holder);
+    const raw = localStorage.getItem(key);
+    requireCheck(saved && (!saved.hash || saved.hash === hash), mismatch);
+    const [version, head, origin, tx] = await Promise.all([
+      client.request({ method: "web3_clientVersion" }),
+      client.getBlock(),
+      client.getBlock({ blockNumber: saved.block }),
+      client.getTransaction({ hash }),
+    ]);
+    await checkConversionFork(config, head.number);
+    requireCheck(
+      /^anvil\//i.test(version) && origin.hash === saved.blockHash,
+      "Select the original local Anvil session.",
+    );
+    requireCheck(matchesConversion(tx, hash, holder, saved), mismatch);
+    requireCheck(
+      await queuedNonceGap(tx, holder),
+      "This request is no longer queued behind a nonce gap. Check confirmation.",
+    );
+    const anvil = createClient({
+      rpcSchema: rpcSchema<
+        [
+          {
+            Method: "txpool_content";
+            Parameters: undefined;
+            ReturnType: { pending: PoolSection; queued: PoolSection };
+          },
+          {
+            Method: "anvil_removePoolTransactions";
+            Parameters: [Address];
+            ReturnType: null;
+          },
+        ]
+      >(),
+      transport: http(LOCAL_RPC_URL, {
+        retryCount: 0,
+        fetchOptions: { redirect: "error" },
+      }),
+    });
+    // Anvil 1.5.1's drop-by-hash skips future-nonce transactions.
+    const pool = await anvil.request({ method: "txpool_content" });
+    const pending = [pool.pending, pool.queued].flatMap((section) =>
+      Object.entries(section)
+        .filter(([sender]) => sender.toLowerCase() === holder.toLowerCase())
+        .flatMap(([, transactions]) => Object.values(transactions)),
+    );
+    requireCheck(
+      pending.length === 1 && pending[0].hash === hash,
+      "This wallet has other local transactions in Anvil. Check wallet activity before discarding.",
+    );
+    await anvil.request({
+      method: "anvil_removePoolTransactions",
+      params: [holder],
+    });
+    try {
+      await client.getTransaction({ hash });
+    } catch (error) {
+      if (error instanceof TransactionNotFoundError) {
+        if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
+        return;
+      }
+      throw error;
+    }
+    throw Error("Anvil still has this transaction. Check confirmation.");
+  }
+  if (!navigator.locks) return discard();
+  return navigator.locks.request(
+    attemptKey(config, holder),
+    { ifAvailable: true },
+    (lock) => {
+      requireCheck(lock, "Another wallet request is in progress.");
+      return discard();
+    },
+  );
 }
