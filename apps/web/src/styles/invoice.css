@@ -285,3 +285,11 @@ td small {
 .usdTarget button {
   margin-block: 10px;
 }
+
+.portfolioReceiptLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: var(--blue);
+}

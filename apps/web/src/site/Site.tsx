@@ -5,6 +5,12 @@ import logo from "../assets/fold.svg";
 import envelope from "./envelope.webp";
 import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
+import { Portfolio } from "../contributor/portfolio/Portfolio";
+import {
+  isPortfolioRoute,
+  portfolioAddress,
+  portfolioLink,
+} from "../contributor/portfolio/routes";
 import { TeamReview } from "../team/TeamReview";
 import { Basket, Network } from "./Network";
 import "./site.css";
@@ -245,6 +251,8 @@ const titles: Record<string, string> = {
 };
 
 function Page({ page }: { page: string }) {
+  if (isPortfolioRoute(page))
+    return <Portfolio initialAddress={portfolioAddress(page)} />;
   switch (page) {
     case "#/":
       return <Home />;
@@ -282,9 +290,11 @@ function Page({ page }: { page: string }) {
 export function Site({ hash }: { hash: string }) {
   const page = location.pathname === "/" ? hash || "#/" : "#/missing";
   const invitation = page.match(/^#\/invite\/([a-f0-9]{64})$/);
-  const title = invitation
-    ? "Contributor invitation"
-    : (titles[page] ?? "Page unavailable");
+  const title = isPortfolioRoute(page)
+    ? "Wallet portfolio"
+    : invitation
+      ? "Contributor invitation"
+      : (titles[page] ?? "Page unavailable");
   return (
     <div className="site">
       <title>{title + " | Payfold"}</title>
@@ -306,6 +316,7 @@ export function Site({ hash }: { hash: string }) {
           <a href="/#/create">Create invoice</a>
           <a href="/#/guide">How it works</a>
           <a href="/#/team">Team invoices</a>
+          <a href={portfolioLink()}>Wallet portfolio</a>
           <a href="/#/open">Open invoice</a>
           <a href="/#/faq">FAQ</a>
           <a href={MONTRA_SECURITY_DOCS}>Montra security</a>

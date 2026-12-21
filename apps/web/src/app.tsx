@@ -1,3 +1,4 @@
+import { isPortfolioRoute } from "./contributor/portfolio/routes";
 import { MarketPrice } from "./MarketPrice";
 import { Site } from "./site/Site";
 import logo from "./assets/fold.svg";
@@ -225,6 +226,7 @@ export function App() {
     (!hash ||
       hash === "#/" ||
       hash === "#/team" ||
+      isPortfolioRoute(hash) ||
       hash.startsWith("#/invite/"));
   return priced ? <MarketPrice>{site}</MarketPrice> : site;
 }

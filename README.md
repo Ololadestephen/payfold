@@ -62,6 +62,10 @@ Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The 
 
 Run `npm run e2e` from `apps/web` in a third terminal with Google Chrome installed and the seed invoice open. The [browser tests](apps/web/scripts/e2e.mjs) create fresh invoices and consume local test shares. Restarting the launcher creates a new deployment and invalidates old links. Rebuild and restart preview after each reset because the build copies the generated session configuration. An unknown broadcast can block further writes while the app checks it. Never assume it failed or retry blindly.
 
+### Check a recipient portfolio
+
+Open [Wallet portfolio](http://127.0.0.1:5173/#/portfolio) and enter a public address, or follow **View recipient portfolio** from a verified receipt. The page shows current Compute and constituent token balances at one checked block. It separately estimates what redeeming the wallet’s Compute would yield. Dollar estimates use Montra’s current Compute valuation. Looking up an address requires no wallet connection.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.

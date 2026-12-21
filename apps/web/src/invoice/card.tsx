@@ -1,3 +1,4 @@
+import { portfolioLink } from "../contributor/portfolio/routes";
 import { InvoiceValue } from "../MarketPrice";
 import { BadgeCheck, Clock3, Info, ShieldCheck } from "lucide-react";
 import { zeroAddress } from "viem";
@@ -53,6 +54,12 @@ export function InvoiceCard(props: InvoiceProps) {
               {invoice.settlementBlock.toLocaleString("en-US")}
             </p>
             <CopyValue value={receipt.hash} label="transaction hash" full />
+            <a
+              className="portfolioReceiptLink"
+              href={portfolioLink(invoice.recipient)}
+            >
+              View recipient portfolio
+            </a>
           </div>
         ) : (
           status === 0 &&

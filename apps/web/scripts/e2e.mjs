@@ -8,6 +8,8 @@ import {
   keccak256,
   toHex,
   erc20Abi,
+  formatUnits,
+  parseAbi,
   http,
   isAddressEqual,
   parseEther,
@@ -286,6 +288,32 @@ async function approve(p) {
   await button(p, "Approve shares").click();
   await button(p, "Confirm approval").click();
 }
+async function checkRecipientPortfolio(page, after) {
+  await page.getByRole("link", { name: "View recipient portfolio" }).click();
+  await page.waitForURL("**/#/portfolio/" + recipient);
+  const holdings = page.getByRole("region", { name: "Wallet holdings" });
+  await text(holdings, formatUnits(after[1], 18) + " Compute");
+  assert.equal(await page.getByLabel("Wallet address").inputValue(), recipient);
+  const amounts = await rpc.readContract({
+    address: compute,
+    abi: parseAbi(["function previewRedeem(uint256) view returns (uint256[])"]),
+    functionName: "previewRedeem",
+    args: [after[1]],
+  });
+  const assets = holdings.getByRole("listitem");
+  for (const [index, decimals] of [18, 8, 8, 8].entries()) {
+    const values = assets.nth(index).getByRole("definition");
+    assert.equal(
+      await values.nth(0).innerText(),
+      formatUnits(after[index + 3], decimals),
+    );
+    assert.equal(
+      await values.nth(1).innerText(),
+      formatUnits(amounts[index], decimals),
+    );
+  }
+  await auditWidths(page);
+}
 async function pay(p, link, mode, shares) {
   await p.goto(link);
   await text(p, "Open");
@@ -348,6 +376,7 @@ async function pay(p, link, mode, shares) {
   await auditWidths(fresh);
   if (mode === "underlying")
     await checkDeliveryTable(fresh, "Actually received");
+  else await checkRecipientPortfolio(fresh, after);
   console.log(
     mode,
     "verified from new walletless session",
