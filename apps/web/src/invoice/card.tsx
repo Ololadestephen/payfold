@@ -12,7 +12,7 @@ const names = ["Open", "Paid", "Canceled", "Replaced", "Expired"];
 
 export function InvoiceCard(props: InvoiceProps) {
   const { config, data } = props;
-  const { invoice, receipt, estimates, failure, block } = data;
+  const { invoice, receipt, failure } = data;
   const { terms, status } = invoice;
   const paid = !!receipt;
   const label = status === 1 && !paid ? "Unverified" : names[status];
@@ -22,25 +22,7 @@ export function InvoiceCard(props: InvoiceProps) {
       <div className="tear" />
       <div className="body">
         <PaymentSteps data={data} address={props.account?.address} />
-        {terms.mode === 1 ? (
-          <Delivery
-            floors={terms.minimumOut}
-            {...(receipt
-              ? ({
-                  kind: "settlement",
-                  values: receipt.amounts,
-                  block: invoice.settlementBlock,
-                } as const)
-              : ({ kind: "estimate", values: estimates, block } as const))}
-          />
-        ) : (
-          <div className="row">
-            <h2>{paid ? "Recipient received" : "Shares requested"}</h2>
-            <strong>
-              {display(receipt?.amounts[0] ?? terms.shares)} Compute
-            </strong>
-          </div>
-        )}
+        <InvoiceDelivery data={data} />
         {failure && (
           <div className="notice" role="alert">
             {failure}
@@ -83,6 +65,33 @@ export function InvoiceCard(props: InvoiceProps) {
         <InvoiceDetails config={config} data={data} />
       </div>
     </article>
+  );
+}
+
+function InvoiceDelivery({ data }: Pick<InvoiceProps, "data">) {
+  const { invoice, receipt, estimates, block } = data;
+  const { terms } = invoice;
+  if (terms.mode === 0)
+    return (
+      <div className="row">
+        <h2>{receipt ? "Recipient received" : "Shares requested"}</h2>
+        <strong>{display(receipt?.amounts[0] ?? terms.shares)} Compute</strong>
+      </div>
+    );
+  return receipt ? (
+    <Delivery
+      kind="settlement"
+      floors={terms.minimumOut}
+      values={receipt.amounts}
+      block={invoice.settlementBlock}
+    />
+  ) : (
+    <Delivery
+      kind="estimate"
+      floors={terms.minimumOut}
+      values={estimates}
+      block={block}
+    />
   );
 }
 
