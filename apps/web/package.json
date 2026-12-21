@@ -20,7 +20,7 @@
     "rehearse:usdc": "node scripts/rehearse-usdc.mjs"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/figtree": "5.3.1",
     "@fontsource/newsreader": "5.3.1",
     "lucide-react": "1.26.0",
     "react": "19.2.8",

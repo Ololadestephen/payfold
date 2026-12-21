@@ -1,8 +1,17 @@
 import { useRef, useState } from "react";
-import { Plus, Menu, X } from "lucide-react";
+import {
+  Plus,
+  Menu,
+  X,
+  FileText,
+  Layers,
+  Link2,
+  BadgeCheck,
+  Server,
+} from "lucide-react";
 import { MONTRA_SECURITY_DOCS } from "../ui";
-import logo from "../assets/fold.svg";
-import envelope from "./envelope.webp";
+import { Brand } from "../Brand";
+import { InvoiceFolder } from "./InvoiceFolder";
 import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
 import { Portfolio } from "../contributor/portfolio/Portfolio";
@@ -19,18 +28,11 @@ import "./responsive.css";
 
 const navigation = [
   ["#/guide", "How it works"],
+  ["#/team", "Team invoices"],
+  [portfolioLink(), "Portfolio"],
   ["#/network", "Network"],
   ["#/faq", "FAQ"],
 ] as const;
-
-function Brand() {
-  return (
-    <a href="/" className="wordmark" aria-label="Payfold home">
-      <img width="34" height="36" src={logo} alt="" />
-      Payfold
-    </a>
-  );
-}
 
 function Header({ hash }: { hash: string }) {
   const [open, setOpen] = useState(false);
@@ -52,7 +54,12 @@ function Header({ hash }: { hash: string }) {
               key={href}
               href={"/" + href}
               onClick={() => setOpen(false)}
-              aria-current={hash === href ? "page" : undefined}
+              aria-current={
+                hash === href ||
+                (href === portfolioLink() && isPortfolioRoute(hash))
+                  ? "page"
+                  : undefined
+              }
             >
               {label}
             </a>
@@ -63,6 +70,7 @@ function Header({ hash }: { hash: string }) {
           href="/#/open"
           aria-current={hash === "#/open" ? "page" : undefined}
         >
+          <FileText />
           Open invoice
         </a>
         <button
@@ -86,51 +94,56 @@ function Home() {
       <section className="intro wrap">
         <div className="introText">
           <h1>
-            One invoice.
-            <br />
-            <em>Four assets.</em>
+            Pay your team <br />
+            in <em>portfolios.</em>
           </h1>
           <p>
-            Get paid in Montra Compute shares or receive the four assets inside.
-            Set a minimum for each asset and share one invoice link.
+            Settle contributor invoices with Montra Composites. Each recipient
+            can keep the shares or receive the four assets inside.
           </p>
           <a className="action" href="/#/create">
+            <Plus />
             Create invoice
           </a>
-          <a className="textLink" href="/#/team">
-            Review team invoices
-          </a>
           <a className="networkNote" href="/#/network">
+            <Server />
             Local Elysium fork, test funds only
           </a>
         </div>
-        <img
-          className="envelope"
-          src={envelope}
-          width="1860"
-          height="1800"
-          fetchPriority="high"
-          alt="A Payfold invoice for 0.025 Compute tucked into a folded blue envelope"
-        />
+        <InvoiceFolder />
       </section>
       <Basket />
       <section className="walkthrough wrap">
-        <h2>
-          From request <br />
-          <em>to receipt</em>
-        </h2>
         <div>
-          <h3>Set the terms</h3>
+          <h2>
+            From request <br />
+            <em>to receipt</em>
+          </h2>
+          <a className="textLink" href="/#/team">
+            Review team invoices
+          </a>
+        </div>
+        <div>
+          <h3>
+            <Layers />
+            Set the terms
+          </h3>
           <p>
             Choose shares or all four underlying assets, pick an expiry and sign
             as the recipient. You can limit payment to a specific wallet.
           </p>
-          <h3>Send the link</h3>
+          <h3>
+            <Link2 />
+            Send the link
+          </h3>
           <p>
             Your client reviews the share cost before connecting. If approval is
             needed, they authorize the exact amount before signing the payment.
           </p>
-          <h3>Check the delivery</h3>
+          <h3>
+            <BadgeCheck />
+            Check the delivery
+          </h3>
           <p>
             Payfold checks the recipient’s balance changes. If even one asset
             falls short, the whole payment reverts.
@@ -157,6 +170,10 @@ function Home() {
 }
 
 const questions = [
+  [
+    "Can I convert my payment to USDC?",
+    "Choose to keep Compute shares. After payment, open your wallet portfolio to review a separate USDC swap on the local conversion fork. Each approval and swap requires its own signature.",
+  ],
   [
     "What is Compute?",
     "Compute is a Montra composite. Each share represents a basket of wNVDAx, EQANT, EQSPCX and EQMU. The payer needs Compute shares before paying an invoice.",
@@ -242,7 +259,7 @@ function Guide() {
 }
 
 const titles: Record<string, string> = {
-  "#/": "Invoices for Montra Compute",
+  "#/": "Pay your team in portfolios",
   "#/guide": "How it works",
   "#/open": "Open invoice",
   "#/team": "Team invoices",
@@ -312,14 +329,23 @@ export function Site({ hash }: { hash: string }) {
       </main>
       <footer>
         <div className="wrap">
-          <Brand />
-          <a href="/#/create">Create invoice</a>
-          <a href="/#/guide">How it works</a>
-          <a href="/#/team">Team invoices</a>
-          <a href={portfolioLink()}>Wallet portfolio</a>
-          <a href="/#/open">Open invoice</a>
-          <a href="/#/faq">FAQ</a>
-          <a href={MONTRA_SECURITY_DOCS}>Montra security</a>
+          <div>
+            <Brand />
+            <p>Local Elysium fork, test funds only</p>
+          </div>
+          <div>
+            <a href="/#/create">Create invoice</a>
+
+            <a href="/#/team">Team invoices</a>
+            <a href={"/" + portfolioLink()}>Wallet portfolio</a>
+            <a href="/#/open">Open invoice</a>
+          </div>
+          <div>
+            <a href="/#/guide">How it works</a>
+            <a href="/#/network">Network</a>
+            <a href="/#/faq">FAQ</a>
+            <a href={MONTRA_SECURITY_DOCS}>Montra security</a>
+          </div>
         </div>
       </footer>
     </div>

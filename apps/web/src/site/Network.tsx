@@ -93,14 +93,18 @@ function Snapshot({
               </span>
             </div>
           ))}
-          <p>Local block {state.quote.at.toLocaleString("en-US")}</p>
         </>
       )}
-      {state && (
-        <button type="button" className="textLink" onClick={recheck}>
-          {network || state === "failed" ? "Check again" : "Refresh estimate"}
-        </button>
-      )}
+      <div className="snapshotFoot">
+        {state && state !== "failed" && !network && (
+          <p>Local block {state.quote.at.toLocaleString("en-US")}</p>
+        )}
+        {state && (
+          <button type="button" className="textLink" onClick={recheck}>
+            {network || state === "failed" ? "Check again" : "Refresh estimate"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -112,8 +116,7 @@ export function Basket() {
       <div className="wrap split">
         <div>
           <h2>
-            Inside a<br />
-            <em>Compute share</em>
+            Inside a <em>Compute share</em>
           </h2>
           <p>
             Each share holds four tokens. Choose a tolerance to see the minimum
@@ -149,9 +152,9 @@ export function Network() {
         Local <em>Elysium fork</em>
       </h1>
       <p>
-        Payfold uses an isolated copy of Elysium at block 28,273,272. Wallet
+        Payfold uses an isolated copy of Elysium on this computer. Wallet
         signatures create transactions here using test funds. Both parties need
-        access to this same session on this computer.
+        access to the same session.
       </p>
       <Snapshot network />
       <h2>Signing with a browser wallet</h2>

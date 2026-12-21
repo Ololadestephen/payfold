@@ -146,3 +146,35 @@ it("withholds the review link for an unreadable row and shows the payer once rea
   fireEvent.click(screen.getByRole("button", { name: "Remove invoice 2" }));
   expect(remove).toHaveBeenCalledWith(2n);
 });
+
+it("reveals the portfolio inside the example invoice without starting a payment", async () => {
+  render(<Site hash="#/" />);
+  await screen.findByText("Local block 123");
+  expect(
+    screen.getByRole("heading", { name: "Pay your team in portfolios." }),
+  ).toBeTruthy();
+  const folder = screen.getByRole("button", {
+    name: "View assets in the example invoice",
+  });
+  fireEvent.click(folder);
+  for (const symbol of ["wNVDAx", "EQANT", "EQSPCX", "EQMU"])
+    expect(folder.textContent).toContain(symbol);
+  fireEvent.click(screen.getByRole("button", { name: "View example invoice" }));
+  expect(folder.textContent).toContain("Example invoice");
+  expect(location.hash).toBe("");
+});
+
+it("marks a linked portfolio as current and returns focus when the menu closes", () => {
+  render(<Site hash="#/portfolio" />);
+  const menu = screen.getByRole("button", { name: "Open menu" });
+  fireEvent.click(menu);
+  const current = screen.getByRole("link", {
+    name: "Portfolio",
+    current: "page",
+  });
+  expect(current.getAttribute("href")).toBe("/#/portfolio");
+  current.focus();
+  fireEvent.keyDown(current, { key: "Escape" });
+  expect(document.activeElement).toBe(menu);
+  expect(menu.getAttribute("aria-expanded")).toBe("false");
+});

@@ -1,0 +1,171 @@
+/* React Bits Folder, adapted for a paper invoice. See /react-bits-license.txt. */
+.folder-root {
+  --paper-back: #c6d5fe;
+  --cover: #3053e3;
+  --spine: #132eae;
+  --stamp: var(--surface);
+  --shade: #13297a33;
+  container-type: inline-size;
+  width: min(100%, 550px);
+  aspect-ratio: 1.08;
+  justify-self: center;
+  position: relative;
+}
+.folder-stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  isolation: isolate;
+  text-align: left;
+  border-radius: var(--panel);
+}
+.folder-layer {
+  position: absolute;
+  display: block;
+  transition: transform 300ms ease;
+}
+.folder-back {
+  inset: 26% 11% 11% 10%;
+  background: var(--spine);
+  border-radius: 4cqw;
+  transform: rotate(7deg);
+  box-shadow:
+    0 4cqw 5cqw -2cqw var(--shade),
+    0 1cqw 2cqw var(--shade);
+}
+.folder-item {
+  width: 67%;
+  height: 72%;
+  top: 2%;
+  left: 16%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 1cqw 3cqw var(--shade);
+  border-radius: 2.3cqw;
+  transform: rotate(-7deg);
+  padding: 5cqw 5.5cqw;
+  font-size: clamp(0.75rem, 3.3cqw, 1.125rem);
+}
+.folder-item.spare {
+  background: var(--paper-back);
+  transform: rotate(12deg);
+  top: 17%;
+  height: 64%;
+  left: 20%;
+}
+.slipHead,
+.slipHead span,
+.slipRow,
+.slipRow > span,
+.slipAssets span,
+.folderToggle {
+  display: flex;
+  align-items: center;
+}
+.slipHead,
+.slipRow {
+  justify-content: space-between;
+}
+.slipHead {
+  color: var(--muted);
+  font-weight: 400;
+  padding-bottom: 3cqw;
+  border-bottom: 1px dashed var(--control);
+}
+.slipHead span {
+  font-size: 4.2cqw;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  gap: 1cqw;
+  color: var(--text);
+}
+.slipHead img {
+  width: 4.2cqw;
+  height: auto;
+}
+.slipAmount {
+  display: block;
+  font-size: 9.4cqw;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  margin: 3.5cqw 0 2.5cqw;
+}
+.slipRow {
+  letter-spacing: -0.025em;
+  font-size: 3.5cqw;
+}
+.folder-item .coin {
+  width: 6.25cqw;
+  height: 6.25cqw;
+  border: 1.5px solid var(--surface);
+}
+.slipRow .coin + .coin {
+  margin-left: -1.5cqw;
+}
+.folder-item .coin svg {
+  width: 75%;
+  height: auto;
+}
+.slipAssets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3cqw;
+  margin-top: 4.5cqw;
+}
+.slipAssets > span {
+  gap: 1.2cqw;
+}
+.folder-front {
+  width: 81%;
+  left: 8%;
+  bottom: 10%;
+  aspect-ratio: 2;
+  transform: rotate(7deg);
+  transform-origin: center bottom;
+  filter: drop-shadow(0 -1cqw 1.4cqw var(--shade));
+}
+.folder-face {
+  width: 100%;
+  height: 100%;
+  display: block;
+  color: var(--cover);
+}
+.folderToggle {
+  position: absolute;
+  bottom: 24%;
+  left: 7%;
+  gap: var(--s2);
+  color: var(--stamp);
+  font-size: clamp(0.75rem, 3cqw, 1rem);
+}
+.folderToggle svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.folder-stage:hover .folderToggle {
+  text-decoration: underline;
+}
+.folder-stage[data-open="true"] .slip {
+  transform: translateY(-12px) rotate(-7deg);
+}
+.folder-stage[data-open="true"] .folder-front {
+  transform: rotate(7deg) scaleY(0.95);
+}
+@media (hover: hover) {
+  .folder-stage[data-open="false"]:hover .slip {
+    transform: translateY(-6px) rotate(-7deg);
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 760px) {
+  .folder-root {
+    width: min(100%, 420px);
+  }
+}

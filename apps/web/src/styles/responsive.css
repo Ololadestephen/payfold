@@ -1,111 +1,84 @@
-@media (max-width: 620px) {
+@media (max-width: 760px) {
+  :root {
+    --gutter: var(--s4);
+  }
   nav {
-    height: 64px;
-    padding: 0 16px;
+    min-height: 72px;
+    gap: var(--s2);
   }
   .brand {
-    font-size: 21px;
-    gap: 4px;
-  }
-  .brand img {
-    height: 26px;
+    font-size: 1.5rem;
+    gap: var(--s1);
   }
   .actions {
-    gap: 10px;
+    gap: var(--s3);
   }
   .actions button,
   .new {
-    font-size: 12px;
-    gap: 4px;
+    font-size: var(--caption);
+    gap: var(--s1);
   }
-  .actions button {
-    padding: 0 8px;
-    min-height: 36px;
+  .actions button,
+  .hero .outline,
+  .go {
+    padding-inline: var(--s2);
   }
-  .actions button svg:first-child {
+  .actions button svg:first-child,
+  .actions .new svg {
     display: none;
   }
   main {
-    width: calc(100% - 24px);
-    padding: 20px 0;
-  }
-  .hero,
-  .body {
-    padding: 20px 17px;
+    padding: var(--s4) 0;
   }
   .hero h1 {
-    font-size: 18px;
-    margin-right: 0;
+    font-size: var(--lead);
   }
   .hero .outline {
-    padding: 0 8px;
-    gap: 4px;
-    font-size: 12px;
+    gap: var(--s1);
+    font-size: var(--caption);
   }
   .amount {
-    min-height: 115px;
+    min-height: 120px;
   }
-  .price {
-    font-size: 40px;
-  }
-  .price span {
-    font-size: 22px;
-  }
-  .meta {
-    gap: 9px;
-    font-size: 12px;
-  }
-  .meta .inline {
-    gap: 5px;
+  .amount > div {
+    max-width: 100%;
   }
   .foldArt {
-    width: 33%;
+    display: none;
+  }
+  .meta {
+    gap: var(--s2);
+    font-size: var(--caption);
   }
   .delivery h2 {
-    font-size: 16px;
+    font-size: var(--copy);
   }
   tbody tr {
-    font-size: 13px;
+    font-size: var(--caption);
   }
   .coin {
-    width: 24px;
-    height: 24px;
+    width: var(--s5);
+    height: var(--s5);
   }
   .coin svg {
     width: 20px;
   }
-  table {
-    table-layout: auto;
-  }
-  thead th {
-    font-size: 11px;
-  }
-  th:first-child {
-    width: auto;
-  }
   .asset {
-    gap: 5px;
-  }
-  .delivery td {
-    font-size: 12px;
-    vertical-align: middle;
-    overflow-wrap: anywhere;
-  }
-  .delivery tr:first-child td {
-    word-break: break-all;
+    gap: var(--s1);
   }
   .segments button {
-    font-size: 13px;
-    padding: 4px;
+    font-size: var(--caption);
+    gap: var(--s1);
   }
-  .editor .price {
-    font-size: 30px;
+  .editor .terms {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .row {
-    flex-wrap: wrap;
+  .body,
+  .modal {
+    gap: var(--s4);
   }
 }
-@media (max-width: 475px) {
+@media (max-width: 560px) {
   table,
   tbody,
   thead,
@@ -122,52 +95,67 @@
   tbody tr {
     display: grid;
     grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);
-    gap: 3px;
-    padding: 11px 0;
+    gap: var(--s1);
+    padding: var(--s3) 0;
     align-items: center;
   }
   tbody th {
     grid-row: 1/3;
     padding: 0;
   }
+  th:first-child {
+    width: auto;
+  }
   .delivery td {
     display: flex;
     flex-direction: column;
     padding: 0;
-    font-size: 13px;
   }
   .mobileColumn {
     display: block;
-    font-size: 11px;
+    font-size: var(--caption);
     color: var(--muted);
   }
-  tbody td:last-child {
-    font-size: 12px;
+  .body,
+  .modal {
+    overflow-wrap: anywhere;
+  }
+  .segments button {
+    flex-direction: column;
+  }
+  .primary,
+  .action {
+    padding-inline: var(--s3);
+  }
+  .modal .row {
+    flex-wrap: nowrap;
   }
 }
-@media (max-width: 355px) {
-  nav {
-    padding: 0 8px;
+@media (max-width: 430px) {
+  .workspace .brand {
+    font-size: 0;
+    min-width: 44px;
   }
-  .actions {
-    gap: 6px;
+  .workspace .brand img {
+    width: 30px;
   }
-  .new svg {
-    display: none;
+  .workspace nav,
+  .workspace .actions {
+    flex-wrap: wrap;
+    gap: var(--s1);
   }
-  .brand img {
-    height: 21px;
-  }
-  .brand {
-    font-size: 18px;
-  }
-  .primary {
-    font-size: 14px;
+  .workspace .actions {
+    gap: var(--s2);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
+  }
+  :is(a, button, summary):active {
+    transform: none;
   }
 }

@@ -66,7 +66,7 @@ function InvoiceLookup() {
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="Paste a link or enter an invoice number"
+        placeholder="Invoice URL or #0067"
         value={value}
         readOnly={busy}
         onChange={(event) => {
@@ -111,7 +111,7 @@ export function ReceiptSearch() {
       <div className="wrap split">
         <div>
           <h2>
-            One link, <em>even after payment.</em>
+            Check a <em>receipt</em>
           </h2>
           <p>
             Reopen an invoice to check the recipient, the shares spent and every
