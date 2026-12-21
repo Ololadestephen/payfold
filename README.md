@@ -121,6 +121,8 @@ If you decline the swap, the portfolio shows both remaining allowances and lets 
 
 A browser wallet can retain a nonce from a previous Anvil session. If the wallet signs a future nonce, use **Verify conversion request** to see the nonce Anvil expects. **Discard queued local request** removes the matching transaction from the local Anvil pool so you can review again. If the wallet keeps proposing its previous nonce, select the current Anvil nonce in the wallet or switch to a fresh disposable account.
 
+A manual OKX Wallet run confirmed both exact approvals and the swap on Anvil at blocks 28,803,057–28,803,059. The swap debited 0.04 Compute and credited 2.071886 USDC to the signing wallet. The balance change matched the USDC transfer event, and both allowances returned to zero.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.
