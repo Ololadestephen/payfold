@@ -1,3 +1,4 @@
+import { PaymentSteps } from "./Stepper";
 import { portfolioLink } from "../contributor/portfolio/routes";
 import { InvoiceValue } from "../MarketPrice";
 import { BadgeCheck, Clock3, Info, ShieldCheck } from "lucide-react";
@@ -20,6 +21,7 @@ export function InvoiceCard(props: InvoiceProps) {
       <InvoiceHeading {...props} label={label} />
       <div className="tear" />
       <div className="body">
+        <PaymentSteps data={data} address={props.account?.address} />
         {terms.mode === 1 ? (
           <Delivery
             floors={terms.minimumOut}

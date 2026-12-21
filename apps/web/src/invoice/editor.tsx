@@ -1,3 +1,4 @@
+import { DraftSteps } from "./Stepper";
 import { payoutDraft } from "./payoutDraft";
 import { InvoiceValue, ShareEstimate } from "../MarketPrice";
 import { invoiceDefaults } from "../contributor/proposal";
@@ -251,6 +252,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
   return (
     <article className="sheet body editor">
       <h1>{review ? "Review terms" : title}</h1>
+      <DraftSteps reviewing={!!review} />
       {payout?.convert && mode === 0 && (
         <p className="notice">
           This invoice pays Compute. After settlement, review a separate USDC
