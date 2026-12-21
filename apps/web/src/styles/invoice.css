@@ -176,6 +176,9 @@ td small {
   display: none;
 }
 .coin {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
   border-radius: 50%;
   width: var(--s6);
   height: var(--s6);

@@ -7,7 +7,7 @@ import {
 } from "react";
 import { amount, display } from "./amounts";
 import endpoints from "./network/montra-endpoints.json";
-import { compute } from "./network/montra";
+import { compute, assets } from "./network/montra";
 import { dollars, readPrice, sharesForUsd, type Price } from "./valuation";
 import { date } from "./ui";
 
@@ -59,6 +59,25 @@ export function MarketPrice({ children }: { children: ReactNode }) {
   }, [price]);
   return (
     <PriceContext.Provider value={price}>{children}</PriceContext.Provider>
+  );
+}
+
+export function useMarketPrice() {
+  return useContext(PriceContext);
+}
+
+export function AssetValue({ index, units }: { index: number; units: bigint }) {
+  const price = useMarketPrice();
+  const unit = price?.unitPrices?.[index];
+  if (!price || !unit) return null;
+  return (
+    <span className="assetUsd">
+      ≈{" "}
+      {dollars(units * 10n ** BigInt(18 - assets[index].decimals), {
+        ...price,
+        usd: unit,
+      })}
+    </span>
   );
 }
 

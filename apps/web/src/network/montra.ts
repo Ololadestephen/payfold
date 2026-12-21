@@ -17,21 +17,29 @@ export const assets = [
   {
     address: "0x11265018bF2d5a99fb71EFaE73aD670203C1dF44",
     symbol: "wNVDAx",
+    name: "Wrapped NVIDIA xStock",
+    mark: "NV",
     decimals: 18,
   },
   {
     address: "0x529F5B123D6782f0A09f59587Bc87D86aDC65652",
     symbol: "EQANT",
+    name: "EQX Tokenized ANT",
+    mark: "AN",
     decimals: 8,
   },
   {
     address: "0x8264c91CedFE6CC078116083d5a3e198c16B1898",
     symbol: "EQSPCX",
+    name: "EQX Tokenized SPCX",
+    mark: "SX",
     decimals: 8,
   },
   {
     address: "0x85854E22a602FFF395240d0739D42E51f542018a",
     symbol: "EQMU",
+    name: "EQX Tokenized MU",
+    mark: "MU",
     decimals: 8,
   },
 ] as const;

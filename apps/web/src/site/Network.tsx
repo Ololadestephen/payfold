@@ -1,4 +1,4 @@
-import { PriceSource } from "../MarketPrice";
+import { AssetValue, PriceSource } from "../MarketPrice";
 import { useEffect, useState } from "react";
 import { Coin } from "../ui";
 import { display, minimum } from "../amounts";
@@ -77,19 +77,27 @@ function Snapshot({
                 : "Minimum for 1 Compute"}
             </span>
           </div>
-          {assets.map(({ symbol, decimals }, i) => (
+          {assets.map(({ symbol, decimals, name }, i) => (
             <div className="line" key={symbol}>
               <span>
                 <Coin i={i} />
-                {symbol}
+                <span>
+                  {symbol}
+                  <small>{name}</small>
+                </span>
               </span>
-              <span className="quantity">
-                {display(
-                  tolerance === undefined
-                    ? state.quote.estimates[i]
-                    : minimum(state.quote.estimates[i], tolerance),
-                  decimals,
+              <span className="assetNumbers">
+                {tolerance === undefined && (
+                  <AssetValue units={state.quote.estimates[i]} index={i} />
                 )}
+                <span className="quantity">
+                  {display(
+                    tolerance === undefined
+                      ? state.quote.estimates[i]
+                      : minimum(state.quote.estimates[i], tolerance),
+                    decimals,
+                  )}
+                </span>
               </span>
             </div>
           ))}

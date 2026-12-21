@@ -128,36 +128,9 @@ export function Modal({
 }
 
 export function Coin({ i }: { i: number }) {
-  const art = [
-    <path d="M2 12Q11 2 22 10V17Q11 23 2 12M6 12Q12 6 18 12Q12 19 6 12M10 12L13 10L15 13L12 15ZM12 4V20" />,
-    <path d="m3 18 6-12 6 12M15 6l6 12M6 14h6" strokeWidth="2.5" />,
-    <path d="M3 17C9 11 15 8 23 6M4 9L16 17H20L14 13M6 17H2" />,
-    <>
-      <path d="M4 16v-7l1 3q3-6 7 0 5-6 7 0v4M12 12v4" />
-      <ellipse
-        cx="12"
-        cy="12"
-        rx="11"
-        ry="5"
-        transform="rotate(-33 12 12)"
-        strokeWidth="1"
-      />
-    </>,
-  ];
   return (
-    <span className={"coin coin" + i}>
-      <svg
-        aria-hidden="true"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.65"
-        strokeLinecap="round"
-      >
-        {art[i]}
-      </svg>
+    <span aria-hidden="true" className={"coin coin" + i}>
+      {assets[i]?.mark ?? "?"}
     </span>
   );
 }

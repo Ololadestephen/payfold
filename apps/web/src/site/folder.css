@@ -6,7 +6,7 @@
   --stamp: var(--surface);
   --shade: #13297a33;
   container-type: inline-size;
-  width: min(100%, 550px);
+  width: min(106%, 606px);
   aspect-ratio: 1.08;
   justify-self: center;
   position: relative;
@@ -96,6 +96,7 @@
   font-size: 3.5cqw;
 }
 .folder-item .coin {
+  font-size: clamp(0.65rem, 2.35cqw, 0.825rem);
   width: 6.25cqw;
   height: 6.25cqw;
   border: 1.5px solid var(--surface);
@@ -166,7 +167,7 @@
 }
 @media (max-width: 760px) {
   .folder-root {
-    width: min(100%, 420px);
+    width: min(100%, 445px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

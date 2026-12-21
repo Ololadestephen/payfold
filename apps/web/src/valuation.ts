@@ -1,11 +1,16 @@
 import { maxUint256 } from "viem";
 import { amount } from "./amounts";
-import { compute } from "./network/montra";
+import { compute, assets } from "./network/montra";
 
 export const maxPriceAge = 5 * 60_000;
 const unitsPerShare = 10n ** 18n;
 const unitsPerCent = (unitsPerShare * unitsPerShare) / 100n;
-export type Price = { usd: bigint; at: number; expires: number };
+export type Price = {
+  usd: bigint;
+  at: number;
+  expires: number;
+  unitPrices?: readonly (bigint | undefined)[];
+};
 
 function validTimestamp(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
@@ -16,8 +21,9 @@ function emptyList(value: unknown) {
 }
 
 export function readPrice(payload: unknown, now: number): Price {
-  const { address, value } = (payload ?? {}) as {
+  const { address, value, recipe } = (payload ?? {}) as {
     address?: unknown;
+    recipe?: unknown;
     value?: Record<string, unknown>;
   };
   if (
@@ -28,7 +34,37 @@ export function readPrice(payload: unknown, now: number): Price {
     !emptyList(value.unpriced)
   )
     throw Error("Incomplete Compute valuation.");
-  return parseQuote(value, now);
+  const price = parseQuote(value, now);
+  if (Array.isArray(recipe))
+    price.unitPrices = assets.map((asset) => {
+      const entries = recipe.filter(
+        (row) =>
+          typeof row?.address === "string" &&
+          row.address.toLowerCase() === asset.address.toLowerCase(),
+      );
+      if (entries.length !== 1) return;
+      const row = entries[0];
+      if (
+        row.symbol !== asset.symbol ||
+        row.decimals !== asset.decimals ||
+        row.trusted !== true ||
+        row.blocked ||
+        row.usdBasis !== "elysium" ||
+        !validTimestamp(row.usdAt) ||
+        row.usdAt < price.expires - maxPriceAge ||
+        row.usdAt > price.at ||
+        typeof row.usd !== "number" ||
+        !Number.isFinite(row.usd) ||
+        row.usd <= 0
+      )
+        return;
+      try {
+        return amount(String(row.usd));
+      } catch {
+        return undefined;
+      }
+    });
+  return price;
 }
 
 function parseQuote(value: Record<string, unknown>, now: number): Price {

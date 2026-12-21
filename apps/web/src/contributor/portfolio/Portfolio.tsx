@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { display } from "../../amounts";
-import { PriceSource, UsdEstimate } from "../../MarketPrice";
+import { AssetValue, PriceSource, UsdEstimate } from "../../MarketPrice";
 import { assets } from "../../network/montra";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
 import { ConversionPreview } from "./ConversionPreview";
@@ -43,14 +43,23 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
           <li key={symbol}>
             <h3>
               <Coin i={index} />
-              {symbol}
+              <span>
+                {symbol}
+                <small>{assets[index].name}</small>
+              </span>
             </h3>
             <dl>
-              <dt>Held in wallet</dt>
+              <dt>
+                Held in wallet{" "}
+                <AssetValue units={data.holdings[index]} index={index} />
+              </dt>
               <dd>{display(data.holdings[index], decimals)}</dd>
               {data.estimates && (
                 <>
-                  <dt>Estimated from redemption</dt>
+                  <dt>
+                    <span>Estimated from redemption</span>{" "}
+                    <AssetValue units={data.estimates[index]} index={index} />
+                  </dt>
                   <dd>{display(data.estimates[index], decimals)}</dd>
                 </>
               )}

@@ -96,3 +96,29 @@ it("uses a single market reading and converts only on explicit request", async (
   expect(amount(apply.mock.calls[0][0])).toBe(sharesForUsd("2.50", price));
   expect(api).toHaveBeenCalledTimes(1);
 });
+
+it("prices only matching, trusted and fresh constituents even when the feed is reordered", () => {
+  const leg = {
+    address: "0x529f5b123d6782f0a09f59587bc87d86adc65652",
+    symbol: "EQANT",
+    decimals: 8,
+    usd: 41.5,
+    usdAt: now,
+    usdBasis: "elysium",
+    trusted: true,
+  };
+  const quote = (recipe: unknown[]) =>
+    readPrice({ ...payload, recipe }, now).unitPrices;
+  expect(quote([leg])?.[1]).toBe(amount("41.5"));
+  for (const invalid of [
+    { trusted: false },
+    { usdAt: now - maxPriceAge },
+    { decimals: 18 },
+    { symbol: "Wrong" },
+    { blocked: true },
+    { usd: Infinity },
+    { usdBasis: "untrusted" },
+  ])
+    expect(quote([{ ...leg, ...invalid }])?.[1]).toBeUndefined();
+  expect(quote([leg, leg])?.[1]).toBeUndefined();
+});
