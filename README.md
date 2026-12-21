@@ -54,13 +54,25 @@ npm run build
 npm run preview
 ```
 
-Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The app reads Elysium block 28,273,272 and writes only to Anvil on port 8547, chain 31337. Keep both ports private. The launcher creates two throwaway accounts using local impersonation. These test accounts need no extension or real funds. To sign with OKX Wallet, see [Network](http://127.0.0.1:5173/#/network) and choose **Browser wallet** with a disposable account funded on this fork. Signing requires local HYPE for gas. Paying also requires local Compute.
+Open [Payfold on loopback](http://127.0.0.1:5173/) using that exact origin. The default launcher reads Elysium block 28,273,272. The conversion launcher uses block 28,803,052. Both write only to Anvil on port 8547, chain 31337. Keep both ports private. The launcher creates two throwaway accounts using local impersonation. These test accounts need no extension or real funds. To sign with OKX Wallet, see [Network](http://127.0.0.1:5173/#/network) and choose **Browser wallet** with a disposable account funded on this fork. Signing requires local HYPE for gas. Paying also requires local Compute.
 
 1. Use the home page to compare estimated quantities and minimums for one Compute share. Inspect the [first invoice](http://127.0.0.1:5173/#/app) without connecting, or choose [Create invoice](http://127.0.0.1:5173/#/create), connect as **Test recipient** and copy the link after creation.
 2. Open the link in a separate browser profile on the same computer. Choose **Test payer**. The payer starts with 2 Compute. Review any exact approval, then review payment separately.
 3. Sign out and [open the invoice](http://127.0.0.1:5173/#/open) by link or invoice number. Compare the agreed terms with the amounts delivered. [Receipt verification](apps/web/src/network/protocol.ts) checks the contract, invoice, event and canonical receipt. One mined block is sufficient for this local fork only.
 
 Run `npm run e2e` from `apps/web` in a third terminal with Google Chrome installed and the seed invoice open. The [browser tests](apps/web/scripts/e2e.mjs) create fresh invoices and consume local test shares. Restarting the launcher creates a new deployment and invalidates old links. Rebuild and restart preview after each reset because the build copies the generated session configuration. An unknown broadcast can block further writes while the app checks it. Never assume it failed or retry blindly.
+
+### Compare payouts and open the workspace
+
+Start on the [homepage](http://127.0.0.1:5173/) with a dollar target. The folder and calculator share the same estimate. Choose **Receive assets** to check four token quantities and their 1% minimums, or **Keep portfolio** to receive Compute. **Use these terms** opens an editable invoice with the calculated share amount and delivery choice. The editor refreshes the asset estimate before review. If Montra’s price is unavailable, select **Enter Compute directly**.
+
+**Convert to USDC** requests a read-only Elysium market quote for the entered amount. **Create share invoice** requests Compute. After settlement the recipient can review a separate swap on the conversion fork. Market conditions and local liquidity can differ.
+
+Select [Launch app](http://127.0.0.1:5173/#/dashboard) to see the 12 most recent invoices on the local deployment. Connect a wallet to check its Compute balance and narrow the records to invoices it received, was assigned or paid. The account stays connected while navigating the workspace. Reloading the page requires reconnecting.
+
+- [Invoices](http://127.0.0.1:5173/#/invoices) opens links and numbers, filters the current page and lets you browse older invoices.
+- [Activity](http://127.0.0.1:5173/#/activity) lists creation, cancellation, replacement and verified payment transactions for each page of invoices. Open the invoice for the full terms and receipt.
+- [Settings](http://127.0.0.1:5173/#/settings) shows the connected account and contract, links to the local network details and saves the compact list preference in this browser.
 
 ### Check a recipient portfolio
 
@@ -127,7 +139,7 @@ A manual OKX Wallet run confirmed both exact approvals and the swap on Anvil at 
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.
 
-The list is saved in this browser. Clearing it removes the saved links.
+Open **Contributors** to label checked recipient addresses. Labels stay in this browser and never enter invoice terms, links or exports. Leave a label blank to remove it. Clearing the list removes its saved links and labels.
 
 Open **Treasury funding**, enter a payer address and select **Check funding**. The panel reads Compute and HYPE balances at the invoice review block. It shows assigned obligations and the Compute shortfall, with eligible unassigned invoices listed separately. Open invoices below their minimum are included in the totals. If an invoice cannot be read, the panel marks the assigned amount as partial and withholds the shortfall.
 
@@ -155,7 +167,7 @@ Hosting the frontend alone would point each visitor at their own loopback addres
 
 ### Browser evidence
 
-The landing page revision passed `npm test` (89 client tests), `npm run build` and `npm run e2e`. The browser suite exercises invoice creation from home, fork-backed estimates and signed-out lookup.
+The workspace revision passed `npm test` (176 client tests), `npm run build`, `npm run e2e` and `npm run e2e:conversion`. Chrome exercised the calculator handoff, wallet changes, dashboard records, payment and recovery on the conversion fork. The calculator test uses a fixed market price and fork-backed token quantities. The conversion suite uses a disposable injected signer. Layout and accessibility checks covered widths from 320 to 1440 pixels.
 
 The built app passed the following checks on the local fork. The rejection test uses a mock browser provider. Successful writes and the racing cancellation execute on Anvil.
 
