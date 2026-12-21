@@ -1,3 +1,5 @@
+import { PriceSource, UsdEstimate } from "../MarketPrice";
+import { amount } from "../amounts";
 import { useState, type FormEvent } from "react";
 import { validProposal, type Proposal } from "./proposal";
 import { loadConfig } from "../network/local";
@@ -57,7 +59,11 @@ function ProposalTerms({ proposal }: { proposal: Proposal }) {
         <dt>Test email</dt>
         <dd>{proposal.email}</dd>
         <dt>Amount</dt>
-        <dd>{proposal.shares} Compute</dd>
+        <dd>
+          <UsdEstimate shares={amount(proposal.shares)} />
+          {proposal.shares} Compute
+          <PriceSource />
+        </dd>
         <dt>Local test payer</dt>
         <dd>{proposal.payer}</dd>
       </dl>

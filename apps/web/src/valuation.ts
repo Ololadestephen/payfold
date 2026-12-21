@@ -1,0 +1,68 @@
+import { maxUint256 } from "viem";
+import { amount } from "./amounts";
+import { compute } from "./network/montra";
+
+export const maxPriceAge = 5 * 60_000;
+const unitsPerShare = 10n ** 18n;
+const unitsPerCent = (unitsPerShare * unitsPerShare) / 100n;
+export type Price = { usd: bigint; at: number; expires: number };
+
+function validTimestamp(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value);
+}
+
+function emptyList(value: unknown) {
+  return Array.isArray(value) && value.length === 0;
+}
+
+export function readPrice(payload: unknown, now: number): Price {
+  const { address, value } = (payload ?? {}) as {
+    address?: unknown;
+    value?: Record<string, unknown>;
+  };
+  if (
+    typeof address !== "string" ||
+    address.toLowerCase() !== compute.toLowerCase() ||
+    value?.trusted !== true ||
+    !emptyList(value.stale) ||
+    !emptyList(value.unpriced)
+  )
+    throw Error("Incomplete Compute valuation.");
+  return parseQuote(value, now);
+}
+
+function parseQuote(value: Record<string, unknown>, now: number): Price {
+  const { at, inputsAt, usd } = value;
+  if (
+    typeof usd !== "number" ||
+    !Number.isFinite(usd) ||
+    usd <= 0 ||
+    !validTimestamp(at) ||
+    !validTimestamp(inputsAt) ||
+    inputsAt > at ||
+    at > now ||
+    inputsAt + maxPriceAge <= now
+  )
+    throw Error("Invalid or expired Compute price.");
+  return { usd: amount(String(usd)), at, expires: inputsAt + maxPriceAge };
+}
+
+export function dollars(shares: bigint, price: Price) {
+  const value = shares * price.usd;
+  if (value > 0n && value < unitsPerCent) return "<$0.01";
+  const cents = (value + unitsPerCent / 2n) / unitsPerCent;
+  return (
+    "$" +
+    (cents / 100n).toLocaleString("en-US") +
+    "." +
+    String(cents % 100n).padStart(2, "0")
+  );
+}
+
+export function sharesForUsd(input: string, price: Price) {
+  if (price.expires <= Date.now()) throw Error("Refresh the price first.");
+  const shares = (amount(input, 2) * unitsPerCent) / price.usd;
+  if (!shares || shares > maxUint256)
+    throw Error("Amount outside the supported range.");
+  return shares;
+}

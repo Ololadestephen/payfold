@@ -18,13 +18,17 @@ vi.mock("../src/invoice/read", async (actual) => ({
 
 beforeAll(installDialogShim);
 beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(Error("Offline")));
   history.replaceState(null, "", "/#/app");
   mocks.loadConfig.mockReset().mockResolvedValue(config);
   mocks.useInvoice.mockReset().mockReturnValue({
     data: { invoice: openInvoice(compute), block: 10n },
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 it("shows a recoverable startup error when the local deployment is unavailable", async () => {
   mocks.loadConfig.mockRejectedValueOnce(

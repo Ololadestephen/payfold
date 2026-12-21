@@ -1,3 +1,4 @@
+import { MarketPrice } from "./MarketPrice";
 import { Site } from "./site/Site";
 import logo from "./assets/fold.svg";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -213,6 +214,17 @@ function subscribeToRoute(change: () => void) {
 export function App() {
   const hash = useSyncExternalStore(subscribeToRoute, () => location.hash);
   if (location.pathname === "/" && /^#\/(app$|create$|invoice\/)/.test(hash))
-    return <LocalApp hash={hash} />;
-  return <Site key={hash} hash={hash} />;
+    return (
+      <MarketPrice>
+        <LocalApp hash={hash} />
+      </MarketPrice>
+    );
+  const site = <Site key={hash} hash={hash} />;
+  const priced =
+    location.pathname === "/" &&
+    (!hash ||
+      hash === "#/" ||
+      hash === "#/team" ||
+      hash.startsWith("#/invite/"));
+  return priced ? <MarketPrice>{site}</MarketPrice> : site;
 }

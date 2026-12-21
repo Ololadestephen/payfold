@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Copy, Link2, X, ChevronDown, Box, ArrowUpRight } from "lucide-react";
+import endpoints from "./network/montra-endpoints.json";
 import { assets, compute, type Config } from "./network/protocol";
 import { display } from "./amounts";
 
@@ -242,8 +243,7 @@ export function Delivery(props: DeliveryProps) {
   );
 }
 
-export const MONTRA_SECURITY_DOCS =
-  "https://composites.montramarkets.xyz/docs/security";
+export const MONTRA_SECURITY_DOCS = endpoints.security;
 
 export function Details({
   config,

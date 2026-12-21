@@ -253,3 +253,35 @@ td small {
   flex-shrink: 0;
   margin-top: 1px;
 }
+.priceSource,
+.shareLabel {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.exactShares:not(.price),
+.usdEstimate {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.teamTotals > .usdEstimate {
+  font-size: 1.75rem;
+}
+.usdTarget {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.usdTarget summary {
+  color: var(--blue);
+  min-height: 44px;
+}
+.usdTarget button {
+  margin-block: 10px;
+}

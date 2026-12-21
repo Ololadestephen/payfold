@@ -1,3 +1,4 @@
+import { PriceSource } from "../MarketPrice";
 import { useEffect, useState } from "react";
 import { Coin } from "../ui";
 import { display, minimum } from "../amounts";
@@ -118,6 +119,7 @@ export function Basket() {
             Each share holds four tokens. Choose a tolerance to see the minimum
             you’d accept for each one. Market values can still change.
           </p>
+          <PriceSource />
           <div
             className="tolerance"
             role="group"

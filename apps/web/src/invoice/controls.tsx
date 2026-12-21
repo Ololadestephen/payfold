@@ -1,3 +1,4 @@
+import { UsdEstimate } from "../MarketPrice";
 import { useState } from "react";
 import { ArrowRight, Wallet, RefreshCw } from "lucide-react";
 import { isAddressEqual } from "viem";
@@ -123,6 +124,7 @@ export function InvoiceControls({
       )}
       {confirm && account && valid && status === 0 && (
         <Modal title={titles[confirm]} onClose={() => setConfirm(undefined)}>
+          {confirm !== "cancel" && <UsdEstimate shares={terms.shares} />}
           <p>
             {confirm === "approve"
               ? `Allow Payfold to spend exactly ${quantity}. Approval is separate from payment and can remain after a failed payment.`

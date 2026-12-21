@@ -15,6 +15,12 @@ Montra supports redemption to a designated address. Payfold adds a recipient-def
 
 One application contract supports both modes, cancellation and atomic replacement. Replacing an open invoice retires its link and requires fresh review of the successor. There is no escrow between transactions, swapping or fiat payout.
 
+### Dollar estimates
+
+Invoices, receipts and team totals show a current USD estimate alongside the exact Compute amount. In the editor, choose **Calculate shares from USD**, enter a target and select **Use share amount**. The invoice fixes the resulting share quantity. Its market value can change.
+
+The app checks [Montra’s public valuation](https://composites.montramarkets.xyz/docs/api) every minute. A receipt values the shares at the displayed market timestamp. Historical settlement prices and sale proceeds require separate evidence. The app falls back to exact shares when a price is missing, incomplete, untrusted or based on inputs at least five minutes old. The local fork uses test balances.
+
 ## Run the checks
 
 Use Bash, npm and [Foundry](https://getfoundry.sh/) 1.5.1 (forge and cast build b0a9dd9). The project pins solc 0.8.26, Cancun, 800 optimizer runs and OpenZeppelin Contracts 5.6.1. Forge may fetch solc on first build. Cancun support is required for the transient reentrancy guard. The offline tests use local stubs. Wallets, keys and funded accounts are unnecessary.

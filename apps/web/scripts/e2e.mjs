@@ -167,7 +167,7 @@ async function checkQuantityDisplay(creator, visitor) {
     await visitor.goto(link);
     await text(visitor, "Open");
     assert.equal(
-      await visitor.locator(".price").innerText(),
+      await visitor.locator(".exactShares").innerText(),
       quantity + " Compute",
     );
     await visitor.locator("summary").click();
@@ -582,6 +582,51 @@ async function checkSite() {
   }
 }
 
+async function checkUsdDisplay() {
+  const viewer = await page(320);
+  const feed =
+    "https://api.montramarkets.xyz/api/composites/" + compute.toLowerCase();
+  let trusted = true;
+  try {
+    await viewer.route(feed, (route) => {
+      const at = Date.now();
+      return route.fulfill({
+        json: {
+          address: compute,
+          value: {
+            usd: 50,
+            at,
+            inputsAt: at,
+            trusted,
+            stale: [],
+            unpriced: [],
+          },
+        },
+      });
+    });
+    await viewer.goto(base + "#/create");
+    await viewer.getByText("Calculate shares from USD").click();
+    await viewer.getByLabel("Target value in USD").fill("2.50");
+    await button(viewer, "Use share amount").click();
+    assert.equal(await viewer.getByLabel("Share amount").inputValue(), "0.05");
+    await text(viewer, "≈ $2.50");
+    await auditWidths(viewer);
+    await viewer.goto(base + "#/app");
+    await text(viewer, "Estimated value now");
+    const original = await viewer.locator(".exactShares").innerText();
+    trusted = false;
+    await viewer.reload();
+    await text(viewer, "USD estimate unavailable");
+    assert.equal(await viewer.locator(".exactShares").innerText(), original);
+    assert.equal(await viewer.getByText("Estimated value now").count(), 0);
+    console.log(
+      "Fixed price fixture checked USD entry, exact shares and untrusted feed fallback",
+    );
+  } finally {
+    await viewer.close();
+  }
+}
+
 async function checkInvitation() {
   const proposal = proposalFor(config, "contributor@team.test", "0.005");
   const { mail, review } = createInvitation(proposal);
@@ -788,6 +833,7 @@ const creator = await page(375),
   visitor = await page();
 try {
   await checkSite();
+  await checkUsdDisplay();
   await checkInvitation();
   await creator.goto(base + "#/app");
   await text(creator, "Open");

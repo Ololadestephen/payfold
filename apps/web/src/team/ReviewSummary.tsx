@@ -1,3 +1,4 @@
+import { PriceSource, UsdEstimate } from "../MarketPrice";
 import { zeroAddress } from "viem";
 import { date } from "../ui";
 
@@ -27,7 +28,10 @@ export function InvoiceRow({
       {invoice && (
         <dl>
           <dt>Amount</dt>
-          <dd>{display(invoice.terms.shares)} Compute</dd>
+          <dd>
+            <UsdEstimate shares={invoice.terms.shares} />
+            {display(invoice.terms.shares)} Compute
+          </dd>
           <dt>Recipient</dt>
           <dd>{invoice.recipient}</dd>
           <dt>Delivery</dt>
@@ -85,19 +89,24 @@ export function ReviewTotals({
   );
   return (
     <section className="teamTotals" aria-label="Invoice totals">
+      <UsdEstimate shares={outstanding} />
       <p role="status">
         <strong>{display(outstanding)} Compute</strong> outstanding across{" "}
         {openCount} open {openCount === 1 ? "invoice" : "invoices"}. Checked at
         block {snapshot.block.toLocaleString("en-US")}.
         {incomplete && " Total incomplete. Some invoices are unavailable."}
       </p>
+      <PriceSource />
       {!!paid.size && (
         <>
           <h2>Verified payments by payer</h2>
           <ul>
             {[...paid].map(([payer, shares]) => (
               <li key={payer}>
-                {display(shares)} Compute from {payer}
+                <UsdEstimate shares={shares} />
+                <span>
+                  {display(shares)} Compute from {payer}
+                </span>
               </li>
             ))}
           </ul>

@@ -1,3 +1,4 @@
+import { InvoiceValue } from "../MarketPrice";
 import { BadgeCheck, Clock3, Info, ShieldCheck } from "lucide-react";
 import { zeroAddress } from "viem";
 import { invoiceLink } from "../links";
@@ -133,18 +134,12 @@ function InvoiceHeading({
         <CopyValue label="invoice link" link value={link} />
       </div>
       <div className="amount">
-        <div>
-          <span>
-            {paid
-              ? "Shares spent"
-              : status === 0
-                ? "You pay"
-                : "Invoice amount"}
-          </span>
-          <div className="price">
-            {display(terms.shares)} <span>Compute</span>
-          </div>
-        </div>
+        <InvoiceValue
+          shares={terms.shares}
+          label={
+            paid ? "Shares spent" : status === 0 ? "You pay" : "Invoice amount"
+          }
+        />
         <img
           alt=""
           width="210"

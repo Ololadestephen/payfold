@@ -13,7 +13,10 @@ import { invoiceDefaults } from "../src/contributor/proposal";
 import { loadConfig } from "../src/network/local";
 import { config } from "./localFixture";
 
-vi.mock("../src/network/local", () => ({ loadConfig: vi.fn() }));
+vi.mock("../src/network/local", async (original) => ({
+  ...(await original<typeof import("../src/network/local")>()),
+  loadConfig: vi.fn(),
+}));
 const token = "a".repeat(64);
 const proposal = {
   email: "test@team.test",

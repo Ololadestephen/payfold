@@ -1,3 +1,4 @@
+import { InvoiceValue, ShareEstimate } from "../MarketPrice";
 import { invoiceDefaults } from "../contributor/proposal";
 import { useQuote, type Quote } from "./quote";
 import { useState, useEffect } from "react";
@@ -77,9 +78,7 @@ function Review({
             ))}
         </div>
       )}
-      <div className="price">
-        {display(terms.shares)} <span>Compute</span>
-      </div>
+      <InvoiceValue shares={terms.shares} label="Requested shares" />
       <p>
         {terms.mode ? "Receive underlying assets" : "Keep shares"} · Expires{" "}
         {date(terms.expiresAt)}
@@ -277,6 +276,10 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                 <strong>Compute</strong>
               </div>
             </label>
+            <ShareEstimate
+              text={text}
+              onApply={(value) => edit({ text: value })}
+            />
             <div>
               <strong>Delivery</strong>
               <div className="segments">
