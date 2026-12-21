@@ -17,7 +17,7 @@ import { loadConfig } from "../../src/network/local";
 import { compute } from "../../src/network/montra";
 import { Calculator } from "../../src/site/Calculator";
 import { usePayout } from "../../src/site/usePayout";
-import { maxPriceAge } from "../../src/valuation";
+import { maxPriceAge } from "../../src/network/valuation";
 import { config } from "../localFixture";
 
 vi.mock("../../src/network/local", async (actual) => ({
@@ -138,6 +138,7 @@ it("removes stale asset minimums on refresh and blocks the draft until a success
 });
 
 it("expires dollar-based terms when the price inputs age out before the next feed poll", async () => {
+  const remainingLifetimeMs = 2_000;
   const at = Date.now();
   vi.stubGlobal(
     "fetch",
@@ -148,7 +149,7 @@ it("expires dollar-based terms when the price inputs age out before the next fee
           trusted: true,
           usd: 100,
           at,
-          inputsAt: at - maxPriceAge + 2000,
+          inputsAt: at - maxPriceAge + remainingLifetimeMs,
           stale: [],
           unpriced: [],
         },
@@ -163,7 +164,7 @@ it("expires dollar-based terms when the price inputs age out before the next fee
   await tick();
   expect(screen.getByText("1 Compute")).toBeTruthy();
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(remainingLifetimeMs);
   });
   expect(screen.queryByText("1 Compute")).toBeNull();
   expect(screen.getByText("USD estimate unavailable")).toBeTruthy();

@@ -7,7 +7,7 @@ import {
   maxPriceAge,
   readPrice,
   sharesForUsd,
-} from "../../src/valuation";
+} from "../../src/network/valuation";
 import {
   InvoiceValue,
   MarketPrice,

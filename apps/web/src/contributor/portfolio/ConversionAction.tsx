@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { isAddressEqual, isHash, zeroHash, type Address, type Hex } from "viem";
 import type { Account } from "../../account";
 import { amount, display } from "../../amounts";
-import { explain } from "../../errors";
+import { explain } from "../../network/errors";
 import {
   conversionPermit2,
   conversionPin,

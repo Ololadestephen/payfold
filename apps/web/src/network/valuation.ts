@@ -1,6 +1,6 @@
 import { maxUint256 } from "viem";
-import { amount } from "./amounts";
-import { compute, assets } from "./network/montra";
+import { amount } from "../amounts";
+import { compute, assets } from "./montra";
 
 export const maxPriceAge = 5 * 60_000;
 const unitsPerShare = 10n ** 18n;
@@ -36,14 +36,18 @@ export function readPrice(payload: unknown, now: number): Price {
   )
     throw Error("Incomplete Compute valuation.");
   const price = parseQuote(value, now);
-  const block = value.asOfBlock;
-  if (typeof block === "number" && Number.isSafeInteger(block) && block > 0)
-    price.block = block;
+  price.block = marketBlock(value.asOfBlock);
   if (Array.isArray(recipe))
     price.unitPrices = assets.map((asset) =>
       constituentPrice(recipe, asset, price),
     );
   return price;
+}
+
+function marketBlock(value: unknown) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value
+    : undefined;
 }
 
 function constituentPrice(

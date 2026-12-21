@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { checkChain, client, preview, type Config } from "../network/protocol";
 import { amount } from "../amounts";
-import { explain } from "../errors";
+import { explain } from "../network/errors";
 
 export type Quote = {
   shares: bigint;

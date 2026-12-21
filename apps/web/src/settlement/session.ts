@@ -4,7 +4,7 @@ import type { Config } from "../network/protocol";
 import type { Account } from "../account";
 import type { Action, Attempt } from "./actions";
 import { invoiceLink } from "../links";
-import { explain } from "../errors";
+import { explain } from "../network/errors";
 import {
   monitorRecovery,
   submitFromTab,

@@ -8,7 +8,12 @@ import {
 import { amount, display } from "./amounts";
 import endpoints from "./network/montra-endpoints.json";
 import { compute, assets } from "./network/montra";
-import { dollars, readPrice, sharesForUsd, type Price } from "./valuation";
+import {
+  dollars,
+  readPrice,
+  sharesForUsd,
+  type Price,
+} from "./network/valuation";
 import { date } from "./ui";
 
 const millisecondsPerSecond = 1000;

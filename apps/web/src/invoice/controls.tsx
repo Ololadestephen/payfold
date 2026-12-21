@@ -10,7 +10,7 @@ import type { Config } from "../network/protocol";
 import type { Snapshot } from "./read";
 import type { Session } from "../settlement/session";
 import { simulate } from "../settlement/transactions";
-import { explain } from "../errors";
+import { explain } from "../network/errors";
 
 export type InvoiceProps = {
   config: Config;

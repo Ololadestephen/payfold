@@ -14,7 +14,7 @@ import {
 import { loadConfig, type Config } from "../network/protocol";
 import { invoiceLink, routeFor } from "../links";
 import { useInvoice } from "../invoice/read";
-import { explain } from "../errors";
+import { explain } from "../network/errors";
 import { useTransactions } from "../settlement/session";
 import type { Account } from "../account";
 import { WalletPicker } from "./wallet";

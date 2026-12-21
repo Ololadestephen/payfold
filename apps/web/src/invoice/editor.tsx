@@ -22,7 +22,7 @@ import {
 import { amount, basisPoints, minimum, display } from "../amounts";
 import { simulate, type Terms } from "../settlement/transactions";
 import { CopyValue, Delivery, date } from "../ui";
-import { explain } from "../errors";
+import { explain } from "../network/errors";
 import type { Account } from "../account";
 import type { Session } from "../settlement/session";
 import { invoiceLink } from "../links";

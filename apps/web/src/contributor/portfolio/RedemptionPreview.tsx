@@ -1,7 +1,7 @@
 import { ToleranceField } from "./controls/ToleranceField";
 import { useState, type FormEvent } from "react";
 import { amount, basisPoints, display, minimum } from "../../amounts";
-import { explain } from "../../errors";
+import { explain } from "../../network/errors";
 import { UsdEstimate } from "../../MarketPrice";
 import { RedemptionAction } from "./RedemptionAction";
 import { Delivery } from "../../ui";

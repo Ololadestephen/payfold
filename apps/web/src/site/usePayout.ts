@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { useMarketPrice } from "../MarketPrice";
-import { sharesForUsd } from "../valuation";
+import { sharesForUsd } from "../network/valuation";
 import { amount, display } from "../amounts";
 import { loadConfig } from "../network/local";
 import { readQuote, type Quote } from "../invoice/quote";

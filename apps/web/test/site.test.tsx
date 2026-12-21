@@ -7,6 +7,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
+import { Confidence, ForTeams } from "../src/site/Confidence";
+import { MarketPrice } from "../src/MarketPrice";
+import { payoutDraft } from "../src/invoice/payoutDraft";
+import { openConversionMarket } from "../src/network/conversionQuote";
 import { InvoiceRow } from "../src/team/ReviewSummary";
 import { TeamReview } from "../src/team/TeamReview";
 import { InvoiceFolder } from "../src/site/InvoiceFolder";
@@ -189,9 +193,6 @@ it("announces the active folder view without loading quotes or a session", () =>
   expect(rpc.loadConfig).not.toHaveBeenCalled();
 });
 
-import { MarketPrice } from "../src/MarketPrice";
-import { payoutDraft } from "../src/invoice/payoutDraft";
-import { openConversionMarket } from "../src/network/conversionQuote";
 vi.mock("../src/network/conversionQuote", () => ({
   openConversionMarket: vi.fn(),
   usdcDecimals: 6,
@@ -202,22 +203,20 @@ function pricedHome() {
   const at = Date.now();
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue(
-        Response.json({
-          address: compute,
-          value: {
-            usd: 50,
-            at,
-            inputsAt: at,
-            trusted: true,
-            stale: [],
-            unpriced: [],
-            asOfBlock: 99,
-          },
-        }),
-      ),
+    vi.fn().mockResolvedValue(
+      Response.json({
+        address: compute,
+        value: {
+          usd: 50,
+          at,
+          inputsAt: at,
+          trusted: true,
+          stale: [],
+          unpriced: [],
+          asOfBlock: 99,
+        },
+      }),
+    ),
   );
   render(
     <MarketPrice>
@@ -262,4 +261,21 @@ it("only quotes a separate swap on request and starts a share invoice", async ()
     "/#/create",
   );
   expect(payoutDraft()).toBeUndefined();
+});
+
+it("explains payment safeguards and sends teams to the working review tool", () => {
+  render(
+    <>
+      <ForTeams page />
+      <Confidence />
+    </>,
+  );
+  expect(
+    screen
+      .getByRole("link", { name: "Review team invoices" })
+      .getAttribute("href"),
+  ).toBe("/#/team");
+  expect(screen.getByText(/simulates payment/)).toBeTruthy();
+  expect(screen.getByText(/entire payment reverts/)).toBeTruthy();
+  expect(screen.getByText(/verify the receipt without a wallet/)).toBeTruthy();
 });

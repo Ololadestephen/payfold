@@ -13,7 +13,7 @@ import {
 import { simulate } from "../settlement/transactions";
 import { display } from "../amounts";
 
-import { explain } from "../errors";
+import { explain } from "../network/errors";
 
 async function funds(account: Address, config: Config, blockNumber: bigint) {
   const token = { address: compute, abi: erc20Abi, blockNumber };

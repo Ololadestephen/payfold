@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { invoiceLink } from "../src/links";
-import { compute } from "../src/network/montra";
-import { reviewInvoices, storedIds, summarizeRows } from "../src/team/review";
-import { config, openInvoice } from "./localFixture";
+import { invoiceLink } from "../../src/links";
+import { compute } from "../../src/network/montra";
+import {
+  reviewInvoices,
+  storedIds,
+  summarizeRows,
+} from "../../src/team/review";
+import { config, openInvoice } from "../localFixture";
 
 const rpc = vi.hoisted(() => ({
   checkChain: vi.fn(),
@@ -11,7 +15,7 @@ const rpc = vi.hoisted(() => ({
   verifyReceipt: vi.fn(),
   getBlock: vi.fn(),
 }));
-vi.mock("../src/network/protocol", () => ({
+vi.mock("../../src/network/protocol", () => ({
   ...rpc,
   client: { getBlock: rpc.getBlock },
 }));

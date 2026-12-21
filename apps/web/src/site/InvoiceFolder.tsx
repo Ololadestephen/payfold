@@ -4,7 +4,7 @@ import { assets } from "../network/montra";
 import { AssetBreakdown } from "./Calculator";
 import type { Payout } from "./usePayout";
 import { display } from "../amounts";
-import { dollars } from "../valuation";
+import { dollars } from "../network/valuation";
 import { payoutChoices } from "../invoice/payoutDraft";
 import { Coin } from "../ui";
 import logo from "../assets/fold.svg";
