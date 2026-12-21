@@ -1,0 +1,6 @@
+{
+  "appOrigin": "http://127.0.0.1:5173",
+  "mailboxHost": "127.0.0.1",
+  "mailboxPort": 8551,
+  "invitationPath": "/invitation"
+}

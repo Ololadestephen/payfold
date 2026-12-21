@@ -12,7 +12,8 @@
     "test": "vitest run",
     "fork": "node scripts/fork.mjs",
     "finality:sample": "node scripts/finality.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "invite": "node scripts/invite.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "5.3.1",

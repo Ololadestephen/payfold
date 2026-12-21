@@ -4,6 +4,7 @@ import { MONTRA_SECURITY_DOCS } from "../ui";
 import logo from "../assets/fold.svg";
 import envelope from "./envelope.webp";
 import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
+import { Invitation } from "../contributor/Invitation";
 import { TeamReview } from "../team/TeamReview";
 import { Basket, Network } from "./Network";
 import "./site.css";
@@ -280,16 +281,24 @@ function Page({ page }: { page: string }) {
 }
 export function Site({ hash }: { hash: string }) {
   const page = location.pathname === "/" ? hash || "#/" : "#/missing";
+  const invitation = page.match(/^#\/invite\/([a-f0-9]{64})$/);
+  const title = invitation
+    ? "Contributor invitation"
+    : (titles[page] ?? "Page unavailable");
   return (
     <div className="site">
-      <title>{(titles[page] ?? "Page unavailable") + " | Payfold"}</title>
+      <title>{title + " | Payfold"}</title>
       <Header hash={page} />
       <main
         id="content"
         tabIndex={-1}
         className={page === "#/" ? "" : "wrap inner"}
       >
-        <Page page={page} />
+        {invitation ? (
+          <Invitation token={invitation[1]} />
+        ) : (
+          <Page page={page} />
+        )}
       </main>
       <footer>
         <div className="wrap">

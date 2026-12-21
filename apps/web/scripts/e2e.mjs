@@ -13,6 +13,13 @@ import {
   parseEther,
 } from "viem";
 import { readFile } from "node:fs/promises";
+import { once } from "node:events";
+import {
+  createInvitation,
+  invitationPort,
+  invitationServer,
+  proposalFor,
+} from "./invitation-server.mjs";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 const require = createRequire(import.meta.url);
@@ -575,6 +582,91 @@ async function checkSite() {
   }
 }
 
+async function checkInvitation() {
+  const proposal = proposalFor(config, "contributor@team.test", "0.005");
+  const { mail, review } = createInvitation(proposal);
+  const server = invitationServer(review).listen(invitationPort, "127.0.0.1");
+  await once(server, "listening");
+  const contributor = await page(320);
+  const operator = await page();
+  async function enterCode(value) {
+    await contributor.getByLabel("Mailbox verification code").fill(value);
+    await button(contributor, "Review invitation").click();
+  }
+  try {
+    const crossOrigin = await fetch(
+      `http://127.0.0.1:${invitationPort}/invitation`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://foreign.invalid",
+        },
+        body: JSON.stringify({
+          token: mail.link.split("/").at(-1),
+          otp: mail.code,
+          action: "accept",
+        }),
+      },
+    );
+    assert.equal(crossOrigin.status, 403);
+    await contributor.goto(mail.link);
+    assert.equal(await contributor.getByText(proposal.email).count(), 0);
+    await enterCode(mail.code === "00000000" ? "00000001" : "00000000");
+    await text(
+      contributor,
+      "The code or invitation is invalid, expired, or already used.",
+    );
+    await enterCode(mail.code);
+    await text(contributor, "Review proposed payment");
+    await text(contributor, proposal.email);
+    await audit(contributor);
+    await button(contributor, "Accept and open editor").click();
+    await contributor.waitForURL("**/#/create");
+    assert.equal(
+      await contributor.getByLabel("Share amount").inputValue(),
+      "0.005",
+    );
+    assert.equal(
+      await contributor.getByLabel("Assigned payer (optional)").inputValue(),
+      payer,
+    );
+    assert.equal(await contributor.getByText(proposal.email).count(), 0);
+    await wallet(contributor, "recipient");
+    await button(contributor, "Keep shares").click();
+    await button(contributor, "Review invoice").click();
+    await text(contributor, "Review terms");
+    await button(contributor, "Create invoice").click();
+    await contributor.waitForURL("**/#/invoice/**");
+    const link = contributor.url();
+    await operator.goto(link);
+    await wallet(operator, "payer");
+    const before = await balances();
+    await approve(operator);
+    await button(operator, "Pay invoice").click();
+    await button(operator, "Confirm payment").click();
+    await text(operator, "Settlement verified");
+    const after = await balances();
+    assert.equal(before[0] - after[0], parseEther("0.005"));
+    assert.equal(after[1] - before[1], parseEther("0.005"));
+    await contributor.goto(mail.link);
+    await enterCode(mail.code);
+    await text(
+      contributor,
+      "The code or invitation is invalid, expired, or already used.",
+    );
+    await contributor.goto(link);
+    await text(contributor, "Settlement verified");
+    console.log(
+      "Local mailbox invitation, editor prefill, replay rejection and signed-out settlement passed",
+    );
+  } finally {
+    await contributor.close();
+    await operator.close();
+    server.close();
+  }
+}
+
 async function checkTeamReview(blockedLink) {
   const contributor = privateKeyToAccount(generatePrivateKey());
   // Fund a disposable signer only on the checked local Anvil chain.
@@ -696,6 +788,7 @@ const creator = await page(375),
   visitor = await page();
 try {
   await checkSite();
+  await checkInvitation();
   await creator.goto(base + "#/app");
   await text(creator, "Open");
   await auditWidths(creator);

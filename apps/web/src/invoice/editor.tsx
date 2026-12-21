@@ -1,3 +1,4 @@
+import { invoiceDefaults } from "../contributor/proposal";
 import { useQuote, type Quote } from "./quote";
 import { useState, useEffect } from "react";
 import {
@@ -121,18 +122,23 @@ function Review({
 }
 
 export function Editor({ config, old, id, account, session, connect }: Props) {
-  const [draft, setDraft] = useState<InvoiceDraft>(() => ({
-    text: old ? display(old.terms.shares) : "0.25",
-    mode: old?.terms.mode ?? 1,
-    payer:
-      old && old.terms.expectedPayer !== zeroAddress
-        ? old.terms.expectedPayer
-        : "",
-    days: "7",
-    tolerance: DEFAULT_TOLERANCE,
-    custom: "",
-    manual: [],
-  }));
+  const [draft, setDraft] = useState<InvoiceDraft>(() => {
+    const defaults = old
+      ? undefined
+      : invoiceDefaults(config.deploymentBlockHash);
+    return {
+      text: old ? display(old.terms.shares) : (defaults?.shares ?? "0.25"),
+      mode: old?.terms.mode ?? 1,
+      payer:
+        old && old.terms.expectedPayer !== zeroAddress
+          ? old.terms.expectedPayer
+          : (defaults?.payer ?? ""),
+      days: "7",
+      tolerance: DEFAULT_TOLERANCE,
+      custom: "",
+      manual: [],
+    };
+  });
   const { text, mode, payer, days, tolerance, custom, manual } = draft;
   const edit = (changes: Partial<InvoiceDraft>) =>
     setDraft((current) => ({ ...current, ...changes }));

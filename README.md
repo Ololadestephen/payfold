@@ -62,6 +62,18 @@ Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice li
 
 The list is saved in this browser. Clearing it removes the saved links.
 
+### Try a contributor invitation
+
+With the local fork and preview running, open a third terminal in `apps/web`.
+
+```sh
+npm run invite -- contributor@team.test 0.005
+```
+
+The command uses the local **Test payer** address and writes the invitation link and eight-digit verification code to the terminal mailbox. Open the link on this machine, enter the code and review the proposal. Accepting opens an invoice with the amount and payer filled in. Connect **Test recipient** or a funded disposable browser wallet, choose delivery, and review before signing. Copy the invoice link into a second browser profile and pay as **Test payer**.
+
+Use fictional `.test` addresses. One invitation is available per process for 15 minutes and can be accepted or declined once. Stop the process to revoke it. Stop any running invitation process before `npm run e2e` so the browser tests can use port 8551. Hosted email authentication requires separate Privy configuration.
+
 ### Remote testing
 
 [Kinetiq lists an Elysium testnet](https://elysium.kinetiq.xyz/docs/connecting-to-elysium) on chain 99801. [Montra’s published addresses](https://composites.montramarkets.xyz/docs/addresses) cover chain 99901. At testnet block 37,336,853, `eth_getCode` returned empty code at all seven [configured addresses](apps/web/src/network/montra.ts) for the registry, factory, Compute and its four assets. Equivalent testnet deployments and a source of test Compute remain unverified.
