@@ -20,11 +20,38 @@ import {
   redemptionAbi,
   redemptionCall,
   type RedemptionTerms,
+  type RedemptionOrigin,
 } from "./redemption";
 
 const walletRejected = 4001;
 
-export type RedemptionAttempt = { terms: RedemptionTerms; hash?: Hex };
+export type RedemptionAttempt = {
+  terms: RedemptionTerms;
+  hash?: Hex;
+  origin?: RedemptionOrigin;
+  stored: string;
+};
+
+type StoredOrigin = { block: string; hash: Hex; nonce: number };
+
+function parseOrigin(origin: StoredOrigin): RedemptionOrigin {
+  if (
+    typeof origin.block !== "string" ||
+    !/^[0-9]{1,24}$/.test(origin.block) ||
+    !isHash(origin.hash) ||
+    origin.hash === zeroHash ||
+    !Number.isSafeInteger(origin.nonce) ||
+    origin.nonce < 0
+  )
+    throw Error("Invalid redemption origin.");
+  return { ...origin, block: BigInt(origin.block) };
+}
+
+export function clearRedemption(config: Config, attempt: RedemptionAttempt) {
+  const key = redemptionKey(config, attempt.terms.holder);
+  if (localStorage.getItem(key) === attempt.stored)
+    localStorage.removeItem(key);
+}
 
 export function readRedemption(
   config: Config,
@@ -33,7 +60,11 @@ export function readRedemption(
   const stored = localStorage.getItem(redemptionKey(config, holder));
   if (!stored) return;
   try {
-    const { data, hash } = JSON.parse(stored) as { data: Hex; hash?: Hex };
+    const { data, hash, origin } = JSON.parse(stored) as {
+      data: Hex;
+      hash?: Hex;
+      origin?: StoredOrigin;
+    };
     const {
       args: [shares, to, skipMask, floors],
     } = decodeFunctionData({ abi: redemptionAbi, data });
@@ -45,7 +76,12 @@ export function readRedemption(
       (hash !== undefined && (!isHash(hash) || hash === zeroHash))
     )
       throw Error("The saved redemption request could not be read.");
-    return { terms, hash };
+    return {
+      terms,
+      hash,
+      origin: origin === undefined ? undefined : parseOrigin(origin),
+      stored,
+    };
   } catch {
     throw Error("The saved redemption request could not be read.");
   }
@@ -62,17 +98,36 @@ export async function submitRedemption(
   async function send() {
     if (localStorage.getItem(key) || readAttempt(config, terms.holder))
       throw Error("Check the earlier wallet request before starting another.");
-    const { call, gas, blockHash } = await prepareRedemption(config, terms);
+    const { call, gas, blockHash, blockNumber } = await prepareRedemption(
+      config,
+      terms,
+    );
     await checkWallet(config, account.provider, terms.holder);
-    if ((await client.getBlock()).hash !== blockHash)
+    const [head, nonce, pendingNonce] = await Promise.all([
+      client.getBlock(),
+      client.getTransactionCount({ address: terms.holder, blockNumber }),
+      client.getTransactionCount({
+        address: terms.holder,
+        blockTag: "pending",
+      }),
+    ]);
+    if (pendingNonce !== nonce)
+      throw Error("This wallet already has a pending transaction.");
+    if (head.hash !== blockHash)
       throw Error("The fork advanced during simulation. Review again.");
-    localStorage.setItem(key, JSON.stringify({ data: call.data }));
+    const origin = { block: blockNumber.toString(), hash: blockHash, nonce };
+    localStorage.setItem(key, JSON.stringify({ data: call.data, origin }));
     let hash: Hex;
     try {
       hash = await account.provider.request({
         method: "eth_sendTransaction",
         params: [
-          { from: terms.holder, ...call, gas: numberToHex(gas + gas / 5n) },
+          {
+            from: terms.holder,
+            ...call,
+            nonce: numberToHex(nonce),
+            gas: numberToHex(gas + gas / 5n),
+          },
         ],
       });
     } catch (error) {
@@ -87,7 +142,10 @@ export async function submitRedemption(
       return;
     }
     if (!isHash(hash) || hash === zeroHash) return;
-    localStorage.setItem(key, JSON.stringify({ data: call.data, hash }));
+    localStorage.setItem(
+      key,
+      JSON.stringify({ data: call.data, hash, origin }),
+    );
   }
   if (!navigator.locks) return send();
   return navigator.locks.request(

@@ -1,16 +1,16 @@
-import { Fragment, useState } from "react";
-import { isAddressEqual, type Hex } from "viem";
+import { Fragment, useState, type FormEvent } from "react";
+import { isAddressEqual, isHash, zeroHash, type Hex } from "viem";
 import type { Account } from "../../account";
 import { display } from "../../amounts";
 import { explain } from "../../errors";
 import { client, loadConfig, type Config } from "../../network/local";
 import { assets } from "../../network/montra";
-import { redemptionKey } from "../../settlement/journal";
 import { CopyValue, Delivery, Modal } from "../../ui";
 import { WalletPicker } from "../../wallet";
 import type { PortfolioSnapshot } from "./readPortfolio";
 import { verifyRedemption, type RedemptionTerms } from "./redemption";
 import {
+  clearRedemption,
   readRedemption,
   submitRedemption,
   type RedemptionAttempt,
@@ -72,16 +72,37 @@ export function RedemptionAction({
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [recoveryHash, setRecoveryHash] = useState("");
 
-  async function reconcile(local: Config, request: RedemptionAttempt) {
+  async function reconcile(
+    local: Config,
+    request: RedemptionAttempt,
+    suppliedHash?: Hex,
+  ) {
     setAttempt(request);
-    if (!request.hash) return;
-    const delivery = await verifyRedemption(local, request.terms, request.hash);
-    if (readRedemption(local, holder)?.hash === request.hash)
-      localStorage.removeItem(redemptionKey(local, holder));
+    const hash = request.hash ?? suppliedHash;
+    if (!hash) return;
+    const delivery = await verifyRedemption(
+      local,
+      request.terms,
+      hash,
+      request.origin,
+    );
+    clearRedemption(local, request);
     setAttempt(undefined);
     if (delivery.status === "reverted") throw Error("Redemption reverted.");
-    setReceipt({ request: { ...request, hash: request.hash }, delivery });
+    setReceipt({ request: { ...request, hash }, delivery });
+  }
+
+  function recover(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!config || !attempt?.origin || attempt.hash) return;
+    const hash = recoveryHash.trim().toLowerCase();
+    if (!isHash(hash) || hash === zeroHash) {
+      setError("Enter a valid transaction hash.");
+      return;
+    }
+    void run(() => reconcile(config, attempt, hash));
   }
 
   async function run(action: () => Promise<void>) {
@@ -176,6 +197,37 @@ export function RedemptionAction({
                 Verify redemption
               </button>
             </>
+          )}
+          {!attempt.hash && attempt.origin && (
+            <form className="redemptionForm" onSubmit={recover}>
+              <label
+                htmlFor={
+                  terms ? "redemption-review-hash" : "redemption-history-hash"
+                }
+              >
+                Transaction hash from wallet activity
+              </label>
+              <input
+                id={
+                  terms ? "redemption-review-hash" : "redemption-history-hash"
+                }
+                value={recoveryHash}
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={66}
+                required
+                onChange={(event) => setRecoveryHash(event.target.value)}
+              />
+              <button className="outline" disabled={busy}>
+                Verify transaction hash
+              </button>
+            </form>
+          )}
+          {!attempt.hash && !attempt.origin && (
+            <p>
+              This older request was saved without the wallet nonce needed for
+              hash recovery.
+            </p>
           )}
         </div>
       )}

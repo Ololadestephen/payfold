@@ -352,6 +352,9 @@ async function checkRecipientPortfolio(page, after) {
   await auditWidths(page);
   await button(review, "Sign redemption").click();
   await text(page, "Redemption verified");
+  const earlierHash = await page
+    .getByRole("button", { name: "Copy redemption transaction hash" })
+    .innerText();
   const redeemed = await balances();
   assert.equal(after[1] - redeemed[1], parseEther("0.01"));
   for (let index = 0; index < part.length; index++)
@@ -364,7 +367,59 @@ async function checkRecipientPortfolio(page, after) {
   console.log(
     "Direct redemption burned the reviewed Compute and credited all four assets",
   );
+  await recoverRedemptionWithMissingHash(page, earlierHash);
   await auditWidths(page);
+}
+async function recoverRedemptionWithMissingHash(page, earlierHash) {
+  const endpoint = "http://127.0.0.1:8547/**";
+  let actualHash;
+  let submissions = 0;
+  await page.route(endpoint, async (route) => {
+    const request = route.request();
+    if (
+      request.method() !== "POST" ||
+      request.postDataJSON()?.method !== "eth_sendTransaction"
+    )
+      return route.continue();
+    submissions++;
+    const response = await route.fetch();
+    const packet = await response.json();
+    actualHash = packet.result;
+    await route.fulfill({ response, json: { ...packet, result: null } });
+  });
+  try {
+    await page.getByLabel("Shares to redeem").fill("0.01");
+    await button(page, "Check redemption estimate").click();
+    await button(page, "Review redemption").click();
+    await page
+      .getByRole("dialog", { name: "Connect wallet" })
+      .getByRole("button", { name: /Test recipient/ })
+      .click();
+    await button(page, "Sign redemption").click();
+    await text(
+      page,
+      "Wallet response unknown. Check the wallet activity before taking further action.",
+    );
+    assert.match(actualHash, /^0x[0-9a-f]{64}$/);
+    await page.reload();
+    await button(page, "Check previous redemption").click();
+    const hash = page.getByLabel("Transaction hash from wallet activity");
+    await hash.fill(earlierHash);
+    await button(page, "Verify transaction hash").click();
+    await text(
+      page,
+      "The transaction does not match the saved redemption request.",
+    );
+    await hash.fill(actualHash);
+    await button(page, "Verify transaction hash").click();
+    await text(page, "Redemption verified");
+    assert.equal(submissions, 1);
+    console.log(
+      "A lost wallet hash recovered after reload without resubmission",
+    );
+  } finally {
+    await page.unroute(endpoint);
+  }
 }
 async function pay(p, link, mode, shares) {
   await p.goto(link);

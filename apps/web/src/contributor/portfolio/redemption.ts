@@ -28,6 +28,8 @@ export type RedemptionTerms = {
   floors: readonly bigint[];
 };
 
+export type RedemptionOrigin = { block: bigint; hash: Hex; nonce: number };
+
 export function redemptionCall({ holder, shares, floors }: RedemptionTerms) {
   if (
     shares <= 0n ||
@@ -56,7 +58,7 @@ export async function prepareRedemption(
   const request = { ...call, account: terms.holder, blockNumber: block.number };
   await client.call(request);
   const gas = await client.estimateGas(request);
-  return { blockHash: block.hash, call, gas };
+  return { blockHash: block.hash, blockNumber: block.number, call, gas };
 }
 
 export function redemptionDelivery(
@@ -97,6 +99,7 @@ export async function verifyRedemption(
   config: Config,
   terms: RedemptionTerms,
   hash: Hex,
+  origin?: RedemptionOrigin,
 ) {
   const receipt = await client.waitForTransactionReceipt({
     hash,
@@ -105,6 +108,17 @@ export async function verifyRedemption(
     checkReplacement: false,
   });
   const tx = await client.getTransaction({ hash });
+  if (origin) {
+    const originalBlock = await client.getBlock({ blockNumber: origin.block });
+    if (
+      originalBlock.hash !== origin.hash ||
+      receipt.blockNumber <= origin.block ||
+      tx.nonce !== origin.nonce
+    )
+      throw Error(
+        "The transaction does not match the saved redemption request.",
+      );
+  }
   const call = redemptionCall(terms);
   return verifyAtConfirmationHead(
     "local",

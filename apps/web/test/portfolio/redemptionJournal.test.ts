@@ -33,6 +33,7 @@ afterEach(() => {
 
 it("records an unknown broadcast before the wallet request and blocks retries", async () => {
   vi.mocked(prepareRedemption).mockResolvedValue({
+    blockNumber: 20n,
     blockHash: config.deploymentBlockHash,
     call: redemptionCall(terms),
     gas: 100n,
@@ -40,10 +41,12 @@ it("records an unknown broadcast before the wallet request and blocks retries", 
   vi.spyOn(client, "getBlock").mockResolvedValue({
     hash: config.deploymentBlockHash,
   } as Awaited<ReturnType<typeof client.getBlock>>);
+  vi.spyOn(client, "getTransactionCount").mockResolvedValue(4);
   const request = vi.fn(async () => {
-    expect(readRedemption(config, terms.holder)).toEqual({
+    expect(readRedemption(config, terms.holder)).toMatchObject({
       terms,
       hash: undefined,
+      origin: { block: 20n, hash: config.deploymentBlockHash, nonce: 4 },
     });
     throw Error("Wallet disconnected");
   });
