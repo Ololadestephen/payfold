@@ -91,6 +91,8 @@ try {
   await enter("1");
   await click("Approve Compute");
   await page.getByText(/Request declined/).waitFor();
+  await page.getByText("You declined the wallet request.").waitFor();
+  await click("Dismiss notification");
   assert.equal(await node.getTransactionCount({ address: owner }), 0);
   await click("Refresh");
   await enter("1");
@@ -100,6 +102,20 @@ try {
   await click("Borrow");
   await enter("10");
   await confirmed("Borrow USDC", "Borrow");
+  const notice = page.getByText("You borrowed 10 USDC.", { exact: true });
+  await notice.waitFor();
+  const started = Date.now();
+  const box = await page.locator(".txNotice").boundingBox();
+  assert(
+    box &&
+      box.y >= 0 &&
+      box.y < 32 &&
+      box.x >= 0 &&
+      Math.abs(box.x + box.width - page.viewportSize().width + 16) < 2,
+  );
+  await notice.waitFor({ state: "detached", timeout: 6000 });
+  assert(Date.now() - started >= 4000);
+  assert(await page.getByText("Borrow confirmed", { exact: true }).isVisible());
   assert.equal((await balances(owner)).cash, 35000000n);
   await page.getByRole("link", { name: "Earn", exact: true }).click();
   await enter("5");
