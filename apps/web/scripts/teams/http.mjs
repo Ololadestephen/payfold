@@ -17,11 +17,12 @@ async function body(req) {
     throw new TeamError("Invalid request.");
   }
 }
-export function teamServer({ origin, verify, service, deployment }) {
+export function teamServer({ origin, verify, service, deployment, serve }) {
   return createServer({ maxHeaderSize: 32768 }, async (req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (serve?.(req, res)) return;
       requireTeam(
         req.method === "POST" &&
           req.url === "/api/team" &&
