@@ -339,3 +339,57 @@ it("accepts just an email and amount for a private wallet request", async () => 
   expect(await screen.findByLabelText("Private invitation link")).toBeTruthy();
   expect(calls).toEqual(["list", "challenge", "issue"]);
 });
+
+it("opens a paid link with no acceptance or extra signature", async () => {
+  const hash = "0x" + key;
+  history.replaceState(null, "", "/#/paid/" + hash);
+  captureInvite();
+  expect(location.hash).toBe("#/team");
+  const { calls } = setup({ paymentReceipt: { ...row, hash } });
+  expect((await screen.findByText("Open portfolio")).getAttribute("href")).toBe(
+    "#/portfolio/" + config.recipient,
+  );
+  expect(screen.queryByText("Decline")).toBeNull();
+  expect(calls).toEqual(["paymentReceipt"]);
+});
+it("locks prepared email terms and keeps a failed notification separate from payment", async () => {
+  const payment = {
+    ...row,
+    payer: config.recipient,
+    recipient: config.payer,
+    hash: null,
+    created: Date.now(),
+  };
+  const hash = "0x" + key;
+  const { calls, account } = setup(
+    {
+      list: { ...list, payments: [], live: true },
+      preparePayment: payment,
+      confirmPayment: { ...payment, hash, mail: "Rejected" },
+    },
+    true,
+  );
+  fireEvent.click(screen.getByText("Pay by email"));
+  fireEvent.change(await screen.findByLabelText("Recipient email"), {
+    target: { value: row.email },
+  });
+  fireEvent.change(screen.getByLabelText("Compute amount"), {
+    target: { value: row.shares },
+  });
+  fireEvent.click(screen.getByText("Find or create wallet"));
+  const address =
+    await screen.findByLabelText<HTMLInputElement>("Receiving wallet");
+  expect(address.readOnly).toBe(true);
+  expect(address.value).toBe(config.payer);
+  expect(
+    screen.getByLabelText<HTMLInputElement>("Compute amount").readOnly,
+  ).toBe(true);
+  fireEvent.click(screen.getByText("Back to recipient"));
+  fireEvent.change(screen.getByLabelText("Original transaction hash"), {
+    target: { value: hash },
+  });
+  fireEvent.click(screen.getByText(/Verify and record/));
+  expect(await screen.findByText(/Paid · Email rejected/)).toBeTruthy();
+  expect(account.team?.signInvitation).not.toHaveBeenCalled();
+  expect(calls).toEqual(["list", "preparePayment", "confirmPayment"]);
+});

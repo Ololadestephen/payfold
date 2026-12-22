@@ -5,6 +5,7 @@ import type { Config } from "../../network/local";
 import type { LoginMethod } from "../../auth/access";
 import { SignInMethods } from "../../auth/methods";
 import { draftInvoice, teamApi, TeamFailure, type Invitation } from "./api";
+import { ReceivedPayment } from "./ReceivedPayment";
 import { dismissInvite } from "./link";
 import "./directory.css";
 
@@ -137,27 +138,50 @@ function Review({
 }
 export function TeamInvitation(props: Props) {
   const { account, signIn, disabled, token } = props;
+  const paid = token.startsWith("0x");
   return (
     <article className="teamInvite">
       <MailOpen aria-hidden size={32} />
-      <h1>Team invitation</h1>
+      <h1>{paid ? "Your Compute payment" : "Team invitation"}</h1>
       {account?.team ? (
-        <Review key={account.address + token} {...props} account={account} />
+        paid ? (
+          <ReceivedPayment
+            key={account.address + token}
+            account={account}
+            config={props.config}
+            hash={token}
+            manage={props.manage}
+          />
+        ) : (
+          <Review key={account.address + token} {...props} account={account} />
+        )
       ) : (
         <>
-          <p>
-            Sign in with the email address that received this invitation to
-            review the proposed Compute amount and choose whether to accept.
-          </p>
+          {paid ? (
+            <p>
+              Sign in with the email that received this payment to open your
+              wallet. No signature is needed to receive Compute.
+            </p>
+          ) : (
+            <p>
+              Sign in with the email address that received this invitation to
+              review the proposed Compute amount and choose whether to accept.
+            </p>
+          )}
           {signIn ? (
-            <SignInMethods signIn={signIn} disabled={disabled} invitation />
+            <SignInMethods
+              signIn={signIn}
+              disabled={disabled}
+              payment={paid}
+              invitation
+            />
           ) : (
             <p role="alert">
               Email sign-in isn’t configured. Contact the team that invited you.
             </p>
           )}
           <button className="textLink" onClick={dismissInvite}>
-            Close invitation
+            {paid ? "Close payment" : "Close invitation"}
           </button>
         </>
       )}

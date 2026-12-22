@@ -1,0 +1,199 @@
+import { useState } from "react";
+import type { Account } from "../../account";
+import { amount, display } from "../../amounts";
+import type { Config } from "../../network/local";
+import { TransferForm } from "../../payroll/TransferForm";
+import { teamApi, TeamFailure, type Directory, type EmailPayment } from "./api";
+
+function delivery(mail: string | null) {
+  switch (mail) {
+    case "Submitted":
+      return "Email submitted to Resend. Delivery hasn’t been confirmed.";
+    case "Rejected":
+      return "Email rejected. Share the receipt link privately.";
+    case "Preview":
+      return "Preview only. No email sent.";
+    default:
+      return "Email status unknown. Check Resend before contacting the recipient.";
+  }
+}
+type Props = {
+  config: Config;
+  account: Account;
+  list: Directory;
+  payments: EmailPayment[];
+  update: (rows: EmailPayment[]) => void;
+};
+export function EmailPayroll({
+  config,
+  account,
+  list,
+  payments,
+  update,
+}: Props) {
+  const { request } = teamApi(account, config.deploymentBlockHash);
+  const [draft, setDraft] = useState<EmailPayment>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  function save(row: EmailPayment) {
+    update([row, ...payments.filter((p) => p.id !== row.id)]);
+  }
+  async function prepare(fields: FormData) {
+    setBusy(true);
+    setError("");
+    try {
+      const email = String(fields.get("email")).trim().toLowerCase();
+      const shares = String(fields.get("shares"));
+      const row = await request("preparePayment", { email, shares });
+      if (
+        row.payer !== account.address ||
+        row.email !== email ||
+        row.shares !== display(amount(shares)) ||
+        row.hash
+      )
+        throw Error();
+      save(row);
+      setDraft(row);
+    } catch (e) {
+      setError(
+        e instanceof TeamFailure
+          ? e.message
+          : "We couldn’t confirm the wallet. No transfer was requested.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function confirm(id: string, hash: string) {
+    setDraft(undefined);
+    setBusy(true);
+    setError("");
+    try {
+      save(await request("confirmPayment", { id, hash: hash.trim() }));
+    } catch {
+      setError(
+        "We couldn’t confirm the receipt. Don’t pay again. Check Activity and verify the original transaction below.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="emailPayroll">
+      <h3>Pay directly by email</h3>
+      <p>
+        Privy will find or create a real wallet for this email. Use an address
+        you have permission to test. Only the Compute is simulated.
+      </p>
+      {list.testSender && (
+        <p>
+          Resend test emails only reach the Resend account address. You can also
+          share a receipt link on this computer.
+        </p>
+      )}
+      {!list.live && <p>Preview mode · No email will be sent.</p>}
+      {error && <p role="alert">{error}</p>}
+      {busy ? (
+        <p role="status">Checking payment details…</p>
+      ) : draft ? (
+        <>
+          <p>
+            Paying <strong>{draft.email}</strong>.{" "}
+            {list.live && "We’ll email them after the transfer is verified."}
+          </p>
+          <TransferForm
+            config={config}
+            currency="Compute"
+            initial={draft.shares}
+            destination={draft.recipient}
+            emailPayment={{
+              email: draft.email,
+              verified: (hash) => confirm(draft.id, hash),
+            }}
+          />
+          <button className="textLink" onClick={() => setDraft(undefined)}>
+            Back to recipient
+          </button>
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void prepare(new FormData(e.currentTarget));
+          }}
+        >
+          <label>
+            Recipient email
+            <input name="email" type="email" required maxLength={254} />
+          </label>
+          <label>
+            Compute amount
+            <input
+              name="shares"
+              required
+              inputMode="decimal"
+              placeholder="0.01"
+            />
+          </label>
+          <button className="primary">Find or create wallet</button>
+        </form>
+      )}
+      <ul className="teamRows">
+        {payments
+          .filter((row) => row.id !== draft?.id)
+          .map((row) => (
+            <li key={row.id}>
+              <strong>
+                {row.shares} Compute · {row.email}
+              </strong>
+              <p>
+                {new Date(row.created).toLocaleString()} · {row.recipient}
+              </p>
+              {row.hash ? (
+                <>
+                  <p role="status">
+                    Paid · {delivery(row.mail)} Don’t send again.
+                  </p>
+                  <a className="textLink" href={"#/transaction/" + row.hash}>
+                    View transaction
+                  </a>
+                  <label>
+                    Recipient receipt link
+                    <input
+                      readOnly
+                      value={location.origin + "/#/paid/" + row.hash}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </label>
+                </>
+              ) : (
+                <details>
+                  <summary>
+                    Prepared · Check Activity if you already signed
+                  </summary>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void confirm(
+                        row.id,
+                        String(new FormData(e.currentTarget).get("hash")),
+                      );
+                    }}
+                  >
+                    <label>
+                      Original transaction hash
+                      <input name="hash" required pattern="0x[a-fA-F0-9]{64}" />
+                    </label>
+                    <button disabled={busy} className="outline">
+                      Verify and record payment
+                      {list.live ? " and notify recipient" : ""}
+                    </button>
+                  </form>
+                </details>
+              )}
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
+}

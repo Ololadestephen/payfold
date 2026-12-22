@@ -31,10 +31,12 @@ export function SignInMethods({
   signIn,
   disabled,
   invitation = false,
+  payment = false,
 }: {
   signIn: (method: LoginMethod) => void;
   disabled: boolean;
   invitation?: boolean;
+  payment?: boolean;
 }) {
   const [methods, setMethods] = useState<Methods | null>();
   useEffect(() => {
@@ -82,8 +84,11 @@ export function SignInMethods({
         </button>
       )}
       <p className="hint">
-        Privy handles sign-in. You choose whether to create a wallet. Signing in
-        never approves a transaction.
+        Privy handles sign-in.{" "}
+        {payment
+          ? "Use your existing receiving wallet."
+          : "You choose whether to create a wallet."}{" "}
+        Signing in never approves a transaction.
         {methods.merge &&
           " Privy may combine sign-ins that use the same email address."}
       </p>

@@ -23,6 +23,7 @@ type Props = {
   currency: Currency;
   destination?: Address;
   initial?: string;
+  emailPayment?: { email: string; verified: (hash: string) => Promise<void> };
 };
 export function TransferForm(props: Props) {
   const { account } = usePortfolioWallet();
@@ -47,6 +48,7 @@ function Payment({
   account,
   destination,
   initial,
+  emailPayment,
 }: Props & { account: Account }) {
   const from = account.address;
   const [to, setTo] = useState<string>(destination ?? "");
@@ -114,6 +116,16 @@ function Payment({
       "success",
       result.hash,
     );
+    if (emailPayment) {
+      if (
+        order.currency === currency &&
+        order.to === destination &&
+        format(order.value) === initial &&
+        order.from === from
+      )
+        await emailPayment.verified(result.hash);
+      return;
+    }
     setText("");
     if (!destination) setTo("");
   }
@@ -182,6 +194,7 @@ function Payment({
             <input
               inputMode="decimal"
               required
+              readOnly={!!emailPayment}
               value={text}
               placeholder="0.00"
               onChange={(e) => setText(e.target.value)}
@@ -209,6 +222,12 @@ function Payment({
           <h3>
             {format(review.order.value)} {currency}
           </h3>
+          {emailPayment && (
+            <p className="wallet-address">
+              Check {emailPayment.email} carefully. This transfer is final even
+              if they never sign in.
+            </p>
+          )}
           <p className="wallet-address">From {from}</p>
           <p className="wallet-address">To {review.order.to}</p>
           <p>

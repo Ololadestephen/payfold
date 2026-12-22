@@ -3,6 +3,7 @@ import type { Account } from "../../account";
 import { usePortfolioWallet } from "../../contributor/portfolio/WalletContext";
 import { SANDBOX, type Config } from "../../network/local";
 import { teamApi, TeamFailure, type Directory } from "./api";
+import { EmailPayroll } from "./EmailPayroll";
 import { Member } from "./Member";
 import "./directory.css";
 
@@ -29,6 +30,7 @@ function DirectoryPanel({
   direct: boolean;
   config: Config;
 }) {
+  const [requestFirst, setRequestFirst] = useState(false);
   const [delivery, setDelivery] = useState("email");
   const scope = config.deploymentBlockHash;
   const { request, invite } = useMemo(
@@ -38,8 +40,10 @@ function DirectoryPanel({
   const [list, setList] = useState<Directory>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [preview, setPreview] = useState("");
+  const [{ message, preview }, setNotice] = useState<{
+    message?: string;
+    preview?: string;
+  }>({});
   const sendsMail = !!list?.live && !(direct && delivery === "link");
   async function refresh() {
     setList(await request("list"));
@@ -66,7 +70,33 @@ function DirectoryPanel({
     <>
       {error && <p role="alert">{error}</p>}
       <fieldset disabled={busy}>
-        {list?.canInvite && (
+        {direct && list?.payments && (
+          <>
+            <button
+              className="textLink"
+              onClick={() => setRequestFirst(!requestFirst)}
+            >
+              {requestFirst
+                ? "Pay immediately instead"
+                : "Request wallet confirmation first"}
+            </button>
+            {!requestFirst && (
+              <EmailPayroll
+                {...{ config, account, list }}
+                payments={list.payments}
+                update={(payments) => setList({ ...list, payments })}
+              />
+            )}
+          </>
+        )}
+        {direct && list && (!list.payments || requestFirst) && (
+          <p>
+            Request a personal wallet first. Once the recipient confirms,
+            refresh the team and select Pay confirmed wallet to sign the
+            transfer.
+          </p>
+        )}
+        {list?.canInvite && (!direct || !list.payments || requestFirst) && (
           <form
             key={String(direct)}
             onSubmit={(e) => {
@@ -77,8 +107,7 @@ function DirectoryPanel({
                 string
               >;
               void run(async () => {
-                setMessage("");
-                setPreview("");
+                setNotice({});
                 const result = await invite(
                   direct
                     ? {
@@ -97,8 +126,10 @@ function DirectoryPanel({
                     ...list.sent.filter((row) => row.id !== invitation.id),
                   ],
                 });
-                setPreview(link ?? "");
-                setMessage(invitationNotice(invitation.mail, link));
+                setNotice({
+                  preview: link,
+                  message: invitationNotice(invitation.mail, link),
+                });
                 form.reset();
               });
             }}
@@ -194,8 +225,7 @@ function DirectoryPanel({
                       id: row.id,
                       ...(name === undefined ? {} : { name }),
                     });
-                    setMessage("");
-                    setPreview("");
+                    setNotice({});
                     await refresh();
                   })
                 }
@@ -203,7 +233,7 @@ function DirectoryPanel({
             ))}
           </ul>
         )}
-        {list && !list.received.length && !list.sent.length && (
+        {list && !direct && !list.received.length && !list.sent.length && (
           <p>No team records yet. Open your invitation link to join a team.</p>
         )}
       </fieldset>
@@ -212,8 +242,9 @@ function DirectoryPanel({
 }
 export function TeamDirectory({ config }: { config: Config }) {
   const { account } = usePortfolioWallet();
-  const [expanded, setExpanded] = useState(false);
-  const [direct, setDirect] = useState(false);
+  const [panel, setPanel] = useState<"closed" | "invite" | "pay">("closed");
+  const direct = panel === "pay";
+  const expanded = panel !== "closed";
   if (SANDBOX) return null;
   return (
     <>
@@ -222,8 +253,7 @@ export function TeamDirectory({ config }: { config: Config }) {
           className="outline"
           aria-expanded={expanded && direct}
           onClick={() => {
-            setDirect(true);
-            setExpanded(true);
+            setPanel("pay");
           }}
         >
           Pay by email
@@ -232,17 +262,16 @@ export function TeamDirectory({ config }: { config: Config }) {
       <details
         className="directory teamTotals funding"
         open={expanded}
-        onToggle={(e) => setExpanded(e.currentTarget.open)}
+        onToggle={(e) =>
+          setPanel(
+            e.currentTarget.open ? (direct ? "pay" : "invite") : "closed",
+          )
+        }
       >
         <summary>Employees &amp; invitations</summary>
         {direct && (
           <>
-            <p>
-              Enter an email to request a personal wallet. No previous Payfold
-              account is needed. After the recipient confirms, refresh the team
-              and select Pay confirmed wallet to sign the transfer.
-            </p>
-            <button className="textLink" onClick={() => setDirect(false)}>
+            <button className="textLink" onClick={() => setPanel("invite")}>
               Invite for an invoice instead
             </button>
           </>

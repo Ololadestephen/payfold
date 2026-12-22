@@ -60,3 +60,12 @@
 .teamInvite .textLink {
   justify-self: center;
 }
+.emailPayroll {
+  display: grid;
+  gap: var(--s3);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.emailPayroll .payrollForm form {
+  grid-template-columns: minmax(0, 1fr);
+}

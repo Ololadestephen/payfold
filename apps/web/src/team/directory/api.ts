@@ -15,7 +15,18 @@ export type Invitation = {
   mail: string;
   state: "Accepted" | "Pending" | "Expired" | "Revoked" | "Declined";
 };
+export type EmailPayment = {
+  id: string;
+  email: string;
+  shares: string;
+  payer: Address;
+  recipient: Address;
+  hash: Hex | null;
+  mail: string | null;
+  created: number;
+};
 export type Directory = {
+  payments?: EmailPayment[];
   sent: Invitation[];
   received: Invitation[];
   live: boolean;
@@ -24,6 +35,9 @@ export type Directory = {
 };
 type Result = {
   list: Directory;
+  preparePayment: EmailPayment;
+  confirmPayment: EmailPayment;
+  paymentReceipt: EmailPayment;
   review: Invitation;
   accept: Pick<
     Invitation,

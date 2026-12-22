@@ -9,8 +9,9 @@ export function pendingInvite() {
 }
 export function captureInvite() {
   const match = /^#\/join\/([a-f0-9]{64})$/.exec(location.hash);
-  if (!match) return;
-  memory = match[1];
+  const paid = /^#\/paid\/(0x[a-f0-9]{64})$/.exec(location.hash);
+  if (!match && !paid) return;
+  memory = (paid ?? match)![1];
   history.replaceState(
     null,
     "",
