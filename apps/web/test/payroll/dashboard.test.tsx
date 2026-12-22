@@ -36,7 +36,7 @@ afterEach(() => {
 it("keeps the account across workspace pages and hides its balance on disconnect", async () => {
   installDialogShim();
   const { rerender } = render(<LocalApp hash="#/dashboard" />);
-  await screen.findByText(/All wallets/);
+  await screen.findByText(/All wallets on this local fork at block 23/);
   fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
   vi.mocked(loadLedger).mockResolvedValueOnce({
     ...ledger,
@@ -50,7 +50,7 @@ it("keeps the account across workspace pages and hides its balance on disconnect
   fireEvent.click(screen.getByRole("button", { name: "Test payer" }));
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
   rerender(<LocalApp hash="#/dashboard" />);
-  await screen.findByText(/All wallets/);
+  await screen.findByText(/All wallets on this local fork at block 23/);
   expect(screen.queryByText("1 Compute")).toBeNull();
   expect(loadLedger).toHaveBeenLastCalledWith(config, undefined, 0);
 });
