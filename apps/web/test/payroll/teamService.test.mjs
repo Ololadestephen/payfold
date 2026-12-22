@@ -65,7 +65,17 @@ it("limits real delivery to the configured treasury and never reports delivery f
   await expect(
     service({ ...user, wallet: config.recipient }, scope, input),
   ).rejects.toThrow(/treasury/);
-  expect(await run(await proof())).toEqual({ mail: "Submitted" });
+  const signed = await proof();
+  const result = await run(signed);
+  expect(result.mail).toBe("Submitted");
+  expect(result.invitation).toMatchObject({
+    id: signed.nonce,
+    state: "Pending",
+    mail: "Submitted",
+    email: input.email,
+  });
+  expect(result.invitation).toEqual((await run({ action: "list" })).sent[0]);
+  expect(result.invitation).not.toHaveProperty("token");
   expect(request).toHaveBeenCalledOnce();
   const [, options] = request.mock.calls[0];
   expect(options.headers["Idempotency-Key"]).toMatch(/^payfold-invite-/);
@@ -75,7 +85,10 @@ it("limits real delivery to the configured treasury and never reports delivery f
 it("keeps uncertain sends visible and prevents accidental retries", async () => {
   const request = vi.fn().mockRejectedValue(Error("Timeout"));
   const { run, proof } = setup(teamMailer(env, request));
-  expect(await run(await proof())).toEqual({ mail: "Unconfirmed" });
+  expect(await run(await proof())).toMatchObject({
+    mail: "Unconfirmed",
+    invitation: { mail: "Unconfirmed" },
+  });
   await expect(run(await proof())).rejects.toThrow(/pending/);
   expect(request).toHaveBeenCalledOnce();
   expect((await run({ action: "list" })).sent[0].mail).toBe("Unconfirmed");

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { recoverMessageAddress, isAddressEqual } from "viem";
 import { amount, display } from "../../src/amounts.ts";
 import { requireTeam, emailAddress, TeamError } from "./identity.mjs";
@@ -31,7 +31,8 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
     for (const [key, value] of challenges)
       if (value.expires <= now) challenges.delete(key);
     requireTeam(challenges.size < 500, "Try again in a few minutes.", 429);
-    const nonce = randomBytes(24).toString("hex");
+    // The signed request ID also identifies the saved row if the response is lost.
+    const nonce = randomUUID();
     const expires = now + 300000;
     const message = [
       "Payfold team invitation",
@@ -75,11 +76,19 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
       signer && isAddressEqual(signer, user.wallet),
       "The treasury signature could not be verified.",
     );
-    const { token, id, expires } = store.reserve(scope, user, item.draft);
+    const { token, id, expires } = store.reserve(
+      scope,
+      user,
+      item.draft,
+      input.nonce,
+    );
     const link = origin + "/#/join/" + token;
     if (!mailer.live) {
-      store.delivery(id, "Preview");
-      return { link, mail: "Preview" };
+      return {
+        link,
+        mail: "Preview",
+        invitation: store.delivery(id, "Preview"),
+      };
     }
     let mail = "Unconfirmed";
     try {
@@ -93,8 +102,7 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
     } catch {
       // A lost response can follow delivery. Keep the link valid and never resend automatically.
     }
-    store.delivery(id, mail);
-    return { mail };
+    return { mail, invitation: store.delivery(id, mail) };
   }
   return async (user, scope, input) => {
     const { action, id, token } = input;

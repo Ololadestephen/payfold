@@ -73,11 +73,10 @@ export function teamStore(path, key, clock = Date.now) {
     ).run(now - 90 * day);
     db.prepare("DELETE FROM sends WHERE sent<?").run(now - day);
   }
-  function reserve(scope, user, draft) {
+  function reserve(scope, user, draft, id = randomUUID()) {
     expire();
     const owner = userKey(user),
       contact = digest("email", draft.email),
-      id = randomUUID(),
       token = randomBytes(32).toString("hex");
     const now = clock(),
       expires = now + 7 * day;
@@ -117,7 +116,11 @@ export function teamStore(path, key, clock = Date.now) {
     }
   }
   function delivery(id, mail) {
-    db.prepare("UPDATE invitations SET mail=? WHERE id=?").run(mail, id);
+    const row = db
+      .prepare("UPDATE invitations SET mail=? WHERE id=? RETURNING *")
+      .get(mail, id);
+    requireTeam(row, "This invitation has been removed.");
+    return view(row);
   }
   function list(scope, user) {
     expire();
