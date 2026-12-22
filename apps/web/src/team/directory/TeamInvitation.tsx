@@ -4,7 +4,7 @@ import type { Account } from "../../account";
 import type { Config } from "../../network/local";
 import type { LoginMethod } from "../../auth/access";
 import { SignInMethods } from "../../auth/methods";
-import { draftInvoice, teamApi, type Invitation } from "./api";
+import { draftInvoice, teamApi, TeamFailure, type Invitation } from "./api";
 import { dismissInvite } from "./link";
 import "./directory.css";
 
@@ -39,10 +39,12 @@ function Review({
         (row) => {
           if (current) setReview(row);
         },
-        () => {
+        (reason: unknown) => {
           if (current)
             setError(
-              "We couldn’t open this invitation. Check that you signed in with the email that received it. The link may have expired or already been used.",
+              reason instanceof TeamFailure
+                ? reason.message
+                : "We couldn’t open this invitation. Check that you signed in with the email that received it. The link may have expired or already been used.",
             );
         },
       );

@@ -42,7 +42,13 @@ it("persists encrypted contacts across restarts, binds the inbox and admits one 
       expect(readFileSync(path).includes(value)).toBe(false);
     expect(db.list(scope, employee).sent).toEqual([]);
     expect(() => db.respond(scope, owner, token, "review")).toThrow();
-    expect(() => db.respond("other", employee, token, "accept")).toThrow();
+    expect(() => db.respond("other", owner, token, "review")).toThrow(
+      /unavailable/,
+    );
+    for (const action of ["review", "accept", "decline"])
+      expect(() => db.respond("other", employee, token, action)).toThrow(
+        /earlier test session/,
+      );
     expect(() => db.manage(scope, employee, id, "remove")).toThrow();
     expect(db.respond(scope, employee, token, "review").shares).toBe("0.01");
     const accepted = db.respond(scope, employee, token, "accept");

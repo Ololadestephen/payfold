@@ -70,6 +70,7 @@ function setup(results: Record<string, unknown>) {
       calls.push(action);
       const value = results[action];
       if (value instanceof Error) throw value;
+      if (value instanceof Response) return value;
       return Response.json(value);
     }),
   );
@@ -274,4 +275,17 @@ it("clears an explicitly declined invite without drafting an invoice", async () 
   await waitFor(() => expect(pendingInvite()).toBeUndefined());
   expect(calls).toEqual(["review", "decline"]);
   expect(location.hash).toBe("#/team");
+});
+
+it("shows a stale session explanation without offering acceptance", async () => {
+  history.replaceState(null, "", "/#/join/" + key);
+  captureInvite();
+  const error =
+    "This invitation belongs to an earlier test session. Ask the treasury to send a new invitation.";
+  const { calls } = setup({
+    review: Response.json({ error }, { status: 409 }),
+  });
+  expect((await screen.findByRole("alert")).textContent).toBe(error);
+  expect(screen.queryByText("Accept and draft invoice")).toBeNull();
+  expect(calls).toEqual(["review"]);
 });

@@ -139,13 +139,16 @@ export function teamStore(path, key, clock = Date.now) {
     expire();
     requireTeam(typeof token === "string" && /^[a-f0-9]{64}$/.test(token));
     const row = db
-      .prepare(
-        "SELECT * FROM invitations WHERE scope=? AND token=? AND state='Pending'",
-      )
-      .get(scope, digest("invite", token));
+      .prepare("SELECT * FROM invitations WHERE token=? AND state='Pending'")
+      .get(digest("invite", token));
     requireTeam(
       row &&
         user.emails.some((email) => digest("email", email) === row.contact),
+    );
+    requireTeam(
+      row.scope === scope,
+      "This invitation belongs to an earlier test session. Ask the treasury to send a new invitation.",
+      409,
     );
     const details = open(row);
     requireTeam(
