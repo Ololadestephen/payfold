@@ -20,7 +20,7 @@ interface IComposite {
 }
 
 /// @notice Recipient-issued invoices for one reviewed Montra basket. No owner or upgrade path.
-contract SplitSettlementV1 is ReentrancyGuardTransient {
+contract Payfold is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
 
     uint8 private constant SHARES = 0;
@@ -55,6 +55,10 @@ contract SplitSettlementV1 is ReentrancyGuardTransient {
         uint256 successor;
     }
 
+    error InvalidBatchSize();
+    error UnorderedInvoiceIds();
+    error BatchTotalMismatch();
+    error BatchAllowanceMismatch();
     error InvalidFactory();
     error UnsupportedComposite();
     error InvalidAssetList();
@@ -176,6 +180,27 @@ contract SplitSettlementV1 is ReentrancyGuardTransient {
 
     /// @notice Spend the caller's shares against the stored terms. Approval is a separate action.
     function pay(uint256 id) external nonReentrant {
+        _pay(id);
+    }
+
+    /// @notice Pay 2 to 12 invoices atomically. Strict ordering prevents duplicate IDs.
+    /// @dev Each invoice emits its own receipt. A revert preserves the prior approval.
+    function payBatch(uint256[] calldata ids, uint256 expectedTotal) external nonReentrant {
+        if (ids.length < 2 || ids.length > 12) revert InvalidBatchSize();
+        uint256 total;
+        for (uint256 i; i < ids.length; ++i) {
+            if (i > 0 && ids[i] <= ids[i - 1]) revert UnorderedInvoiceIds();
+            total += _open(ids[i]).terms.shares;
+        }
+        if (total != expectedTotal) revert BatchTotalMismatch();
+        if (IERC20(SUPPORTED).allowance(msg.sender, address(this)) != total) revert BatchAllowanceMismatch();
+        for (uint256 i; i < ids.length; ++i) {
+            _pay(ids[i]);
+        }
+        if (IERC20(SUPPORTED).allowance(msg.sender, address(this)) != 0) revert BatchAllowanceMismatch();
+    }
+
+    function _pay(uint256 id) private {
         Invoice storage invoice = _open(id);
         InvoiceTerms storage terms = invoice.terms;
         address recipient = invoice.recipient;

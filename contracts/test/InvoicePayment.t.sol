@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
-import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
+import {Payfold as S} from "../src/Payfold.sol";
 import {SettlementFixture, MockAsset} from "./SettlementFixture.sol";
 
 contract InvoicePaymentTest is SettlementFixture {

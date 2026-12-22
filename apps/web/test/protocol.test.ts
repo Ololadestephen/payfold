@@ -42,7 +42,7 @@ const config: Required<Omit<Config, "lendingOracle">> = {
   payer: address(2),
   recipient: address(3),
   codeHash:
-    "0xa12d25add37566a9ca568fb90ef8c26d42d06ddff8e1a176537873efe694dee8",
+    "0x3338829f027cf09606227e453f2f53640c4cf7c70931d3af85f958ff699180f7",
   deploymentBlockHash: hash(9),
   invoiceId: "12",
   deploymentBlock: "100",
@@ -338,6 +338,16 @@ it("compares exact shares and all underlying quantities with their terms", () =>
   expect(fixture(1, [100n, 101n, 102n, 102n]).check).toThrow("Delivery");
   expect(fixture(1, [100n]).check).toThrow("Delivery");
   expect(fixture(1, floors, [...legs].reverse()).check).toThrow("Delivery");
+});
+
+it("selects the requested invoice from a shared batch receipt", () => {
+  const { evidence, check } = fixture();
+  const other = fixture(0).evidence.logs[0];
+  other.topics[1] = numberToHex(id + 1n, { size: 32 });
+  other.logIndex = 6;
+  evidence.logs.unshift(other);
+  evidence.receipt.logs.unshift(other);
+  expect(check()).toEqual(floors);
 });
 
 it("requires a unique event from the correct contract in both log sources", () => {

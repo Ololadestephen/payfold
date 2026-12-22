@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
-import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
+import {Payfold as S} from "../src/Payfold.sol";
 import {Composite, ComputeFixture, Token} from "./ComputeFixture.sol";
 
 interface SettlementForkVm {
@@ -37,11 +37,42 @@ contract SettlementForkTest is ComputeFixture {
     event log_named_uint(string label, uint256 value);
     event log_named_address(string label, address value);
 
-    function testBothModesAndReplacementOnOneInstance() public {
+    function deploySettlement() private returns (S) {
         address[] memory approved = new address[](1);
         approved[0] = address(COMPUTE);
         // Use the built artifact to avoid embedding creation bytecode in the test runtime.
-        S settlement = S(FORK_VM.deployCode("SplitSettlementV1.sol:SplitSettlementV1", abi.encode(FACTORY, approved)));
+        return S(FORK_VM.deployCode("Payfold.sol:Payfold", abi.encode(FACTORY, approved)));
+    }
+
+    function testBatchCreditsAndSeparateReceipts() public {
+        S settlement = deploySettlement();
+        require(address(settlement).codehash == 0x3338829f027cf09606227e453f2f53640c4cf7c70931d3af85f958ff699180f7);
+        uint256[] memory ids = new uint256[](2);
+        ids[0] = issue(settlement, terms(0, "keep"));
+        ids[1] = issue(settlement, terms(1, "redeem"));
+        VM.prank(HOLDER);
+        require(COMPUTE.approve(address(settlement), 2 * SHARE));
+        Balances memory start = balances(settlement);
+        FORK_VM.recordLogs();
+        VM.prank(HOLDER);
+        settlement.payBatch(ids, 2 * SHARE);
+        SettlementForkVm.Log[] memory logs = FORK_VM.getRecordedLogs();
+        uint256 count;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].emitter != address(settlement) || logs[i].topics[0] != PAID) continue;
+            require(logs[i].topics[1] == bytes32(ids[count++]));
+        }
+        require(count == 2);
+        Balances memory end = balances(settlement);
+        require(start.payer - end.payer == 2 * SHARE && end.recipient - start.recipient == SHARE);
+        require(start.wrapper == end.wrapper && end.allowance == 0 && start.supply - end.supply == SHARE);
+        for (uint256 i; i < 4; ++i) {
+            require(end.credits[i] - start.credits[i] == expectedPreview()[i]);
+        }
+    }
+
+    function testBothModesAndReplacementOnOneInstance() public {
+        S settlement = deploySettlement();
         emit log_named_address("Fork settlement", address(settlement));
         emit log_named_address("Payer", HOLDER);
         emit log_named_address("Recipient", RECIPIENT);

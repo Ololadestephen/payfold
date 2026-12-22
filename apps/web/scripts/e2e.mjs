@@ -1074,7 +1074,7 @@ async function checkTeamReview(blockedLink) {
   const { abi } = JSON.parse(
     await readFile(
       new URL(
-        "../../../contracts/out/SplitSettlementV1.sol/SplitSettlementV1.json",
+        "../../../contracts/out/Payfold.sol/Payfold.json",
         import.meta.url,
       ),
     ),
@@ -1227,11 +1227,7 @@ try {
   await text(creator, "Open");
   await auditWidths(creator);
   await checkDeliveryTable(creator, "Estimated now");
-  await keyboardDialog(
-    creator,
-    creator.locator("nav button"),
-    "Sign in",
-  );
+  await keyboardDialog(creator, creator.locator("nav button"), "Sign in");
   await wallet(creator, "recipient");
   const stale = await create(creator, "blocked", "0.01");
   await checkTeamReview(stale);

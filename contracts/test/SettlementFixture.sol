@@ -3,7 +3,7 @@ pragma solidity 0.8.26;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
-import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
+import {Payfold as S} from "../src/Payfold.sol";
 
 interface TestVm {
     function snapshotState() external returns (uint256);

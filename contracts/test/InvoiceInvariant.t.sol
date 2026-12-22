@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
+import {Payfold as S} from "../src/Payfold.sol";
 import {SettlementFixture} from "./SettlementFixture.sol";
 
 /// Random actions run against a separate model built from the submitted terms.

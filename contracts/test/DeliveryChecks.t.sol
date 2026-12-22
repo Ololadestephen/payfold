@@ -3,7 +3,7 @@ pragma solidity 0.8.26;
 
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
-import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
+import {Payfold as S} from "../src/Payfold.sol";
 import {SettlementFixture, MockComposite, MockAsset, MockFactory} from "./SettlementFixture.sol";
 
 enum Fault {

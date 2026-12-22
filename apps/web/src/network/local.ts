@@ -55,9 +55,9 @@ export const client = createPublicClient({
   }),
 });
 
-// Gate 1 runtime after substituting the factory, Compute and ordered asset commitment.
+// Payfold runtime after substituting the factory, Compute and ordered asset commitment.
 const settlementHash =
-  "0xa12d25add37566a9ca568fb90ef8c26d42d06ddff8e1a176537873efe694dee8";
+  "0x3338829f027cf09606227e453f2f53640c4cf7c70931d3af85f958ff699180f7";
 
 export function requireCheck(
   condition: unknown,

@@ -5,7 +5,7 @@ const cwd = new URL("../../../contracts/", import.meta.url);
 execFileSync("bash", ["test/artifact_test.sh"], { cwd, stdio: "inherit" });
 const abi = execFileSync(
   "forge",
-  ["inspect", "--offline", "SplitSettlementV1", "abi", "--json"],
+  ["inspect", "--offline", "Payfold", "abi", "--json"],
   { cwd, encoding: "utf8" },
 );
 writeFileSync(

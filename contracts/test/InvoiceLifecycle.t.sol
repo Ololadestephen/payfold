@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
-import {SplitSettlementV1 as S} from "../src/SplitSettlementV1.sol";
+import {Payfold as S} from "../src/Payfold.sol";
 import {SettlementFixture} from "./SettlementFixture.sol";
 
 contract InvoiceLifecycleTest is SettlementFixture {

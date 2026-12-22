@@ -107,10 +107,7 @@ async function verifyInputs() {
     cwd: contracts,
     stdio: "inherit",
   });
-  const artifact = new URL(
-    "out/SplitSettlementV1.sol/SplitSettlementV1.json",
-    contracts,
-  );
+  const artifact = new URL("out/Payfold.sol/Payfold.json", contracts);
   const contract = JSON.parse(await readFile(artifact, "utf8"));
   const remote = createPublicClient({ transport: http(source) });
   assert.equal(await remote.getChainId(), 99901, "Wrong fork source chain");
