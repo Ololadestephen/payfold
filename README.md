@@ -167,7 +167,27 @@ This optional integration uses [Privy React](https://docs.privy.io/basics/react/
 
 The wallet starts without automatic funding. A local invoice creator needs test HYPE. On the lending fork the local funding script described below accepts the public address. Test one invoice creation, verify the creator on its receipt and repeat the address check after signing out. Verify recovery on another device before relying on the provider. A successful dialog or mocked test cannot establish wallet recovery or signing compatibility. Never expose raw Anvil to the internet.
 
-### Try a contributor invitation
+### Manage a team and preview an email invitation
+
+Use Node 24, the local lending fork, and two separate Privy test accounts with different emails and embedded wallets. Enable [Privy identity tokens](https://docs.privy.io/user-management/users/identity-tokens) under **User management → Authentication → Advanced**. Keep the existing public app ID in `apps/web/.env.local`.
+
+1. With the fork and `npm run dev` running, run `npm run teams` in another terminal from `apps/web`. Vite forwards `/api/team` to the loopback Node service on port 8552. The sandbox build omits the directory.
+2. On [Team](http://127.0.0.1:5173/#/team), connect the treasury through email or Google and open **Employees & invitations**. Enter the employee name, email and proposed Compute amount. **Sign and create preview** requests an off-chain wallet signature. Preview mode sends no email. Copy the private link while it is visible.
+3. Open the link on this machine in a separate browser profile. Sign in with the invited email, check both wallets and the amount, then decline or accept. Acceptance opens a draft. Creating the invoice still requires test gas and a separate signature. A link expires after seven days and can be used once. Revoke a lost link before issuing another.
+4. Choose delivery and review the seven-day invoice before signing. **Refresh team** checks the deployment, receiving wallet, random reference, treasury, amount and invoice lifetime (up to five minutes between preview and mining). Changed terms and replacements require separate review. Follow the invoice link to review payment. Only a verified settlement receipt counts as payment.
+5. Treasury users can rename accepted profiles and remove records. Removing a record removes it for both parties and leaves all on-chain invoices intact. Records are scoped to the Privy account, wallet and fork deployment. Remove test records before resetting a fork. Inactive invitations are purged after 90 days on subsequent use. Accepted records persist until removed.
+
+The single-server pilot uses SQLite under `~/.payfold`. Contact details are encrypted with a local `team.key`. Keep this directory private and back up the key separately from the database. The server stores a keyed digest of the invitation token. The browser keeps the token in tab storage through sign-in and clears it on acceptance, decline or dismissal. Never share invitation URLs publicly or enable email click tracking for these links.
+
+#### Enable real invitations deliberately
+
+Verify a [Resend sending domain](https://resend.com/docs/dashboard/domains/introduction) and create a [sending-only API key](https://resend.com/docs/dashboard/api-keys/introduction) scoped to it. In the generated **server-only** file `~/.payfold/team.env`, set `PAYFOLD_FROM` to a bare sender email, `PAYFOLD_TREASURY` to the authorized public embedded wallet address and `RESEND_API_KEY` to the private key. Never put the key in Vite settings, Git or chat. Set `PAYFOLD_MAIL=resend` and restart `npm run teams` only when ready. Revert to `PAYFOLD_MAIL=preview` and restart to disable delivery.
+
+**Sign and send invitation** requests one real email. The limit is 25 invitations per treasury account and wallet per rolling day, including previews. Submitted means the provider accepted the request. Check Resend for actual delivery or ambiguous results. There are no automatic retries.
+
+Loopback links work only on the development machine. Before inviting remote employees, provide a reviewed HTTPS deployment with a persistent private volume, same-origin API reverse proxy, protected chain gateway, matching Privy allowed origin and exact `PAYFOLD_ORIGIN`. This implementation reads the local deployment manifest. Never expose the development server or raw Anvil. Hosting and mainnet are separate release steps.
+
+### Try a terminal-only contributor invitation
 
 With the local fork and preview running, open a third terminal in `apps/web`.
 
