@@ -176,7 +176,11 @@ export function ConversionAction({
     setProgress({ entry: pendingConversion(local, holder), receipt: outcome });
     if (outcome) {
       if (outcome.status === "reverted")
-        notify("The conversion transaction reverted.", "attention");
+        notify(
+          "Your conversion didn’t go through. Review the quote before trying again.",
+          "attention",
+          outcome.hash,
+        );
       else
         notify(
           outcome.delivered === undefined
@@ -184,6 +188,8 @@ export function ConversionAction({
             : "Conversion complete. You received " +
                 display(outcome.delivered, 6) +
                 " USDC.",
+          "success",
+          outcome.hash,
         );
       setState(await conversionState(local, holder));
     }

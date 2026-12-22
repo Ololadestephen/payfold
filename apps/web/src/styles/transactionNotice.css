@@ -15,8 +15,6 @@
   box-shadow: 0 10px 32px #111e3926;
   font: inherit;
   overflow-wrap: anywhere;
-}
-.txNotice {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -28,7 +26,7 @@
 .txNotice > svg {
   color: var(--tone);
 }
-.txNotice button {
+.txNotice > button {
   min-width: 40px;
   min-height: 40px;
   justify-content: center;
@@ -48,4 +46,30 @@
       opacity: 0;
     }
   }
+}
+
+.txLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--caption);
+  margin-top: 4px;
+}
+.txLinks a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.txDetails {
+  overflow-wrap: anywhere;
+  max-width: min(92vw, 660px);
+  margin: 40px auto;
+}
+.txDetails section {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.txDetails section p {
+  margin-top: 8px;
+  color: var(--muted);
 }

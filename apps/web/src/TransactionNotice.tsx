@@ -1,3 +1,5 @@
+import type { Hex } from "viem";
+import { CopyValue } from "./ui";
 import {
   createContext,
   useCallback,
@@ -11,8 +13,8 @@ import { CircleCheck, CircleAlert, X } from "lucide-react";
 import "./styles/transactionNotice.css";
 
 type Tone = "success" | "attention";
-type Notice = { message: string; tone: Tone };
-type Notify = (message: string, tone?: Tone) => void;
+type Notice = { message: string; tone: Tone; hash?: Hex };
+type Notify = (message: string, tone?: Tone, hash?: Hex) => void;
 const Notifications = createContext<Notify>(() => {});
 export const useTransactionNotice = () => useContext(Notifications);
 const lifetimeMs = 5000;
@@ -20,7 +22,7 @@ const lifetimeMs = 5000;
 export function TransactionNotices({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Notice>();
   const notify = useCallback<Notify>(
-    (message, tone = "success") => setNotice({ message, tone }),
+    (message, tone = "success", hash) => setNotice({ message, tone, hash }),
     [],
   );
   const panel = useRef<HTMLDivElement>(null);
@@ -52,9 +54,23 @@ export function TransactionNotices({ children }: { children: ReactNode }) {
           ) : (
             <CircleAlert aria-hidden />
           )}
-          <strong role="status" aria-atomic="true">
-            {notice.message}
-          </strong>
+          <div>
+            <strong role="status" aria-atomic="true">
+              {notice.message}
+            </strong>
+            {notice.hash && (
+              <div className="txLinks">
+                <a
+                  href={"#/transaction/" + notice.hash}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  View transaction
+                </a>
+                <CopyValue label="transaction hash" value={notice.hash} />
+              </div>
+            )}
+          </div>
           <button
             type="button"
             aria-label="Dismiss notification"

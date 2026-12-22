@@ -110,7 +110,11 @@ function PurchaseForm({
       if (!result)
         throw Error("Purchase reverted. Refresh the quote to try again.");
       setTransaction({ receipt: result });
-      notify("You received " + display(result.delivered) + " Compute.");
+      notify(
+        "You received " + display(result.delivered) + " Compute.",
+        "success",
+        result.hash,
+      );
       onPurchased();
     } catch (e) {
       setQuote(undefined);

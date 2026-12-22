@@ -4,6 +4,7 @@ import { MarketPrice } from "./MarketPrice";
 import { Site } from "./site/Site";
 import { isPortfolioRoute } from "./contributor/portfolio/routes";
 import { SandboxBanner } from "./ui";
+const ReceiptPage = lazy(() => import("./TransactionReceipt"));
 const LocalApp = lazy(() => import("./dashboard/LocalApp"));
 function subscribeToRoute(change: () => void) {
   function navigate() {
@@ -16,6 +17,13 @@ function subscribeToRoute(change: () => void) {
 
 function RoutedPage() {
   const hash = useSyncExternalStore(subscribeToRoute, () => location.hash);
+  if (location.pathname === "/" && hash.startsWith("#/transaction/")) {
+    return (
+      <Suspense fallback={<p role="status">Opening transaction…</p>}>
+        <ReceiptPage key={hash} hash={hash.slice("#/transaction/".length)} />
+      </Suspense>
+    );
+  }
   if (
     location.pathname === "/" &&
     (isPortfolioRoute(hash) ||

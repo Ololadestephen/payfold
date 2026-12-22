@@ -55,11 +55,12 @@ function notifyInvoice(
       cancel: "Invoice " + number + " was cancelled.",
       pay: "Payment verified for invoice " + number + ".",
     };
-    notify(messages[attempt.action.kind]);
+    notify(messages[attempt.action.kind], "success", attempt.hash);
   } else if (outcome.status === "reverted")
     notify(
-      "The transaction reverted. Check your remaining approval.",
+      "This transaction didn’t go through. Check your approval before trying again.",
       "attention",
+      attempt.hash,
     );
 }
 

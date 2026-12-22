@@ -93,7 +93,7 @@ export function RedemptionAction({
     clearRedemption(local, request);
     setAttempt(undefined);
     if (delivery.status === "reverted") throw Error("Redemption reverted.");
-    notify("Your Compute redemption is verified.");
+    notify("Your Compute redemption is verified.", "success", hash);
     setReceipt({ request: { ...request, hash }, delivery });
   }
 
