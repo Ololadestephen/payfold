@@ -7,5 +7,7 @@ import "./styles/index.css";
 import { App } from "./app";
 
 import { resumeGoogleRoute } from "./auth/access";
+import { captureInvite } from "./team/directory/link";
+captureInvite();
 resumeGoogleRoute();
 createRoot(document.getElementById("root")!).render(<App />);

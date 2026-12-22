@@ -1,6 +1,8 @@
 import {
   PrivyProvider,
   useLogin,
+  getIdentityToken,
+  useSignMessage,
   usePrivy,
   useSendTransaction,
   useWallets,
@@ -62,6 +64,7 @@ function identity(user: User) {
 
 function Session({ config, intent, connected, finish, close }: AccessProps) {
   const { ready, authenticated, user, createWallet, logout } = usePrivy();
+  const { signMessage } = useSignMessage();
   const { ready: walletsReady, wallets } = useWallets();
   const { sendTransaction } = useSendTransaction();
   const [error, setError] = useState("");
@@ -191,7 +194,32 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
       if (!current()) return;
       receivingWallet([address], localStorage.getItem(binding.key));
       localStorage.setItem(binding.key, address);
-      finish(account);
+      finish({
+        ...account,
+        team: {
+          identityToken: async () => (current() ? getIdentityToken() : null),
+          signInvitation: async (message) => {
+            if (
+              !current() ||
+              !message.startsWith(
+                [
+                  "Payfold team invitation",
+                  location.origin,
+                  "Treasury: " + address,
+                  "",
+                ].join("\n"),
+              )
+            )
+              throw Error("Invalid invitation");
+            return (
+              await signMessage(
+                { message },
+                { address, uiOptions: { showWalletUIs: true } },
+              )
+            ).signature;
+          },
+        },
+      });
     } catch {
       setError(
         "We couldn’t connect this wallet to the current Payfold session. Check the network or use a browser wallet.",

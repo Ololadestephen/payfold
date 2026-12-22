@@ -1,3 +1,4 @@
+import { pendingInvite } from "../team/directory/link";
 import { Component, lazy, Suspense, type ReactNode } from "react";
 import type { Account } from "../account";
 import type { Config } from "../network/local";
@@ -30,7 +31,9 @@ export function resumeGoogleRoute(id = appId) {
     history.replaceState(
       history.state,
       "",
-      location.pathname + location.search + "#/dashboard",
+      location.pathname +
+        location.search +
+        (pendingInvite() ? "#/team" : "#/dashboard"),
     );
   }
 }

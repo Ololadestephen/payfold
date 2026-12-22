@@ -19,7 +19,14 @@ import {
 } from "./network/local";
 
 export type WalletRequests = Pick<EIP1193Provider, "request">;
-export type Account = { address: Address; name: string } & (
+export type Account = {
+  address: Address;
+  name: string;
+  team?: {
+    identityToken: () => Promise<string | null>;
+    signInvitation: (message: string) => Promise<string>;
+  };
+} & (
   | { local: true; provider: WalletRequests }
   | { local: false; provider: EIP1193Provider }
 );

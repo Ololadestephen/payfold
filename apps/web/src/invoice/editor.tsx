@@ -135,6 +135,9 @@ function Review({
 }
 
 export function Editor({ config, old, id, account, session, connect }: Props) {
+  const [proposal] = useState(() =>
+    old ? undefined : invoiceDefaults(config.deploymentBlockHash),
+  );
   const [payout] = useState(() =>
     old || invoiceDefaults(config.deploymentBlockHash)
       ? undefined
@@ -222,7 +225,10 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
         shares,
         expectedPayer,
         minimumOut,
-        clientRef: toHex(crypto.getRandomValues(new Uint8Array(32))),
+        clientRef:
+          proposal?.recipient === recipient && proposal.reference
+            ? proposal.reference
+            : toHex(crypto.getRandomValues(new Uint8Array(32))),
         expiresAt: block.timestamp + BigInt(days) * SECONDS_PER_DAY,
       };
       const gas = await simulate(config, recipient, action(terms));

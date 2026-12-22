@@ -1,3 +1,4 @@
+import { TeamDirectory } from "./directory/TeamDirectory";
 import { useEffect, useState, type FormEvent } from "react";
 import { invoiceHashFromUrl, routeFor } from "../links";
 import { loadConfig, type Config } from "../network/local";
@@ -229,7 +230,10 @@ export function TeamReview() {
         payment on the local Elysium fork.
       </p>
       {config ? (
-        <ReviewList config={config} />
+        <>
+          <TeamDirectory config={config} />
+          <ReviewList config={config} />
+        </>
       ) : failed ? (
         <p role="alert">
           The local fork configuration is unavailable. Start the fork and

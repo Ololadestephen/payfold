@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { generateKeyPair, SignJWT } from "jose";
-import { config } from "./localFixture";
-import { teamStore } from "../scripts/teams/store.mjs";
-import { privyVerifier } from "../scripts/teams/identity.mjs";
+import { config } from "../localFixture";
+import { teamStore } from "../../scripts/teams/store.mjs";
+import { privyVerifier } from "../../scripts/teams/identity.mjs";
 const owner = {
   id: "did:privy:manager",
   wallet: config.payer,

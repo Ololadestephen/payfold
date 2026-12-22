@@ -3,6 +3,8 @@ import { amount } from "../amounts";
 
 type InvoiceDefaults = {
   shares: string;
+  reference?: Hex;
+  recipient?: Address;
   payer: Address;
   deploymentBlockHash: Hex;
 };
@@ -18,7 +20,12 @@ function validDefaults(value: unknown): value is InvoiceDefaults {
     !isAddress(input.payer) ||
     input.payer === zeroAddress ||
     typeof input.deploymentBlockHash !== "string" ||
-    !isHash(input.deploymentBlockHash)
+    !isHash(input.deploymentBlockHash) ||
+    (input.reference !== undefined &&
+      (typeof input.reference !== "string" ||
+        !isHash(input.reference) ||
+        !input.recipient ||
+        !isAddress(input.recipient)))
   )
     return false;
   try {
@@ -42,5 +49,10 @@ export function invoiceDefaults(deploymentBlockHash: Hex) {
     validDefaults(value) &&
     value.deploymentBlockHash === deploymentBlockHash
   )
-    return { shares: value.shares, payer: value.payer };
+    return {
+      shares: value.shares,
+      payer: value.payer,
+      reference: value.reference,
+      recipient: value.recipient,
+    };
 }

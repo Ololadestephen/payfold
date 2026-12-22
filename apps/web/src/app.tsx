@@ -6,8 +6,10 @@ import { isPortfolioRoute } from "./contributor/portfolio/routes";
 import { SandboxBanner } from "./ui";
 const ReceiptPage = lazy(() => import("./TransactionReceipt"));
 const LocalApp = lazy(() => import("./dashboard/LocalApp"));
+import { captureInvite } from "./team/directory/link";
 function subscribeToRoute(change: () => void) {
   function navigate() {
+    captureInvite();
     window.scrollTo(0, 0);
     change();
   }

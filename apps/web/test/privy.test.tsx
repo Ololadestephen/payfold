@@ -28,6 +28,8 @@ vi.mock("@privy-io/react-auth", () => ({
   useLogin: () => ({ login: sdk.login }),
   usePrivy: sdk.usePrivy,
   useWallets: sdk.useWallets,
+  useSignMessage: () => ({ signMessage: vi.fn() }),
+  getIdentityToken: async () => "identity",
   useSendTransaction: () => ({ sendTransaction: sdk.sendTransaction }),
 }));
 const props = {
@@ -117,6 +119,10 @@ it("reconnects only the linked embedded wallet, prompts for writes and stops on 
   const account = props.finish.mock.calls[0][0] as Account;
   expect(wallet.switchChain).toHaveBeenCalledWith(LOCAL_CHAIN_ID);
   expect(account.address).toBe(config.recipient);
+  expect(await account.team?.identityToken()).toBe("identity");
+  await expect(account.team?.signInvitation("other")).rejects.toThrow(
+    "Invalid invitation",
+  );
   sdk.sendTransaction.mockResolvedValue({ hash: config.codeHash });
   const send = () =>
     account.provider.request({
@@ -143,6 +149,7 @@ it("reconnects only the linked embedded wallet, prompts for writes and stops on 
   fireEvent.click(screen.getByText("Sign out"));
   await waitFor(() => expect(sdk.logout).toHaveBeenCalledOnce());
   await expect(send()).rejects.toThrow(/Sign in/);
+  expect(await account.team?.identityToken()).toBeNull();
   sdk.usePrivy.mockReturnValue({
     ...auth,
     user: { id: "test-user", linkedAccounts: [] },

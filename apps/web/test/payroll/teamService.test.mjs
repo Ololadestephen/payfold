@@ -1,10 +1,10 @@
 import { expect, it, vi, afterEach } from "vitest";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { randomBytes } from "node:crypto";
-import { teamMailer } from "../scripts/teams/mail.mjs";
-import { teamStore } from "../scripts/teams/store.mjs";
-import { teamService } from "../scripts/teams/service.mjs";
-import { config } from "./localFixture";
+import { teamMailer } from "../../scripts/teams/mail.mjs";
+import { teamStore } from "../../scripts/teams/store.mjs";
+import { teamService } from "../../scripts/teams/service.mjs";
+import { config } from "../localFixture";
 const signer = privateKeyToAccount(generatePrivateKey());
 const user = {
   wallet: signer.address,
