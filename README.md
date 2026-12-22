@@ -4,7 +4,7 @@ Payfold is an invoicing contract for people who already hold [Montra Composites]
 
 Montra supports redemption to a designated address. Payfold adds a recipient-defined agreement that can settle once, a way to replace obsolete terms, and a receipt anyone can check without a wallet.
 
-**Local development only.** The browser app runs against an isolated Anvil fork. There is no public deployment or supported address to fund.
+**Payments run locally.** Invoices, transfers, cash-out, Borrow and Earn use an isolated Anvil fork. There is no public settlement contract or supported address to fund. The [hosted team pilot](https://payfold.heclab.xyz) handles invitations and receiving wallet confirmation only.
 
 ## Payment experience
 
@@ -189,6 +189,20 @@ This optional integration uses [Privy React](https://docs.privy.io/basics/react/
 5. Use the header wallet menu to **Sign out**. Return with the same login method and verify the original address. Stop if the wallet differs. Closing a dialog alone does not end a Privy session.
 
 The wallet starts without automatic funding. A local invoice creator needs test HYPE. On the lending fork the local funding script described below accepts the public address. Test one invoice creation, verify the creator on its receipt and repeat the address check after signing out. Verify recovery on another device before relying on the provider. A successful dialog or mocked test cannot establish wallet recovery or signing compatibility. Never expose raw Anvil to the internet.
+
+### Hosted team pilot
+
+The hosted service uses a separate team directory. Local records, local receipt links, test balances and fork state stay on the development computer. Wallet confirmation shares the address with the treasury. It never transfers tokens. Use only consenting test participants.
+
+1. Add `https://payfold.heclab.xyz` to the Privy test app’s allowed origins. Keep the local origin for fork testing. Check the Fly TLS certificate before sign-in.
+2. Sign in as the configured treasury and review the email and proposed Compute amount. Signing the invitation requests one real email from `payments@payfold.heclab.xyz`. Check Resend for delivery. A submitted message can still bounce.
+3. In a separate profile, open the link, sign in with the invited email, review the treasury and receiving wallet, then confirm or decline. Refresh the treasury view to see the response. The pilot has no chain RPC or payment actions.
+
+#### Operating the hosted service
+
+From `apps/web`, run `node scripts/hosted/build.mjs` after installing locked dependencies. It prints a new isolated release directory containing the server bundle, public assets, Dockerfile and Fly configuration. Inspect the directory before any authorized release. Never deploy the workspace root. Run `flyctl config validate -c scripts/hosted/fly.toml` and check `flyctl status -a payfold-heclab`. For an approved release, run `flyctl deploy --remote-only --ha=false --volume-initial-size 1` from the printed directory.
+
+Fly runs one auto-stopping Machine in Frankfurt with a 1 GB volume mounted at `/data`. Keep a single writer. The app expects `PRIVY_APP_ID`, `PAYFOLD_TREASURY`, a sending-only `RESEND_API_KEY` and a separate 32-byte hex `PAYFOLD_DATA_KEY` through Fly Secrets. Never rotate the data key without migrating the encrypted records. Back up the volume and key separately and rehearse recovery before expanding access. The Privy app secret is unnecessary here. Use `/healthz` to check availability. The Fly hostname links to the canonical domain where sign-in and API calls are enabled.
 
 ### Manage a team and preview an email invitation
 
