@@ -93,6 +93,6 @@ describe("invoice card", () => {
     expect(
       screen.getByRole("button", { name: "Copy transaction hash" }).textContent,
     ).toBe(config.deploymentBlockHash);
-    expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 });

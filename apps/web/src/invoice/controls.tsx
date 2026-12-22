@@ -96,7 +96,7 @@ export function InvoiceControls({
       ) : !account ? (
         <button className="primary" onClick={connect}>
           <Wallet />
-          Connect wallet
+          Sign in
         </button>
       ) : action ? (
         <>

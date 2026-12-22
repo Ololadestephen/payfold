@@ -111,7 +111,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
                   <ChevronDown />
                 </>
               ) : (
-                "Connect wallet"
+                "Sign in"
               )}
             </button>
           </div>

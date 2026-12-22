@@ -23,7 +23,7 @@ function Totals({ data }: { data: Ledger }) {
       <div>
         <h2>Compute balance</h2>
         {data.balance === undefined ? (
-          <p>Connect a wallet to check your balance or look up an address.</p>
+          <p>Sign in to see your balance or look up a wallet.</p>
         ) : (
           <>
             <UsdEstimate shares={data.balance} />
@@ -102,7 +102,7 @@ function Invoices({
         <p className="emptyRecords">
           {data.rows.length
             ? "No matching invoices on this page."
-            : "No invoices yet. Create one or open a link to review a payment."}
+            : "No invoices yet. Create one or open an invoice link."}
         </p>
       ) : (
         <ul className="records">

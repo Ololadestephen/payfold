@@ -324,10 +324,7 @@ export function Lending({ view, config, account }: Props) {
                     ? "Use Compute as collateral"
                     : "Supply USDC to the market"}
                 </h2>
-                <p>
-                  Use <strong>Connect wallet</strong> at the top of the page to
-                  select a browser wallet or test account.
-                </p>
+                <p>Sign in to see your balance and get started.</p>
               </>
             ) : (
               <>

@@ -144,10 +144,7 @@ export function Portfolio({
       <h1>
         Wallet <em>portfolio</em>
       </h1>
-      <p>
-        Paste a wallet address to check its Compute shares and tokens on the
-        local Elysium fork. No connection needed.
-      </p>
+      <p>Enter a wallet address to see its test balances.</p>
       <form className="lookup quickLookup" onSubmit={submit}>
         <label htmlFor="portfolio-address">Wallet address</label>
         <input

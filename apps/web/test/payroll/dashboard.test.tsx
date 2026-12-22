@@ -37,7 +37,7 @@ it("keeps the account across workspace pages and hides its balance on disconnect
   installDialogShim();
   const { rerender } = render(<LocalApp hash="#/dashboard" />);
   await screen.findByText(/All wallets on this local fork at block 23/);
-  fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   vi.mocked(loadLedger).mockResolvedValueOnce({
     ...ledger,
     balance: 10n ** 18n,

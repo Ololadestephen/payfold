@@ -277,10 +277,7 @@ export function TeamDirectory({ config }: { config: Config }) {
           </>
         )}
         {!account?.team ? (
-          <p>
-            Connect with email or Google using the wallet menu to review private
-            invitations.
-          </p>
+          <p>Sign in with email or Google to manage invitations.</p>
         ) : (
           expanded && (
             <DirectoryPanel

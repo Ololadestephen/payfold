@@ -72,7 +72,7 @@ async function dismissPrevious() {
 }
 const enter = (value) => page.getByRole("textbox").fill(value);
 async function switchTo(role) {
-  await click("Connect wallet");
+  await click("Sign in");
   await page.getByRole("button", { name: new RegExp("Test " + role) }).click();
   await page.getByRole("textbox").waitFor();
 }

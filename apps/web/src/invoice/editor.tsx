@@ -252,7 +252,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
         <h1>Only the recipient can replace this invoice</h1>
         <p>Use the wallet that created this invoice.</p>
         <button className="primary" onClick={connect}>
-          {account ? "Manage connected wallet" : "Connect recipient"}
+          {account ? "Manage connected wallet" : "Sign in"}
         </button>
         {id && (
           <a className="textLink" href={invoiceLink(config, id)}>
@@ -460,7 +460,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
               {!account ? (
                 <>
                   <Wallet />
-                  Connect wallet
+                  Sign in
                 </>
               ) : busy ? (
                 "Checking terms…"

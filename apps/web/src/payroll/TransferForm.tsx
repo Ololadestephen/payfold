@@ -27,7 +27,7 @@ type Props = {
 };
 export function TransferForm(props: Props) {
   const { account } = usePortfolioWallet();
-  if (!account) return <p>Connect your wallet to send {props.currency}.</p>;
+  if (!account) return <p>Sign in to send {props.currency}.</p>;
   return (
     <Payment
       key={[

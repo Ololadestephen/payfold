@@ -153,8 +153,8 @@ async function walletPage(browser, account) {
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 
 async function connect(page) {
-  await button(page, "Connect wallet").first().click();
-  const picker = page.getByRole("dialog", { name: "Connect wallet" });
+  await button(page, "Sign in").first().click();
+  const picker = page.getByRole("dialog", { name: "Sign in" });
   assert.equal(
     await picker
       .getByRole("button", { name: /Test payer|Test recipient/ })
@@ -276,8 +276,8 @@ async function checkSettlement(browser, config, underlying) {
   await creator.page.goto(site + "#/create");
   if (!underlying) {
     creator.setWrongChain(true);
-    await button(creator.page, "Connect wallet").first().click();
-    const picker = creator.page.getByRole("dialog", { name: "Connect wallet" });
+    await button(creator.page, "Sign in").first().click();
+    const picker = creator.page.getByRole("dialog", { name: "Sign in" });
     await button(picker, "Browser wallet on Payfold sandbox").click();
     await picker
       .getByText(

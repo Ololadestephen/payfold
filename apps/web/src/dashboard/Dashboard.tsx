@@ -76,8 +76,7 @@ function Preferences({
           </>
         ) : (
           <p>
-            Use Connect wallet to see your balance and invoices. You can check
-            receipts while signed out.
+            Sign in to see your balance and invoices. Anyone can view receipts.
           </p>
         )}
       </section>

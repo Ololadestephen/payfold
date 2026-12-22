@@ -65,13 +65,13 @@ export function WalletPicker({
     );
   }
   return (
-    <Modal title="Connect wallet" onClose={close}>
+    <Modal title="Sign in" onClose={close}>
       <p>
         {SANDBOX
           ? "Connect a disposable browser wallet funded for this sandbox."
           : browserOnly
             ? "Connect the disposable browser wallet funded on this local fork."
-            : "Use a test account on this local Elysium fork. No real funds or wallet keys are needed."}
+            : "Local Elysium fork · Test funds only. Never share your wallet key."}
       </p>
       {signIn && <SignInMethods signIn={signIn} disabled={connecting} />}
       {allowTestRoles &&

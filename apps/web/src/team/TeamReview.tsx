@@ -141,10 +141,11 @@ function ReviewList({ config }: { config: Config }) {
         </p>
         <button className="action">Add invoice</button>
       </form>
-      <p className="hint">
-        Clearing the list removes its links and contributor labels from this
-        browser.
-      </p>
+      {ids.length > 0 && (
+        <p className="hint">
+          Clearing this list removes saved links and labels from this browser.
+        </p>
+      )}
       {contributors.notice && <p role="status">{contributors.notice}</p>}
       {note && (
         <div className="teamActions">
@@ -160,8 +161,7 @@ function ReviewList({ config }: { config: Config }) {
         <section className="emptyTeam">
           <h2>No invoices yet</h2>
           <p>
-            Add up to {invoiceLimit} contributor links to check funding and
-            review each payment. You can export verified payments as a CSV.
+            Add up to {invoiceLimit} invoice links to review payments together.
           </p>
           <a className="textLink" href="#/create">
             Create an invoice
@@ -226,18 +226,15 @@ export function TeamReview() {
       <h1>
         Team <em>payments</em>
       </h1>
-      <p>
-        Pay someone directly, manage your team or settle an invoice. All
-        payments use test funds on the local Elysium fork.
-      </p>
+      <p>Pay a teammate or settle an invoice with test funds.</p>
       {config ? (
         <>
           {!SANDBOX && config.lendingOracle && (
             <details className="paymentOptions">
               <summary>Pay a wallet</summary>
               <p>
-                Send Compute to any personal Elysium address. No Payfold account
-                or invoice required.
+                Send Compute to a personal Elysium wallet, even without a
+                Payfold account.
               </p>
               <TransferForm currency="Compute" config={config} />
             </details>

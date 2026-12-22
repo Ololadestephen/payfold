@@ -212,8 +212,7 @@ export function Network() {
       <p>
         Use a test account with HYPE for gas. Add the local network to your
         wallet with the RPC and chain ID above. The payer also needs Compute.
-        Select <strong>Connect wallet</strong> and choose your browser
-        extension.
+        Select <strong>Sign in</strong> and choose your browser extension.
       </p>
       <p>
         The app checks the network and the deployment block before connecting.

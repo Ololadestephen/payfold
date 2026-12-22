@@ -42,14 +42,22 @@ it("shows a recoverable startup error when the local deployment is unavailable",
     "Session unavailable",
   );
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });
 
 it("keeps the invoice available walletless and passes the selected account to its view", async () => {
   render(<App />);
   await screen.findByRole("heading", { name: "Invoice #0001" });
   expect(mocks.useInvoice).toHaveBeenLastCalledWith(config, 1n, undefined, 0);
-  fireEvent.click(screen.getByRole("navigation").querySelector("button")!);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const trigger = screen.getByRole("navigation").querySelector("button")!;
+  expect(trigger.textContent).toBe("Sign in");
+  fireEvent.click(trigger);
+  expect(screen.getByRole("dialog", { name: "Sign in" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Invoice #0001" })).toBeTruthy();
+  fireEvent.click(trigger);
   fireEvent.click(screen.getByRole("button", { name: /Test payer/ }));
   expect(mocks.useInvoice).toHaveBeenLastCalledWith(
     config,

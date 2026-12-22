@@ -420,7 +420,7 @@ async function checkRecipientPortfolio(page, after) {
     );
   }
   await button(page, "Review redemption").click();
-  const picker = page.getByRole("dialog", { name: "Connect wallet" });
+  const picker = page.getByRole("dialog", { name: "Sign in" });
   await picker.getByRole("button", { name: /Test recipient/ }).click();
   const review = page.getByRole("dialog", { name: "Confirm redemption" });
   await review.getByText("Minimum EQMU").waitFor();
@@ -1230,7 +1230,7 @@ try {
   await keyboardDialog(
     creator,
     creator.locator("nav button"),
-    "Connect wallet",
+    "Sign in",
   );
   await wallet(creator, "recipient");
   const stale = await create(creator, "blocked", "0.01");
