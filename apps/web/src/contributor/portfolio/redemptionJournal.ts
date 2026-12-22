@@ -11,8 +11,7 @@ import type { Account } from "../../account";
 import { client, type Config } from "../../network/local";
 import {
   attemptKey,
-  conversionKey,
-  readAttempt,
+  requireIdleWallet,
   redemptionKey,
 } from "../../settlement/journal";
 import { checkWallet } from "../../settlement/transactions";
@@ -97,12 +96,7 @@ export async function submitRedemption(
     throw Error("Connect the holder wallet.");
   const key = redemptionKey(config, terms.holder);
   async function send() {
-    if (
-      localStorage.getItem(key) ||
-      localStorage.getItem(conversionKey(config, terms.holder)) ||
-      readAttempt(config, terms.holder)
-    )
-      throw Error("Check the earlier wallet request before starting another.");
+    requireIdleWallet(config, terms.holder);
     const { call, gas, blockHash, blockNumber } = await prepareRedemption(
       config,
       terms,

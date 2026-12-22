@@ -33,6 +33,10 @@ export function redemptionKey(config: Config, account: Address) {
   return "redemption:" + attemptKey(config, account);
 }
 
+export function purchaseKey(config: Config, account: Address) {
+  return "purchase:" + attemptKey(config, account);
+}
+
 export function conversionKey(config: Config, account: Address) {
   return "conversion:" + attemptKey(config, account);
 }
@@ -143,4 +147,20 @@ export function readAttempt(config: Config, account: Address) {
 export function clearAttempt(config: Config, attempt: Attempt) {
   if (readAttempt(config, attempt.account)?.requestId === attempt.requestId)
     localStorage.removeItem(attemptKey(config, attempt.account));
+}
+
+// One active request per signer and deployment, across all wallet flows.
+export function requireIdleWallet(config: Config, account: Address) {
+  if (localStorage.getItem(purchaseKey(config, account)) !== null)
+    throw Error("Check your pending purchase in Team first.");
+  if (localStorage.getItem(conversionKey(config, account)) !== null)
+    throw Error(
+      "Check the earlier wallet request for conversion in Wallet portfolio.",
+    );
+  if (localStorage.getItem(redemptionKey(config, account)) !== null)
+    throw Error(
+      "Check the earlier wallet request for redemption in Wallet portfolio.",
+    );
+  if (readAttempt(config, account))
+    throw Error("Checking an earlier transaction. Do not retry.");
 }

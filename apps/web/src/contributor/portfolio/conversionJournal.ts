@@ -25,10 +25,9 @@ import {
 } from "../../network/local";
 import {
   attemptKey,
+  requireIdleWallet,
   conversionKey,
   encodeAttempt,
-  readAttempt,
-  redemptionKey,
 } from "../../settlement/journal";
 import { checkWallet } from "../../settlement/transactions";
 import {
@@ -126,12 +125,7 @@ export async function submitConversion(
   const provider = account.provider;
   const key = conversionKey(config, holder);
   async function send() {
-    requireCheck(
-      !localStorage.getItem(key) &&
-        !readAttempt(config, holder) &&
-        !localStorage.getItem(redemptionKey(config, holder)),
-      "Check the earlier wallet request before signing.",
-    );
+    requireIdleWallet(config, holder);
     const { step, state, gas } = review;
     const { block, hash: blockHash } = state;
     await checkWallet(config, provider, holder);

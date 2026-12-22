@@ -1,18 +1,14 @@
+import { checkSwapDependencies, transferDelta } from "../../network/swapChecks";
 import {
   decodeFunctionResult,
   erc20Abi,
-  isAddressEqual,
-  parseEventLogs,
-  stringToHex,
   type Address,
-  type Hex,
   type TransactionReceipt,
 } from "viem";
 import { minimum } from "../../amounts";
 import {
   conversionCall,
   conversionCompute,
-  conversionDependencies,
   conversionPath,
   conversionPermit2,
   conversionPermitAbi,
@@ -20,41 +16,18 @@ import {
   conversionPinHash,
   conversionQuoteAbi,
   conversionQuoter,
-  conversionRegistry,
-  conversionRegistryAbi,
   conversionRouter,
   conversionUsdc,
   maxConversionShares,
   type ConversionStep,
 } from "../../network/conversionRoute";
 import {
-  checkCode,
   checkLocalChain,
   checkLocalDeployment,
   client,
   requireCheck,
   type Config,
 } from "../../network/local";
-
-async function checkRegistryEntry(
-  block: bigint,
-  [key, [address, digest]]: [string, readonly [Address, Hex]],
-) {
-  const [resolved] = await Promise.all([
-    client.readContract({
-      address: conversionRegistry,
-      abi: conversionRegistryAbi,
-      functionName: "get",
-      args: [stringToHex(key, { size: 32 })],
-      blockNumber: block,
-    }),
-    checkCode(address, digest, block),
-  ]);
-  requireCheck(
-    isAddressEqual(resolved, address),
-    "Conversion registry changed.",
-  );
-}
 
 async function checkConversionAnchor() {
   const { hash } = await client.getBlock({ blockNumber: conversionPin });
@@ -69,14 +42,7 @@ export async function checkConversionFork(config: Config, block: bigint) {
   await Promise.all([
     checkLocalChain(config, block),
     checkLocalDeployment(config, block),
-    checkCode(
-      conversionRegistry,
-      "0xb74617829f4458f3229b6d49d92c4eb3863905aeb46df139c4c8d2fb8819163b",
-      block,
-    ),
-    ...Object.entries(conversionDependencies).map(
-      checkRegistryEntry.bind(null, block),
-    ),
+    checkSwapDependencies(block),
     checkConversionAnchor(),
   ]);
 }
@@ -193,24 +159,6 @@ export async function reviewConversion(
     }
   }
   return { step, state, quote, gas: await simulateStep(holder, state, step) };
-}
-
-function transferDelta(
-  logs: TransactionReceipt["logs"],
-  holder: Address,
-  token: Address,
-) {
-  return parseEventLogs({
-    abi: erc20Abi,
-    eventName: "Transfer",
-    logs: logs.filter((log) => isAddressEqual(log.address, token)),
-  }).reduce(
-    (net, { args: { to, from, value } }) =>
-      net +
-      (isAddressEqual(to, holder) ? value : 0n) -
-      (isAddressEqual(from, holder) ? value : 0n),
-    0n,
-  );
 }
 
 export function conversionDelivery(

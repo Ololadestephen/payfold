@@ -20,6 +20,7 @@ export type Config = {
   codeHash: Hex;
   recipient?: Address;
   payer?: Address;
+  computePurchases?: boolean;
   invoiceId: string;
   deploymentBlockHash: Hex;
   deploymentBlock: string;
@@ -113,14 +114,15 @@ export async function loadConfig(): Promise<Config> {
     deploymentBlockHash,
     deploymentBlock: data.deploymentBlock,
   };
-  if (SANDBOX) return config;
+  if (SANDBOX)
+    return { ...config, computePurchases: data.computePurchases === true };
   const recipient = localAddress(data.recipient);
   const payer = localAddress(data.payer);
   requireCheck(
     new Set([address, recipient, payer]).size === 3,
     "Invalid local accounts.",
   );
-  return { ...config, recipient, payer };
+  return { ...config, recipient, payer, computePurchases: true };
 }
 
 export async function checkCode(
