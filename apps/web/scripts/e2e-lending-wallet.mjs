@@ -1,0 +1,144 @@
+// Chrome provider adapter with an ephemeral signer. No extension or user key.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { walletActions, erc20Abi, isAddressEqual, parseEther } from "viem";
+import {
+  balances,
+  node,
+  lendingSession,
+  fundWallet,
+} from "./lending-wallet.mjs";
+import { usdc, compute, blue, core } from "../src/lending/market.ts";
+
+const { id } = await lendingSession();
+const market = () =>
+  node.readContract({
+    address: core,
+    abi: blue,
+    functionName: "market",
+    args: [id],
+  });
+assert.deepEqual(
+  (await market()).slice(0, 3),
+  [100000000n, 100000000000000n, 0n],
+  "Use a fresh disposable lending fork with no active users",
+);
+const signer = privateKeyToAccount(generatePrivateKey());
+const owner = signer.address;
+const signed = node.extend(walletActions);
+const snapshot = await node.snapshot();
+const browser = await chromium.launch({ channel: "chrome" });
+const page = await browser.newPage({ viewport: { width: 360, height: 820 } });
+page.setDefaultTimeout(15000);
+const button = (name) => page.getByRole("button", { name, exact: true });
+const click = (name) => button(name).click();
+const enter = (value) => page.getByRole("textbox").fill(value);
+const confirmed = async (name, action) => {
+  await click(name);
+  await page.getByText(action + " confirmed", { exact: true }).waitFor();
+  console.log(name, "confirmed");
+};
+const loan = () =>
+  node.readContract({
+    address: core,
+    abi: blue,
+    functionName: "position",
+    args: [id, owner],
+  });
+let decline = true;
+try {
+  await fundWallet(owner);
+  const initial = await balances(owner);
+  await fundWallet(owner);
+  assert.deepEqual(await balances(owner), initial);
+  await page.exposeFunction("testProvider", async ({ method, params }) => {
+    if (method === "eth_accounts" || method === "eth_requestAccounts")
+      return [owner];
+    if (method === "eth_chainId" || method === "eth_getBlockByNumber")
+      return node.request({ method, params });
+    assert.equal(method, "eth_sendTransaction");
+    const [tx] = params;
+    assert(isAddressEqual(owner, tx.from) && !tx.value);
+    assert([core, compute, usdc].some((a) => isAddressEqual(a, tx.to)));
+    if (decline) {
+      decline = false;
+      return null;
+    }
+    return signed.sendTransaction({
+      account: signer,
+      to: tx.to,
+      data: tx.data,
+      nonce: Number(tx.nonce),
+      gas: BigInt(tx.gas),
+    });
+  });
+  await page.addInitScript(() => {
+    window.okxwallet = {
+      on() {},
+      removeListener() {},
+      async request(input) {
+        const response = await window.testProvider(input);
+        if (response === null)
+          throw Object.assign(Error("Declined"), { code: 4001 });
+        return response;
+      },
+    };
+  });
+  await page.goto("http://127.0.0.1:5173/#/borrow");
+  await click("Choose wallet");
+  await click("OKX Wallet on Anvil 31337");
+  await enter("1");
+  await click("Approve Compute");
+  await page.getByText(/Request declined/).waitFor();
+  assert.equal(await node.getTransactionCount({ address: owner }), 0);
+  await click("Refresh");
+  await enter("1");
+  await confirmed("Approve Compute", "Approval");
+  await confirmed("Deposit Compute", "Deposit");
+  assert.equal((await loan())[2], parseEther("1"));
+  await click("Borrow");
+  await enter("10");
+  await confirmed("Borrow USDC", "Borrow");
+  assert.equal((await balances(owner)).cash, 35000000n);
+  await page.getByRole("link", { name: "Earn", exact: true }).click();
+  await enter("5");
+  await confirmed("Approve USDC", "Approval");
+  await confirmed("Supply USDC", "Supply");
+  assert.equal((await balances(owner)).cash, 30000000n);
+  await click("Advance one day");
+  await page.getByText("One day elapsed. Balances updated.").waitFor();
+  await click("Withdraw");
+  await click("Max");
+  await confirmed("Withdraw USDC", "Withdraw");
+  assert((await balances(owner)).cash > 35000000n);
+  await page.getByRole("link", { name: "Borrow", exact: true }).click();
+  await click("Repay");
+  await click("Max");
+  await confirmed("Approve USDC", "Approval");
+  await confirmed("Repay USDC", "Repay");
+  await click("Release");
+  await click("Max");
+  await confirmed("Release Compute", "Release");
+  assert.deepEqual(await loan(), [0n, 0n, 0n]);
+  assert.equal((await balances(owner)).shares, initial.shares);
+  for (const address of [compute, usdc])
+    assert.equal(
+      await node.readContract({
+        address,
+        abi: erc20Abi,
+        functionName: "allowance",
+        args: [owner, core],
+      }),
+      0n,
+    );
+  console.log(
+    "Disposable browser signer finished with zero debt and allowances.",
+  );
+} catch (error) {
+  console.log(await page.locator("body").innerText());
+  throw error;
+} finally {
+  await browser.close();
+  await node.revert({ id: snapshot });
+}
