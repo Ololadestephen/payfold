@@ -37,7 +37,8 @@ async function dismissPrevious() {
   const dismiss = button("Dismiss notification");
   if (await dismiss.isVisible()) await dismiss.click();
 }
-const enter = (value) => page.getByRole("textbox").fill(value);
+const enter = (action, value) =>
+  page.getByRole("textbox", { name: action + " amount" }).fill(value);
 const confirmed = async (name) => {
   await dismissPrevious();
   await click(name);
@@ -94,7 +95,7 @@ try {
   await page.goto("http://127.0.0.1:5173/#/borrow");
   await click("Connect wallet");
   await click("OKX Wallet on Anvil 31337");
-  await enter("1");
+  await enter("Deposit", "1");
   await click("Approve Compute");
   await page
     .getByText("You cancelled the request. Nothing was sent.")
@@ -102,12 +103,12 @@ try {
   await click("Dismiss notification");
   assert.equal(await node.getTransactionCount({ address: owner }), 0);
   await click("Refresh");
-  await enter("1");
+  await enter("Deposit", "1");
   await confirmed("Approve Compute");
   await confirmed("Deposit Compute");
   assert.equal((await loan())[2], parseEther("1"));
   await click("Borrow");
-  await enter("10");
+  await enter("Borrow", "10");
   await confirmed("Borrow USDC");
   const notice = page.getByText("You borrowed 10 USDC.", { exact: true });
   await notice.waitFor();
@@ -128,7 +129,7 @@ try {
   );
   assert.equal((await balances(owner)).cash, 35000000n);
   await page.getByRole("link", { name: "Earn", exact: true }).click();
-  await enter("5");
+  await enter("Supply", "5");
   await confirmed("Approve USDC");
   await confirmed("Supply USDC");
   assert.equal((await balances(owner)).cash, 30000000n);
