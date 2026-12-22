@@ -55,7 +55,13 @@ const payroll =
 const server = teamServer({
   origin,
   verify: privyVerifier(id),
-  service: teamService({ store, origin, mailer, payroll }),
+  service: teamService({
+    store,
+    origin,
+    mailer,
+    payroll,
+    localTeams: env.PAYFOLD_LOCAL_TEAMS,
+  }),
   deployment: () => {
     const config = JSON.parse(
       readFileSync(new URL("../../public/local.json", import.meta.url), "utf8"),

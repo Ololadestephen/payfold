@@ -2,6 +2,7 @@ import { payrollService } from "./payments.mjs";
 import { randomUUID } from "node:crypto";
 import { recoverMessageAddress, isAddressEqual } from "viem";
 import { amount, display } from "../../src/amounts.ts";
+import endpoints from "../../src/contributor/local-endpoints.json" with { type: "json" };
 import { requireTeam, emailAddress, TeamError } from "./identity.mjs";
 
 function proposal(input) {
@@ -35,11 +36,13 @@ export function teamService({
   origin,
   mailer,
   payroll,
+  localTeams,
   clock = Date.now,
 }) {
+  const selfService = origin === endpoints.appOrigin && localTeams === "links";
   const pay = payrollService({ store, origin, mailer, ...payroll });
   const challenges = new Map();
-  function prepare(user, scope, input) {
+  function prepare(user, scope, input, canEmail) {
     const draft = proposal(input);
     requireTeam(
       !user.emails.includes(draft.email),
@@ -53,7 +56,7 @@ export function teamService({
     const nonce = randomUUID();
     const expires = now + 300000;
     const sendMail =
-      mailer.live && !(draft.purpose === "direct" && input.delivery === "link");
+      canEmail && !(draft.purpose === "direct" && input.delivery === "link");
     const message = [
       "Payfold team invitation",
       origin,
@@ -128,13 +131,14 @@ export function teamService({
   }
   return async (user, scope, input) => {
     const { action, id, token } = input;
-    const canInvite = !mailer.live || user.wallet === mailer.treasury;
+    const canEmail = mailer.live && user.wallet === mailer.treasury;
+    const canInvite = !mailer.live || canEmail || selfService;
     switch (action) {
       case "list":
         return {
           ...store.list(scope, user),
-          live: mailer.live,
-          testSender: mailer.testSender === true,
+          live: canEmail,
+          testSender: canEmail && mailer.testSender === true,
           canInvite,
           ...(pay.enabled(user)
             ? { payments: store.payments.list(scope, user) }
@@ -167,7 +171,7 @@ export function teamService({
           403,
         );
         return action === "challenge"
-          ? prepare(user, scope, input)
+          ? prepare(user, scope, input, canEmail)
           : issue(user, scope, input);
       default:
         throw new TeamError("Unknown team action.");

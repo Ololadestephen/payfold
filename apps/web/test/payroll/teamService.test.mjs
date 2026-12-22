@@ -27,10 +27,16 @@ const env = {
 };
 let db;
 afterEach(() => db.close());
-function setup(mailer) {
+function setup(mailer, options = {}) {
   let now = Date.now();
   db = teamStore(":memory:", randomBytes(32), () => now);
-  const service = teamService({ store: db, mailer, origin, clock: () => now });
+  const service = teamService({
+    store: db,
+    mailer,
+    origin,
+    clock: () => now,
+    ...options,
+  });
   const run = (body) => service(user, scope, body);
   async function proof() {
     const { message, nonce } = await run(input);
@@ -81,6 +87,73 @@ it("limits real delivery to the configured treasury and never reports delivery f
   expect(options.headers["Idempotency-Key"]).toMatch(/^payfold-invite-/);
   expect(JSON.parse(options.body).to).toEqual([input.email]);
   expect(options.body).not.toContain("0.01");
+});
+it("isolates local teams sharing a contributor and limits delivery to the configured sender", async () => {
+  const request = vi.fn(async () => Response.json({ id: "mail-id" }));
+  const recipient = vi.fn();
+  const { service, run, proof } = setup(teamMailer(env, request), {
+    localTeams: "links",
+    payroll: { treasury: user.wallet, recipient },
+  });
+  const signerB = privateKeyToAccount(generatePrivateKey());
+  const other = {
+    id: "other",
+    wallet: signerB.address,
+    emails: ["other@team.test"],
+  };
+  const second = (body) => service(other, scope, body);
+  const list = { action: "list" };
+  const first = await run(await proof());
+  expect(first.mail).toBe("Submitted");
+  expect(await second(list)).toMatchObject({
+    live: false,
+    canInvite: true,
+    sent: [],
+  });
+  await expect(
+    second({ action: "revoke", id: first.invitation.id }),
+  ).rejects.toThrow();
+  await expect(second({ ...input, action: "preparePayment" })).rejects.toThrow(
+    /treasury/,
+  );
+  expect(recipient).not.toHaveBeenCalled();
+  const { nonce, message } = await second({ ...input, delivery: "email" });
+  expect(message).toContain("Create a local preview only.");
+  const issue = {
+    action: "issue",
+    nonce,
+    signature: await signerB.signMessage({ message }),
+  };
+  await expect(run(issue)).rejects.toThrow(/expired/);
+  const result = await second(issue);
+  expect(result.mail).toBe("Preview");
+  expect(request).toHaveBeenCalledOnce();
+  const member = {
+    id: "worker",
+    wallet: config.recipient,
+    emails: [input.email],
+  };
+  await service(member, scope, {
+    action: "accept",
+    token: result.link.split("/").pop(),
+  });
+  expect((await second(list)).sent).toMatchObject([
+    { state: "Accepted", payer: other.wallet, recipient: member.wallet },
+  ]);
+  expect((await run(list)).sent).toEqual([first.invitation]);
+  for (const action of ["rename", "remove"])
+    await expect(run({ action, id: nonce, name: "Changed" })).rejects.toThrow();
+});
+it("ignores local team access on hosted origins", async () => {
+  const { service } = setup(teamMailer(env, vi.fn()), {
+    origin: "https://example.test",
+    localTeams: "links",
+  });
+  const other = { ...user, wallet: config.recipient };
+  expect((await service(other, scope, { action: "list" })).canInvite).toBe(
+    false,
+  );
+  await expect(service(other, scope, input)).rejects.toThrow(/treasury/);
 });
 it("keeps uncertain sends visible and prevents accidental retries", async () => {
   const request = vi.fn().mockRejectedValue(Error("Timeout"));

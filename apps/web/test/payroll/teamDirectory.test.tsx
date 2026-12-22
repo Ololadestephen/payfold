@@ -306,39 +306,49 @@ it("confirms the email recipient wallet without creating an invoice", async () =
   expect(pendingInvite()).toBeUndefined();
   expect(calls).toEqual(["review", "accept"]);
 });
-it("accepts just an email and amount for a private wallet request", async () => {
-  const proof = challenge();
-  proof.message = proof.message.replace(
-    "Propose 0.01 Compute to one contributor.",
-    "Request a wallet for 0.01 Compute.",
-  );
-  const { calls } = setup(
-    {
-      list: { ...list, live: true, testSender: true },
-      challenge: proof,
-      issue: {
-        invitation: { ...pending, purpose: "direct", mail: "Preview" },
-        mail: "Preview",
-        link: location.origin + "/#/join/" + key,
+it.each([true, false])(
+  "creates a private wallet request with mail access %s",
+  async (live) => {
+    const proof = challenge();
+    proof.message = proof.message.replace(
+      "Propose 0.01 Compute to one contributor.",
+      "Request a wallet for 0.01 Compute.",
+    );
+    const { calls } = setup(
+      {
+        list: { ...list, live, testSender: live },
+        challenge: proof,
+        issue: {
+          invitation: { ...pending, purpose: "direct", mail: "Preview" },
+          mail: "Preview",
+          link: location.origin + "/#/join/" + key,
+        },
       },
-    },
-    true,
-  );
-  fireEvent.click(screen.getByText("Pay by email"));
-  fireEvent.change(await screen.findByLabelText("Delivery"), {
-    target: { value: "link" },
-  });
-  expect(screen.queryByLabelText("Employee name")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Recipient email"), {
-    target: { value: row.email },
-  });
-  fireEvent.change(screen.getByLabelText("Proposed Compute"), {
-    target: { value: row.shares },
-  });
-  fireEvent.click(screen.getByText("Sign and create link"));
-  expect(await screen.findByLabelText("Private invitation link")).toBeTruthy();
-  expect(calls).toEqual(["list", "challenge", "issue"]);
-});
+      true,
+    );
+    fireEvent.click(screen.getByText("Pay by email"));
+    if (live)
+      fireEvent.change(await screen.findByLabelText("Delivery"), {
+        target: { value: "link" },
+      });
+    else {
+      await screen.findByLabelText("Recipient email");
+      expect(screen.queryByLabelText("Delivery")).toBeNull();
+    }
+    expect(screen.queryByLabelText("Employee name")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Recipient email"), {
+      target: { value: row.email },
+    });
+    fireEvent.change(screen.getByLabelText("Proposed Compute"), {
+      target: { value: row.shares },
+    });
+    fireEvent.click(screen.getByText("Sign and create link"));
+    expect(
+      await screen.findByLabelText("Private invitation link"),
+    ).toBeTruthy();
+    expect(calls).toEqual(["list", "challenge", "issue"]);
+  },
+);
 
 it("opens a paid link with no acceptance or extra signature", async () => {
   const hash = "0x" + key;
