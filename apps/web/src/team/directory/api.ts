@@ -1,3 +1,4 @@
+import { amount, display } from "../../amounts";
 import type { Address, Hex } from "viem";
 import type { Account } from "../../account";
 
@@ -35,7 +36,7 @@ async function post<A extends keyof Result>(
   account: Account,
   scope: Hex,
   action: A,
-  fields: Record<string, string> = {},
+  fields?: Record<string, string>,
 ): Promise<Result[A]> {
   const token = await account.team?.identityToken();
   if (!token)
@@ -63,34 +64,53 @@ async function post<A extends keyof Result>(
   if (!response.ok) throw new TeamFailure(result.error);
   return result;
 }
+async function signDraft(
+  account: Account,
+  scope: Hex,
+  fields: Record<string, string>,
+  live: boolean,
+) {
+  const { message, nonce } = await post(account, scope, "challenge", fields);
+  const lines = message.split("\n");
+  if (
+    !account.team ||
+    lines[4] !==
+      (live ? "Send one invitation email." : "Create a local preview only.")
+  )
+    throw new TeamFailure(
+      "Delivery settings changed. Refresh before continuing.",
+    );
+  if (
+    lines.length !== 9 ||
+    lines[3] !==
+      "Propose " +
+        display(amount(fields.shares)) +
+        " Compute to one contributor." ||
+    lines[6] !== "Deployment: " + scope ||
+    lines[8] !== "Request: " + nonce
+  )
+    throw new TeamFailure(
+      "The invitation no longer matches your draft. Refresh and check the details.",
+    );
+  let signature: string;
+  try {
+    signature = await account.team.signInvitation(message);
+  } catch {
+    throw new TeamFailure(
+      "Signature canceled or unavailable. No invitation was sent.",
+    );
+  }
+  return post(account, scope, "issue", { nonce, signature });
+}
 export function teamApi(account: Account, scope: Hex) {
-  function request<A extends keyof Result>(
-    action: A,
-    fields?: Record<string, string>,
-  ) {
-    return post(account, scope, action, fields);
-  }
-  async function invite(fields: Record<string, string>, live: boolean) {
-    const { message, nonce } = await request("challenge", fields);
-    if (
-      !account.team ||
-      !message
-        .split("\n")
-        .includes(
-          live ? "Send one invitation email." : "Create a local preview only.",
-        )
-    )
-      throw new TeamFailure(
-        "Delivery settings changed. Refresh before continuing.",
-      );
-    const signature = await account.team.signInvitation(message).catch(() => {
-      throw new TeamFailure(
-        "Signature canceled or unavailable. No invitation was sent.",
-      );
-    });
-    return request("issue", { nonce, signature });
-  }
-  return { request, invite };
+  return {
+    request: <A extends keyof Result>(
+      action: A,
+      fields?: Record<string, string>,
+    ) => post(account, scope, action, fields),
+    invite: (fields: Record<string, string>, live: boolean) =>
+      signDraft(account, scope, fields, live),
+  };
 }
 export function draftInvoice(
   { shares, payer, reference, recipient }: Result["accept"],

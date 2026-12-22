@@ -28,12 +28,28 @@ const row: Invitation = {
   payer: config.payer,
   recipient: config.recipient,
   reference: config.deploymentBlockHash,
-  expires: Date.now() + 60 * 1000,
+  expires: Date.parse("2030-01-01T00:00:00Z"),
   mail: "Preview",
   state: "Accepted",
 };
 const list = { sent: [], received: [], live: false, canInvite: true };
 const key = "a".repeat(64);
+function challenge(live = false, shares = "0.01") {
+  return {
+    nonce: "n",
+    message: [
+      "Payfold team invitation",
+      location.origin,
+      "Treasury: " + config.recipient,
+      "Propose " + shares + " Compute to one contributor.",
+      live ? "Send one invitation email." : "Create a local preview only.",
+      "This message does not approve a token transfer or payment.",
+      "Deployment: " + config.deploymentBlockHash,
+      "Expires: 2030-01-01T00:00:00Z",
+      "Request: n",
+    ].join("\n"),
+  };
+}
 function setup(results: Record<string, unknown>) {
   const calls: string[] = [];
   const account = {
@@ -91,7 +107,7 @@ it("scrubs the link, reviews without consuming, and passes only public terms to 
 it("signs only after the treasury submits and shows the one-time preview", async () => {
   const { calls } = setup({
     list,
-    challenge: { message: "Create a local preview only.", nonce: "n" },
+    challenge: challenge(),
     issue: { mail: "Preview", link: location.origin + "/#/join/" + key },
   });
   fireEvent.click(screen.getByText("Employees & invitations"));
@@ -109,7 +125,7 @@ it("signs only after the treasury submits and shows the one-time preview", async
 });
 it("never signs an unexpected switch to real mail", async () => {
   const { account } = setup({
-    challenge: { message: "Send one invitation email." },
+    challenge: challenge(true),
   });
   await expect(
     teamApi(account, config.deploymentBlockHash).invite({}, false),
@@ -143,4 +159,15 @@ it("lets a treasury revoke a pending invitation and hides management for members
   expect(manage).toHaveBeenCalledWith("revoke");
   rerender(<Member config={config} row={pending} />);
   expect(screen.queryByText("Revoke invitation")).toBeNull();
+});
+
+it("stops a mismatched Compute proposal before opening the wallet", async () => {
+  const { account } = setup({ challenge: challenge(false, "5") });
+  await expect(
+    teamApi(account, config.deploymentBlockHash).invite(
+      { shares: "0.01" },
+      false,
+    ),
+  ).rejects.toThrow(/draft/);
+  expect(account.team?.signInvitation).not.toHaveBeenCalled();
 });
