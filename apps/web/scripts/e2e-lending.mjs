@@ -66,15 +66,21 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
 page.setDefaultTimeout(20000);
 const button = (name) => page.getByRole("button", { name, exact: true });
 const click = (name) => button(name).click();
+async function dismissPrevious() {
+  const dismiss = button("Dismiss notification");
+  if (await dismiss.isVisible()) await dismiss.click();
+}
 const enter = (value) => page.getByRole("textbox").fill(value);
 async function switchTo(role) {
   await click("Connect wallet");
   await page.getByRole("button", { name: new RegExp("Test " + role) }).click();
   await page.getByRole("textbox").waitFor();
 }
-async function action(label, success) {
+async function action(label) {
+  await dismissPrevious();
   await click(label);
-  await page.getByText(success + " confirmed", { exact: true }).waitFor();
+  await page.locator(".txNotice a").waitFor();
+  assert.equal(await page.locator(".loanReceipt").count(), 0);
   console.log(label, "confirmed");
 }
 async function audit() {
@@ -109,18 +115,18 @@ try {
     ),
   );
   await audit();
-  await action("Approve Compute", "Approval");
-  await action("Revoke", "Revocation");
+  await action("Approve Compute");
+  await action("Revoke");
   assert.equal(await allowance(compute, recipient), 0n);
-  await action("Approve Compute", "Approval");
-  await action("Deposit Compute", "Deposit");
+  await action("Approve Compute");
+  await action("Deposit Compute");
   assert.equal((await position(recipient))[2], 10n ** 18n);
   assert.equal(await allowance(compute, recipient), 0n);
   await click("Borrow");
   await enter("20");
   assert(await button("Borrow USDC").isDisabled());
   await enter("15");
-  await action("Borrow USDC", "Borrow");
+  await action("Borrow USDC");
   assert.equal(await balance(recipient), 40000000n);
   await click("Release");
   await enter("1");
@@ -144,25 +150,25 @@ try {
     ),
   );
   await audit();
-  await action("Approve USDC", "Approval");
-  await action("Supply USDC", "Supply");
+  await action("Approve USDC");
+  await action("Supply USDC");
   assert.equal(await balance(payer), 90000000n);
   await click("Withdraw");
   await enter("110");
   assert(await button("Withdraw USDC").isDisabled());
   await enter("10");
-  await action("Withdraw USDC", "Withdraw");
+  await action("Withdraw USDC");
   await page.goto("http://127.0.0.1:5173/#/borrow");
   await page.reload();
   await switchTo("recipient");
   await click("Repay");
   await click("Max");
   assert(Number(await page.getByRole("textbox").inputValue()) > 15);
-  await action("Approve USDC", "Approval");
-  await action("Repay USDC", "Repay");
+  await action("Approve USDC");
+  await action("Repay USDC");
   await click("Release");
   await click("Max");
-  await action("Release Compute", "Release");
+  await action("Release Compute");
   assert.deepEqual(await position(recipient), [0n, 0n, 0n]);
   assert.equal(await allowance(usdc, recipient), 0n);
   await page.goto("http://127.0.0.1:5173/#/earn");
@@ -170,7 +176,7 @@ try {
   await switchTo("payer");
   await click("Withdraw");
   await click("Max");
-  await action("Withdraw USDC", "Withdraw");
+  await action("Withdraw USDC");
   assert.equal((await position(payer))[0], 0n);
   assert.equal(await allowance(usdc, payer), 0n);
   assert((await balance(payer)) > 200000000n);

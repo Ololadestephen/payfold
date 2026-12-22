@@ -1,3 +1,4 @@
+import { RevertedTransaction } from "./feedback";
 import {
   encodeFunctionData,
   erc20Abi,
@@ -183,10 +184,7 @@ export async function confirm(key: string, owner: Address) {
     "Transaction mismatch. Check the local node.",
   );
   localStorage.removeItem(key);
-  requireCheck(
-    receipt.status === "success",
-    "Transaction reverted. Refresh and review remaining approvals.",
-  );
+  if (receipt.status !== "success") throw new RevertedTransaction(hash);
   return hash;
 }
 

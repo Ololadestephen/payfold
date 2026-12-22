@@ -1,7 +1,8 @@
+import { lendingError, RevertedTransaction } from "./feedback";
 import { useTransactionNotice } from "../TransactionNotice";
 import { useEffect, useState } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
-import { zeroAddress, type Hex } from "viem";
+import { zeroAddress } from "viem";
 import type { Account } from "../account";
 import type { Config } from "../network/local";
 import { explain } from "../network/errors";
@@ -144,10 +145,19 @@ export function Lending({ view, config, account }: Props) {
   const [s, setState] = useState<Snapshot>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [receipt, setReceipt] = useState<{ label: string; hash: Hex }>();
-  const [advanced, setAdvanced] = useState(false);
   const [revision, refresh] = useState(0);
   const owner = account?.address ?? zeroAddress;
+  function reportError(error: unknown) {
+    const message = lendingError(error);
+    notify(
+      message,
+      "attention",
+      error instanceof RevertedTransaction ? error.hash : undefined,
+    );
+    if (error instanceof Error && error.message === "Request declined.") return;
+    setError(message);
+    setState(undefined);
+  }
   useEffect(() => {
     if (!config.lendingOracle) return;
     let active = true;
@@ -161,14 +171,12 @@ export function Lending({ view, config, account }: Props) {
         if (active) {
           setState(latest);
           if (hash) {
-            setReceipt({ label: "Transaction", hash });
-            notify("Your transaction is confirmed.");
+            notify("Your transaction is confirmed.", "success", hash);
           }
         }
       } catch (e) {
         if (active) {
-          setError(explain(e));
-          setState(undefined);
+          reportError(e);
         }
       } finally {
         if (active) setBusy(false);
@@ -207,57 +215,43 @@ export function Lending({ view, config, account }: Props) {
     if (!account || busy) return;
     setBusy(true);
     setError("");
-    setAdvanced(false);
-    setReceipt(undefined);
     try {
       setState(await advanceDay(config, account));
       setText("");
-      setAdvanced(true);
+      notify("One day elapsed. Balances updated.");
     } catch (e) {
-      setError(explain(e));
-      setState(undefined);
+      reportError(e);
     } finally {
       setBusy(false);
     }
   }
   async function send(step: Step) {
     if (!account || !s || busy) return;
-    setAdvanced(false);
     setBusy(true);
     setError("");
-    setReceipt(undefined);
     try {
       const hash = await submit(config, account, action, n, step, s);
-      setReceipt({
-        label:
-          step === "Confirm"
-            ? action
-            : step === "Approve"
-              ? "Approval"
-              : "Revocation",
+      const paidInFull =
+        action === "Repay" && step === "Confirm" && n === s.debt;
+      const message = lendingMessage(action, step, display(n, decimals), unit);
+      notify(
+        paidInFull
+          ? message + " Select Release to return your Compute."
+          : message,
+        "success",
         hash,
-      });
-      notify(lendingMessage(action, step, display(n, decimals), unit));
+      );
       if (step === "Confirm") setText("");
       try {
         setState(await snapshot(config, owner));
       } catch {
-        setError("Transaction confirmed. Balance update unavailable.");
+        setError(
+          "Your transaction went through. Refresh to see your new balance.",
+        );
         setState(undefined);
       }
     } catch (e) {
-      const reason = explain(e);
-      if (reason === "Request declined.")
-        notify("You declined the wallet request.", "attention");
-      else if (reason.startsWith("Transaction reverted."))
-        notify("The transaction reverted. Check your approval.", "attention");
-      else
-        notify(
-          "Please check the latest transaction details before trying again.",
-          "attention",
-        );
-      setError(reason);
-      setState(undefined);
+      reportError(e);
     } finally {
       setBusy(false);
     }
@@ -279,9 +273,8 @@ export function Lending({ view, config, account }: Props) {
         Local simulation · Fixed price of {String(price)} USDC per Compute ·
         Test funds only
       </p>
-      {error && (
-        <p role="alert">{error} Refresh to check the current position.</p>
-      )}
+      {error && <p role="alert">{error}</p>}
+      {s && busy && <p role="status">Checking your transaction…</p>}
       {!s && busy && <p role="status">Checking the lending market…</p>}
       {s && (
         <div className="loanGrid">
@@ -296,7 +289,6 @@ export function Lending({ view, config, account }: Props) {
                   onClick={() => {
                     select(a);
                     setText("");
-                    setReceipt(undefined);
                   }}
                 >
                   {a}
@@ -337,14 +329,12 @@ export function Lending({ view, config, account }: Props) {
                     aria-invalid={!!issue}
                     onChange={(e) => {
                       setText(e.target.value);
-                      setReceipt(undefined);
                     }}
                   />
                   <button
                     disabled={busy || !max}
                     onClick={() => {
                       setText(display(max, decimals));
-                      setReceipt(undefined);
                     }}
                   >
                     Max
@@ -415,7 +405,6 @@ export function Lending({ view, config, account }: Props) {
                     {action.toLowerCase()} separately.
                   </p>
                 )}
-                {busy && <p role="status">Checking the local transaction…</p>}
               </>
             )}
           </section>
@@ -434,16 +423,7 @@ export function Lending({ view, config, account }: Props) {
           >
             Advance one day
           </button>
-          {advanced && (
-            <strong role="status">One day elapsed. Balances updated.</strong>
-          )}
         </section>
-      )}
-      {receipt && (
-        <div role="status" className="loanReceipt">
-          <strong>{receipt.label} confirmed</strong>
-          <CopyValue value={receipt.hash} label="lending transaction hash" />
-        </div>
       )}
       {s && (
         <div className="loanFoot">

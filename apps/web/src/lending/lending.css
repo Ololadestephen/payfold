@@ -45,8 +45,7 @@
 }
 .loanPair,
 .loanMarket dl > div,
-.loanFoot,
-.loanReceipt {
+.loanFoot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -124,13 +123,6 @@
 .loanInput button {
   padding-inline: 14px;
   background: var(--tint);
-}
-.loanReceipt {
-  margin-top: 16px;
-  padding: 12px 16px;
-  color: var(--success);
-  background: var(--verified);
-  border-radius: 12px;
 }
 .loanFoot {
   margin-top: 20px;

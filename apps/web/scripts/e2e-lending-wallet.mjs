@@ -33,10 +33,16 @@ const page = await browser.newPage({ viewport: { width: 360, height: 820 } });
 page.setDefaultTimeout(15000);
 const button = (name) => page.getByRole("button", { name, exact: true });
 const click = (name) => button(name).click();
+async function dismissPrevious() {
+  const dismiss = button("Dismiss notification");
+  if (await dismiss.isVisible()) await dismiss.click();
+}
 const enter = (value) => page.getByRole("textbox").fill(value);
-const confirmed = async (name, action) => {
+const confirmed = async (name) => {
+  await dismissPrevious();
   await click(name);
-  await page.getByText(action + " confirmed", { exact: true }).waitFor();
+  await page.locator(".txNotice a").waitFor();
+  assert.equal(await page.locator(".loanReceipt").count(), 0);
   console.log(name, "confirmed");
 };
 const loan = () =>
@@ -90,18 +96,19 @@ try {
   await click("OKX Wallet on Anvil 31337");
   await enter("1");
   await click("Approve Compute");
-  await page.getByText(/Request declined/).waitFor();
-  await page.getByText("You declined the wallet request.").waitFor();
+  await page
+    .getByText("You cancelled the request. Nothing was sent.")
+    .waitFor();
   await click("Dismiss notification");
   assert.equal(await node.getTransactionCount({ address: owner }), 0);
   await click("Refresh");
   await enter("1");
-  await confirmed("Approve Compute", "Approval");
-  await confirmed("Deposit Compute", "Deposit");
+  await confirmed("Approve Compute");
+  await confirmed("Deposit Compute");
   assert.equal((await loan())[2], parseEther("1"));
   await click("Borrow");
   await enter("10");
-  await confirmed("Borrow USDC", "Borrow");
+  await confirmed("Borrow USDC");
   const notice = page.getByText("You borrowed 10 USDC.", { exact: true });
   await notice.waitFor();
   const started = Date.now();
@@ -115,27 +122,47 @@ try {
   );
   await notice.waitFor({ state: "detached", timeout: 6000 });
   assert(Date.now() - started >= 4000);
-  assert(await page.getByText("Borrow confirmed", { exact: true }).isVisible());
+  assert.equal(
+    await page.getByText("Borrow confirmed", { exact: true }).count(),
+    0,
+  );
   assert.equal((await balances(owner)).cash, 35000000n);
   await page.getByRole("link", { name: "Earn", exact: true }).click();
   await enter("5");
-  await confirmed("Approve USDC", "Approval");
-  await confirmed("Supply USDC", "Supply");
+  await confirmed("Approve USDC");
+  await confirmed("Supply USDC");
   assert.equal((await balances(owner)).cash, 30000000n);
   await click("Advance one day");
   await page.getByText("One day elapsed. Balances updated.").waitFor();
   await click("Withdraw");
   await click("Max");
-  await confirmed("Withdraw USDC", "Withdraw");
+  await confirmed("Withdraw USDC");
   assert((await balances(owner)).cash > 35000000n);
   await page.getByRole("link", { name: "Borrow", exact: true }).click();
   await click("Repay");
   await click("Max");
-  await confirmed("Approve USDC", "Approval");
-  await confirmed("Repay USDC", "Repay");
+  await confirmed("Approve USDC");
+  await confirmed("Repay USDC");
+  await page.getByText(/Select Release to return your Compute/).waitFor();
+  const link = page.getByRole("link", { name: "View transaction" });
+  const href = await link.getAttribute("href");
+  assert.match(href, /^#\/transaction\/0x[0-9a-f]{64}$/);
+  const [details] = await Promise.all([
+    page.waitForEvent("popup"),
+    link.click(),
+  ]);
+  await details.getByText(/Confirmed · Block/).waitFor();
+  await details.getByText(/Transfer · .* USDC/).waitFor();
+  assert.equal(
+    await details
+      .getByRole("button", { name: "Copy transaction hash" })
+      .getAttribute("title"),
+    href.split("/").at(-1),
+  );
+  await details.close();
   await click("Release");
   await click("Max");
-  await confirmed("Release Compute", "Release");
+  await confirmed("Release Compute");
   assert.deepEqual(await loan(), [0n, 0n, 0n]);
   assert.equal((await balances(owner)).shares, initial.shares);
   for (const address of [compute, usdc])
