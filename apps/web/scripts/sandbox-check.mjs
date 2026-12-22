@@ -272,6 +272,7 @@ async function checkSettlement(browser, config, underlying) {
   });
   await visitor.goto(link);
   await visitor.getByText("Settlement verified", { exact: true }).waitFor();
+  assert.equal(await button(visitor, "Verify settlement").count(), 0);
   assert(
     await visitor.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

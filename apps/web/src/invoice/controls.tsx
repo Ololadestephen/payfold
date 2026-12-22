@@ -55,7 +55,7 @@ export function InvoiceControls({
     }
   }
   if (status === 1)
-    return (
+    return data.receipt ? null : (
       <button className="outline wide" onClick={session.refresh}>
         <RefreshCw />
         Verify settlement

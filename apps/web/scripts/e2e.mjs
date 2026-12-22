@@ -552,8 +552,7 @@ async function pay(p, link, mode, shares) {
   await fresh.getByLabel("Invoice link or number").fill(link);
   await button(fresh, "Open invoice").click();
   await text(fresh, "Settlement verified");
-  await button(fresh, "Verify settlement").click();
-  await text(fresh, "Settlement verified");
+  assert.equal(await button(fresh, "Verify settlement").count(), 0);
   await fresh.locator("summary").click();
   await auditWidths(fresh);
   if (mode === "underlying")
@@ -605,6 +604,7 @@ async function verifyReceiptOutage(link) {
     await visitor.unroute(endpoint);
     await button(visitor, "Verify settlement").click();
     await text(visitor, "Settlement verified");
+    assert.equal(await button(visitor, "Verify settlement").count(), 0);
     await checkDeliveryTable(visitor, "Actually received");
     console.log(
       "Walletless receipt withholds paid and delivered values until RPC evidence recovers",

@@ -88,6 +88,9 @@ describe("invoice card", () => {
     expect(screen.getByText("Settlement verified")).toBeDefined();
     expect(screen.getByText("Recipient received")).toBeDefined();
     expect(
+      screen.queryByRole("button", { name: "Verify settlement" }),
+    ).toBeNull();
+    expect(
       screen.getByRole("button", { name: "Copy transaction hash" }).textContent,
     ).toBe(config.deploymentBlockHash);
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
