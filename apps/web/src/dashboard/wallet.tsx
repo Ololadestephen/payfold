@@ -1,4 +1,6 @@
+import { SignInMethods } from "../auth/methods";
 import { useState } from "react";
+import type { LoginMethod } from "../auth/access";
 import { Wallet, UserRound } from "lucide-react";
 import {
   connectBrowser,
@@ -18,12 +20,14 @@ export function WalletPicker({
   account,
   onChange,
   close,
+  signIn,
   browserOnly = false,
 }: {
   config: Config;
   account?: Account;
   onChange: (account?: Account) => void;
   close: () => void;
+  signIn?: (method: LoginMethod) => void;
   browserOnly?: boolean;
 }) {
   const [error, setError] = useState("");
@@ -69,6 +73,7 @@ export function WalletPicker({
             ? "Connect the disposable browser wallet funded on this local fork."
             : "Use a test account on this local Elysium fork. No real funds or wallet keys are needed."}
       </p>
+      {signIn && <SignInMethods signIn={signIn} disabled={connecting} />}
       {allowTestRoles &&
         (["payer", "recipient"] as const).map((role) => (
           <button

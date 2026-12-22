@@ -1,3 +1,10 @@
+import {
+  Access,
+  appId,
+  returningFromGoogle,
+  type Intent,
+} from "../auth/access";
+import { privyWalletName } from "../auth/embedded";
 import { Dashboard, dashboardView } from "./Dashboard";
 import { WalletContext } from "../contributor/portfolio/WalletContext";
 import { Brand } from "../site/Brand";
@@ -26,6 +33,10 @@ import { Editor } from "../invoice/editor";
 function Workspace({ config, hash }: { config: Config; hash: string }) {
   const [picker, setPicker] = useState(false);
   const [account, setAccount] = useState<Account>();
+  const [intent, setIntent] = useState<Intent | undefined>(() =>
+    returningFromGoogle() ? "return" : undefined,
+  );
+  const connected = account?.name === privyWalletName ? account : undefined;
   const session = useTransactions(config, account?.address);
   const { id, page } = routeFor(config, hash);
   const view = dashboardView(hash);
@@ -57,7 +68,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
       provider.removeListener("disconnect", reset);
     };
   }, [account, session.setMessage]);
-  const connect = () => setPicker(true);
+  const connect = () => (connected ? setIntent("manage") : setPicker(true));
   const { blocked, attempt, warning, message } = session;
   const shared = { config, account, session, connect };
   return (
@@ -108,8 +119,29 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
             ? "Payfold sandbox, test funds only"
             : "Local Elysium fork, test funds only"}
         </a>
+        {appId && (intent || connected) && (
+          <Access
+            config={config}
+            intent={intent}
+            connected={connected}
+            close={() => setIntent(undefined)}
+            finish={(next) => {
+              setIntent(undefined);
+              setAccount(next);
+              session.setMessage("");
+            }}
+          />
+        )}
         {picker && (
           <WalletPicker
+            signIn={
+              appId
+                ? (method) => {
+                    setPicker(false);
+                    setIntent(method);
+                  }
+                : undefined
+            }
             account={account}
             config={config}
             close={() => setPicker(false)}

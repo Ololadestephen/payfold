@@ -1,0 +1,292 @@
+import {
+  PrivyProvider,
+  useLogin,
+  usePrivy,
+  useSendTransaction,
+  useWallets,
+  type PrivyClientConfig,
+  type User,
+} from "@privy-io/react-auth";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { defineChain, isAddressEqual, type EIP1193Provider } from "viem";
+import { LOCAL_CHAIN_ID, LOCAL_RPC_URL, NETWORK_NAME } from "../network/local";
+import { Modal, CopyValue } from "../ui";
+import { type AccessProps, appId, LoadingAccess } from "./access";
+import { embeddedAccount, isPrivyClient, receivingWallet } from "./embedded";
+
+const chain = defineChain({
+  id: LOCAL_CHAIN_ID,
+  name: NETWORK_NAME,
+  nativeCurrency: { name: "Test HYPE", symbol: "HYPE", decimals: 18 },
+  rpcUrls: { default: { http: [LOCAL_RPC_URL] } },
+  testnet: true,
+});
+const options: PrivyClientConfig = {
+  defaultChain: chain,
+  supportedChains: [chain],
+  loginMethods: ["email", "google"],
+  appearance: {
+    theme: "light",
+    accentColor: "#244BDE",
+    walletChainType: "ethereum-only",
+  },
+  embeddedWallets: { ethereum: { createOnLogin: "off" }, showWalletUIs: true },
+};
+
+function identity(user: User) {
+  const key = "payfold:privy:" + appId + ":" + user.id;
+  const linked = user.linkedAccounts.filter(
+    (a) =>
+      a.type === "wallet" &&
+      a.chainType === "ethereum" &&
+      isPrivyClient(a.walletClientType),
+  );
+  const addresses = linked.flatMap((a) =>
+    a.type === "wallet" ? [a.address] : [],
+  );
+  try {
+    const address = receivingWallet(addresses, localStorage.getItem(key));
+    const wallet = linked[0];
+    return {
+      key,
+      address,
+      recovery: wallet?.type === "wallet" ? wallet.recoveryMethod : undefined,
+    };
+  } catch {
+    return {
+      problem:
+        "We couldn’t confirm your original wallet. Check your sign-in method and browser storage before continuing.",
+    };
+  }
+}
+
+function Session({ config, intent, connected, finish, close }: AccessProps) {
+  const { ready, authenticated, user, createWallet, logout } = usePrivy();
+  const { ready: walletsReady, wallets } = useWallets();
+  const { sendTransaction } = useSendTransaction();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState(false);
+  const started = useRef(false);
+  const { login } = useLogin({
+    onError: (code) => {
+      if (code === "exited_auth_flow") close();
+      else
+        setError("Sign-in didn’t finish. Check your connection and try again.");
+    },
+  });
+  const binding = authenticated && user ? identity(user) : undefined;
+  const address = binding?.address;
+  const wallet =
+    address &&
+    wallets.find(
+      (w) =>
+        isPrivyClient(w.walletClientType) &&
+        isAddressEqual(w.address as typeof address, address),
+    );
+  const sessionId =
+    ready && authenticated && user && wallet && walletsReady
+      ? user.id + ":" + address
+      : undefined;
+  const active = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    active.current = sessionId;
+    return () => {
+      active.current = undefined;
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (
+      connected &&
+      ready &&
+      (!authenticated ||
+        (walletsReady &&
+          (!sessionId ||
+            !address ||
+            !isAddressEqual(connected.address, address))))
+    )
+      finish();
+  }, [
+    ready,
+    authenticated,
+    walletsReady,
+    sessionId,
+    connected,
+    address,
+    finish,
+  ]);
+  useEffect(() => {
+    if (
+      !ready ||
+      authenticated ||
+      started.current ||
+      !(intent === "email" || intent === "google")
+    )
+      return;
+    started.current = true;
+    login({ loginMethods: [intent] });
+  }, [intent, ready, authenticated, login]);
+
+  async function signOut() {
+    active.current = undefined;
+    setBusy(true);
+    try {
+      await logout();
+      finish();
+    } catch {
+      setError(
+        "Sign-out didn’t finish. Please retry before leaving this browser.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function create() {
+    setBusy(true);
+    setError("");
+    try {
+      await createWallet();
+      setCreated(true);
+    } catch {
+      setError(
+        "We couldn’t finish wallet setup. Reopen sign-in to check your wallet.",
+      );
+      setCreated(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function useWallet() {
+    if (!address || !wallet || !sessionId || !binding?.key) return;
+    setBusy(true);
+    setError("");
+    const current = () => active.current === sessionId;
+    try {
+      await wallet.switchChain(LOCAL_CHAIN_ID);
+      const provider = await wallet.getEthereumProvider();
+      const account = await embeddedAccount({
+        address,
+        provider: provider as EIP1193Provider,
+        config,
+        current,
+        send: async ({ gas, from, to, data, value, nonce }) => {
+          const result = await sendTransaction(
+            {
+              from,
+              to,
+              data,
+              value,
+              nonce,
+              gasLimit: gas,
+              chainId: LOCAL_CHAIN_ID,
+            },
+            { address, uiOptions: { showWalletUIs: true }, sponsor: false },
+          );
+          return result.hash;
+        },
+      });
+      if (!current()) return;
+      receivingWallet([address], localStorage.getItem(binding.key));
+      localStorage.setItem(binding.key, address);
+      finish(account);
+    } catch {
+      setError(
+        "We couldn’t connect this wallet to the current Payfold session. Check the network or use a browser wallet.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!intent) return null;
+  if (!ready) return <LoadingAccess close={close} />;
+  if (!authenticated || !user) {
+    if (!error && intent !== "return") return null;
+    return (
+      <Modal title="Sign in" onClose={close}>
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          <p role="status">Completing Google sign-in…</p>
+        )}
+        <button className="outline" onClick={close}>
+          Back to Payfold
+        </button>
+      </Modal>
+    );
+  }
+  if (busy) return <p role="status">Waiting for Privy…</p>;
+  const problem = binding?.problem;
+  return (
+    <Modal
+      title={address ? "Your embedded wallet" : "Set up a wallet"}
+      onClose={close}
+    >
+      {error && <p role="alert">{error}</p>}
+      {problem ? (
+        <p role="alert">{problem}</p>
+      ) : address ? (
+        <>
+          <p>Receiving address on {NETWORK_NAME}</p>
+          <CopyValue full value={address} label="receiving address" />
+          <p>
+            Recovery · {binding.recovery || "Check your Privy account settings"}
+            . Return with the same sign-in method.
+          </p>
+          <p>
+            Test funds only. You’ll need test HYPE for gas. Review each
+            transaction before signing.
+          </p>
+          {!connected &&
+            (wallet ? (
+              <button className="primary" onClick={useWallet}>
+                Use this wallet
+              </button>
+            ) : (
+              <p role="status">
+                Waiting for your original wallet. If it doesn’t load, sign out
+                and reconnect.
+              </p>
+            ))}
+        </>
+      ) : (
+        <>
+          <p>
+            A wallet gives you an address to receive Compute and sign invoices.
+            Privy manages recovery through your account. Use the same sign-in
+            method when you return.
+          </p>
+          <p>
+            Only use test funds on {NETWORK_NAME}. You can also close this
+            window and connect an existing browser wallet.
+          </p>
+          {created ? (
+            <p role="status">
+              Waiting for your linked wallet. Reopen sign-in if it doesn’t
+              appear.
+            </p>
+          ) : (
+            <button
+              className="primary"
+              disabled={!walletsReady}
+              onClick={create}
+            >
+              Create embedded wallet
+            </button>
+          )}
+        </>
+      )}
+      <button className="outline" onClick={signOut}>
+        Sign out
+      </button>
+    </Modal>
+  );
+}
+
+export default function PrivyAccess(props: AccessProps) {
+  return (
+    <PrivyProvider appId={appId} config={options}>
+      <Session {...props} />
+    </PrivyProvider>
+  );
+}

@@ -1,3 +1,4 @@
+import { privyWalletName } from "../auth/embedded";
 import { useTransactionNotice } from "../TransactionNotice";
 import { useEffect, useState } from "react";
 import type { Account } from "../account";
@@ -253,9 +254,27 @@ export function BuyCompute(props: Props) {
       </div>
       {open &&
         (account && !account.local ? (
-          <Modal title="Buy Compute" onClose={close}>
-            <PurchaseForm key={account.address} {...props} account={account} />
-          </Modal>
+          account.name === privyWalletName ? (
+            <section className="sheet body stack">
+              <h2>Buy Compute</h2>
+              <PurchaseForm
+                key={account.address}
+                {...props}
+                account={account}
+              />
+              <button className="outline" onClick={close}>
+                Close
+              </button>
+            </section>
+          ) : (
+            <Modal title="Buy Compute" onClose={close}>
+              <PurchaseForm
+                key={account.address}
+                {...props}
+                account={account}
+              />
+            </Modal>
+          )
         ) : (
           <WalletPicker
             browserOnly

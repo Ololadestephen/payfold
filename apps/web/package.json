@@ -26,7 +26,9 @@
   "dependencies": {
     "@fontsource/figtree": "5.3.1",
     "@fontsource/newsreader": "5.3.1",
+    "@privy-io/react-auth": "3.54.0",
     "lucide-react": "1.26.0",
+    "ox": "0.8.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "viem": "2.58.13"
