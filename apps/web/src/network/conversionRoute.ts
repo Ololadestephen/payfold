@@ -37,15 +37,18 @@ export const [conversionPermit2] = conversionDependencies.permit2;
 export const [conversionQuoter] = conversionDependencies.quoter;
 export const maxConversionShares = (1n << 128n) - 1n;
 
-export const conversionPath = ([zeroAddress, conversionUsdc] as const).map(
-  (intermediateCurrency) => ({
+function hop(intermediateCurrency: Address) {
+  return {
     intermediateCurrency,
     fee: 3000,
     tickSpacing: 60,
     hooks: zeroAddress,
     hookData: "0x" as const,
-  }),
-);
+  };
+}
+export const conversionPath = [hop(zeroAddress), hop(conversionUsdc)];
+export const purchasePath = [hop(conversionCompute)];
+export const referencePath = [hop(conversionUsdc)];
 const pathKey =
   "struct PathKey { address intermediateCurrency; uint24 fee; int24 tickSpacing; address hooks; bytes hookData; }";
 export const conversionQuoteAbi = parseAbi([
@@ -71,27 +74,52 @@ const swapParams = parseAbi([
 ])[0].inputs;
 const settleTakeParams = [{ type: "address" }, { type: "uint256" }] as const;
 
-export function swapArguments(shares: bigint, floor: bigint, deadline: bigint) {
+function exactInput(
+  currencyIn: Address,
+  path: typeof conversionPath,
+  amountIn: bigint,
+  floor: bigint,
+  deadline: bigint,
+) {
   const swap = encodeAbiParameters(swapParams, [
     {
-      currencyIn: conversionCompute,
-      path: conversionPath,
+      currencyIn,
+      path,
       minHopPriceX36: [],
-      amountIn: shares,
+      amountIn,
       amountOutMinimum: floor,
     },
   ]);
-  const settle = encodeAbiParameters(settleTakeParams, [
-    conversionCompute,
-    shares,
+  const settle = encodeAbiParameters(settleTakeParams, [currencyIn, amountIn]);
+  const take = encodeAbiParameters(settleTakeParams, [
+    path[path.length - 1].intermediateCurrency,
+    floor,
   ]);
-  const take = encodeAbiParameters(settleTakeParams, [conversionUsdc, floor]);
   // V4_SWAP wraps SWAP_EXACT_IN, SETTLE_ALL and TAKE_ALL. TAKE_ALL pays the caller.
   const input = encodeAbiParameters(
     [{ type: "bytes" }, { type: "bytes[]" }],
     ["0x070c0f", [swap, settle, take]],
   );
   return ["0x10", [input], deadline] as const;
+}
+
+export function swapArguments(shares: bigint, floor: bigint, deadline: bigint) {
+  return exactInput(conversionCompute, conversionPath, shares, floor, deadline);
+}
+
+export type PurchaseTerms = { value: bigint; floor: bigint; deadline: bigint };
+export function purchaseCall({ value, floor, deadline }: PurchaseTerms) {
+  if (value <= 0n || floor <= 0n || deadline <= 0n)
+    throw Error("Invalid purchase terms.");
+  return {
+    to: conversionRouter,
+    value,
+    data: encodeFunctionData({
+      abi: conversionSwapAbi,
+      functionName: "execute",
+      args: exactInput(zeroAddress, purchasePath, value, floor, deadline),
+    }),
+  };
 }
 
 export type ConversionStep =

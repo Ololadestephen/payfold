@@ -238,7 +238,11 @@ async function initialize({ abi, bytecode }) {
   if (!shared) await fundPayer(payer);
   for (const address of addresses) {
     const browser = getAddress(address);
-    await write("anvil_setBalance", browser, numberToHex(parseEther("1")));
+    await write(
+      "anvil_setBalance",
+      browser,
+      numberToHex(parseEther(shared ? "3" : "1")),
+    );
     if (!shared || browser === sandboxPayer)
       await fundPayer(browser, parseEther(shared ? "0.5" : "0.08"));
   }
@@ -294,7 +298,10 @@ function startGateway(config) {
     origin,
     walletOrigin: process.env.PAYFOLD_SANDBOX_WALLET_ORIGIN,
     port: gatewayPort,
-    manifest: config,
+    manifest: {
+      ...config,
+      computePurchases: process.env.PAYFOLD_SANDBOX_READ_ONLY !== "1",
+    },
     scope: {
       chainId,
       settlement: config.address,

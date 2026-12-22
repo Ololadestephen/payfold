@@ -1,10 +1,19 @@
 import {
+  decodeAbiParameters,
+  decodeFunctionData,
   isAddress,
   isAddressEqual,
   isHash,
   parseTransaction,
   recoverTransactionAddress,
 } from "viem";
+
+import {
+  conversionCompute,
+  conversionRouter,
+  conversionSwapAbi,
+  purchaseCall,
+} from "../../src/network/conversionRoute.ts";
 
 const reads = new Map([
   ["web3_clientVersion", [0, 0]],
@@ -105,7 +114,30 @@ export function validRequest(request) {
   );
 }
 
-// Accept settlement writes and Compute spending caps for this deployment only.
+// Only accept the byte-for-byte single-pool swap. The router also supports
+// arbitrary command batches, so checking its selector alone is insufficient.
+function allowedPurchase(tx, compute) {
+  if (!matches(compute, conversionCompute) || !matches(tx.to, conversionRouter))
+    return false;
+  const {
+    args: [, inputs, deadline],
+  } = decodeFunctionData({ abi: conversionSwapAbi, data: tx.data });
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  if (deadline < now || deadline > now + 300n) return false;
+  const [, actions] = decodeAbiParameters(
+    [{ type: "bytes" }, { type: "bytes[]" }],
+    inputs[0],
+  );
+  const [, floor] = decodeAbiParameters(
+    [{ type: "address" }, { type: "uint256" }],
+    actions[2],
+  );
+  return (
+    tx.data.toLowerCase() ===
+    purchaseCall({ value: tx.value, floor, deadline }).data
+  );
+}
+
 async function allowedWrite(
   params,
   { chainId, settlement, compute, selectors },
@@ -124,7 +156,6 @@ async function allowedWrite(
       tx.chainId !== chainId ||
       !tx.gas ||
       tx.gas > maxGas ||
-      (tx.value ?? 0n) !== 0n ||
       !tx.data
     )
       return false;
@@ -137,7 +168,9 @@ async function allowedWrite(
       data.startsWith(
         "0x095ea7b3" + "0".repeat(24) + settlement.slice(2).toLowerCase(),
       );
-    if (!settlementWrite && !approval) return false;
+    if ((tx.value ?? 0n) > 0n) {
+      if (!allowedPurchase(tx, compute)) return false;
+    } else if (!settlementWrite && !approval) return false;
     if (approval && BigInt("0x" + data.slice(74)) >= 2n ** 128n) return false;
     await recoverTransactionAddress({ serializedTransaction: raw });
     return true;
