@@ -283,9 +283,9 @@ A disposable MetaMask 13.61.1 profile connected to local Anvil. The test verifie
 
 ## Gate 1 · Invoice settlement
 
-[SplitSettlementV1](contracts/src/SplitSettlementV1.sol) takes one factory and a one-element address array. The [fork scenario](contracts/test/SettlementFork.t.sol) used factory `0x8263E6DA770ee872c48A57E934Fc633f519205ab` and Compute `0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1`. These are test inputs only. The contract checks the factory's EIP-1167 clone target and commits to the ordered asset list. It accepts 1–16 constituent contracts and invoices expiring within 30 days.
+[Payfold](contracts/src/Payfold.sol) takes one factory and a one-element address array. The [fork scenario](contracts/test/SettlementFork.t.sol) used factory `0x8263E6DA770ee872c48A57E934Fc633f519205ab` and Compute `0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1`. These are test inputs only. The contract checks the factory's EIP-1167 clone target and commits to the ordered asset list. It accepts 1–16 constituent contracts and invoices expiring within 30 days.
 
-The recipient chooses mode 0 for shares or 1 for underlying assets. The only payment input is the invoice ID. For a paid invoice, read `getInvoice(id)`, then find the contract's `InvoicePaid` event for that ID at `settlementBlock`. Check the canonical transaction receipt and confirmation policy before presenting a payment as confirmed. A replaced invoice retains its original terms and links to a new ID.
+The recipient chooses mode 0 for shares or 1 for underlying assets. Single payments take only the invoice ID. For a paid invoice, read `getInvoice(id)`, then find the contract's `InvoicePaid` event for that ID at `settlementBlock`. Check the canonical transaction receipt and confirmation policy before presenting a payment as confirmed. A replaced invoice retains its original terms and links to a new ID.
 
 ### One instance, three invoices
 
@@ -312,7 +312,7 @@ Measured gas for warm calls in a single Forge test was 172,831 for share creatio
 
 The 22 offline Forge tests include three 256-case fuzz tests and a stateful model with 128 runs of 32 actions. [Delivery checks](contracts/test/DeliveryChecks.t.sol) cover malformed returns, short credits, callbacks and a successful simulation followed by lower output. [Invariant checks](contracts/test/InvoiceInvariant.t.sol) compare terms, history, debits, credits, supply and allowance with an independent model. Foundry 1.5.1 logs warnings when probing optional invariant hooks. Check that all five modeled actions run.
 
-Use `forge inspect SplitSettlementV1 abi --json` from the contracts directory for client generation. [The artifact check](contracts/test/artifact_test.sh) pins the exact Forge ABI representation and creation bytecode before constructor arguments. The compiled runtime is 7,773 bytes. Immutable values affect deployed bytecode. A release requires a separate review of the actual runtime and configuration.
+Use `forge inspect Payfold abi --json` from the contracts directory for client generation. [The artifact check](contracts/test/artifact_test.sh) pins the exact Forge ABI representation and creation bytecode before constructor arguments. The current compiled runtime is 8,612 bytes. Immutable values affect deployed bytecode. A release requires a separate review of the actual runtime and configuration.
 
 ## Gate 0 · Protocol compatibility
 
@@ -394,11 +394,36 @@ Actual sequential redemption and sale of one share returned 50.120721 USDC on th
 
 **Oracle blocker.** [Montra's API](https://api.montramarkets.xyz/api/composites/0x78dcc3cd151357faf207bdc126bef46ef5d01df1) reported prices for all four tokens at valuation block 29,329,057. [Montra prices them off-chain](https://composites.montramarkets.xyz/docs/pricing). The published EQSPCX oracle reverted with `stale` at blocks 29,326,150 and 29,329,017. No suitable Elysium feed was verified for wNVDAx, EQANT or EQMU. EQNVDA is a different token. A launch would require reliable token-specific pricing, stressed liquidation tests, independent security review and committed USDC suppliers.
 
-## Phase 4A · Elysium readiness, December 22, 2026
+## One Payfold deployment · local candidate
+
+All teams share [one immutable contract](contracts/src/Payfold.sol). Deployment waits until the lending decision, client integration and release checks are complete. There is no second Payfold contract planned. Rebuild the ABI and use a fresh isolated session for this artifact. Existing sessions have a different runtime hash.
+
+**Batch settlement.** A payer may call `payBatch(ids, expectedTotal)` for 2–12 strictly increasing invoice IDs with one approval for exactly the aggregate Compute amount. Each invoice retains its own recipient, delivery mode, payer restriction, expiry, minimums and event. One failure rolls back the whole batch. Check the remaining allowance and revoke it if abandoning the payment. Never retry as individual payments automatically. The browser verifies per-ID receipts sharing a transaction. The Team payment screen still submits individual payments. Direct wallet transfers remain separate from invoice settlement.
+
+**Rehearsal.** At fork block 29,614,630, deploying used 1,976,964 gas. The unsigned estimate was 1,993,821 gas (about $0.068 at the historical rates below). Buying, registering three invoices, approving once and settling together used another 1,516,928 gas including 530,660 for the batch. Seven transactions cost approximately $2.18 including the 0.03 HYPE purchase, using the higher deployment estimate. Funding fees and loan capital are excluded. The three invoices paid 0.02 Compute in shares and redeemed another 0.02 for the four quantities recorded below. Reprice after any contract change.
+
+**Verification.** Run `npm run check` and `npm run test:fork` from contracts, then `npm test` and `npm run build` from apps/web. The baseline passed 26 offline, 5 pinned fork and 260 web tests. The pinned fork checks runtime hash, mixed-mode delivery and individual batch events. The 12-recipient case uses mocks. Real-network gas limits for large batches remain unverified.
+
+**Local teams.** Set `PAYFOLD_LOCAL_TEAMS=links` in `~/.payfold/team.env` and restart `npm run teams` in apps/web to let additional Privy treasuries create isolated signed links for invitations and receiving-wallet requests. Only the configured treasury may use provider email and wallet pregeneration. Public self-service still needs workspace onboarding and roles, authorization and recovery tests, email abuse controls and per-team quotas. Hosted access is unchanged.
+
+## Borrow and Earn · proposed fixed-term design
+
+At Elysium block 29,620,199, the [Kinlend core](https://kinlend.org/docs/contracts) returned 12 markets, none with Compute collateral. Their combined supplied balances were 0.011457 USDC. [Morpho markets](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol) account for liquidity separately. One constituent oracle (EQSPCX) reverted as stale. A spot sale quote alone cannot secure a pooled lending market.
+
+A small alternative would match individual USDC lenders and borrowers. This proposal introduces persistent Compute custody in the single contract. The current artifact holds no loan collateral.
+
+1. **Earn** publishes a cancellable, expiring offer specifying exact principal, collateral, repayment, duration, grace period and optional borrower. Funds stay with the lender until acceptance. Display available funding only after checking balance and approval. An offer earns nothing while waiting.
+2. **Borrow** reviews the total cost, deadlines and entire collateral at risk. Acceptance consumes the offer once, transfers USDC directly from lender to borrower and locks Compute atomically. A failed transfer cancels the whole transaction. Reject self-loans, expired or canceled offers and approvals inconsistent with the terms.
+3. **Repay** sends the exact USDC due to the lender and releases all collateral to the original borrower. Allow repayment until the end of a disclosed grace period. Starting at that boundary, only the lender can claim the entire collateral once. No automatic rollover, partial payments or early liquidation.
+4. **Before implementation**, decide how to handle excess collateral on default. Full forfeiture can greatly exceed the debt. Require explicit review of borrower protections and frozen assets. Prove aggregate locked shares stay covered and inaccessible to settlement, test competing claims, replay, cancellation, approval reuse, rounding, failed transfers, late repayment and default. Rehearse with simulated funds before considering real capital.
+
+At the same block, separate read-only Compute sale quotes returned 1.988603 USDC for 0.04 Compute, 49.665391 for 1, 247.399860 for 5 and 492.635923 for 10. For illustration, borrowing 20 USDC against 1 Compute for 30 days at a flat 1% costs 0.20 USDC. That is the lender’s entire gross gain if repaid. If sale proceeds drop 60%, the lender recovers about 19.87 USDC on default before fees. If the quote holds, the borrower could forfeit nearly $50 for a $20.20 debt. A frozen or illiquid asset may recover nothing. A lender must actually supply USDC. HYPE for deployment does not fund these loans.
+
+## Historical Phase 4A · December 22, 2026
 
 **Hold mainnet deployment.** Public calls were read-only. All signatures and balance changes below used disposable accounts on isolated forks. The hosted team pilot remains payment-disabled.
 
-The rehearsal used chain 99901 at block 29,614,630 (`0xbbb44bf9d2a79864a67fda90f781603fab9c040ee0bfe1cb9bc08640df135e25`). SplitSettlementV1 takes factory `0x8263E6DA770ee872c48A57E934Fc633f519205ab` and a one-element list containing Compute `0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1`. The 9,551-byte constructor payload has keccak256 `0xee8b418956d90e2e292e3621fdf48cac6d86f043afbafb1472c485a229e76d08`.
+The rehearsal used chain 99901 at block 29,614,630 (`0xbbb44bf9d2a79864a67fda90f781603fab9c040ee0bfe1cb9bc08640df135e25`). The earlier single-payment build used factory `0x8263E6DA770ee872c48A57E934Fc633f519205ab` and a one-element list containing Compute `0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1`. The 9,551-byte constructor payload has keccak256 `0xee8b418956d90e2e292e3621fdf48cac6d86f043afbafb1472c485a229e76d08`.
 
 All 22 offline tests passed. Four fork tests passed in a temporary copy after refreshing the block, amount, preview and supply fixtures. The old supply assertion initially failed. Both RPCs returned 164.538554704262916275 Compute at the new block. The original pinned suite stays unchanged.
 
@@ -422,7 +447,7 @@ A separate fork sale of 0.04 Compute credited 1.9803 USDC and consumed both appr
 
 ### Before public signing
 
-- Reproduce external implementation bytecode from published sources, verify upgrade and freeze authority, and obtain independent review of the exact V1 artifact.
+- Reproduce external implementation bytecode from published sources, verify upgrade and freeze authority, and obtain independent review of the final artifact.
 - Require canonical receipt and block-hash checks. [Montra](https://rpc.montramarkets.xyz) missed finalized data at 21:45 UTC. At 21:50 UTC both Montra and [Kinetiq](https://rpc.elysium.kinetiq.xyz) reported head 29,616,484 and finalized 29,611,040, still behind the rehearsal pin. Keep payments pending when evidence is missing or inconsistent.
 - Build and test a chain-99901-only release with verified deployment metadata, explorer links, bounded fees and no local funding, impersonation or test controls. Keep public browsing and optional sign-in. Verify the deployed runtime before enabling payments.
 - Confirm distinct controlled wallets, native gas funding, total costs and explicit approval for each public action. Start with one 0.01 Compute payment and reconcile actual debits, credits, fees and allowance before continuing.
