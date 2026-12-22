@@ -130,14 +130,12 @@ export function Dashboard({
   config,
   account,
   revision,
-  connect,
 }: {
   view: View;
   hash: string;
   config: Config;
   account?: Account;
   revision: number;
-  connect?: () => void;
 }) {
   const [compact, setCompact] = useState(savedDensity);
   return (
@@ -173,7 +171,6 @@ export function Dashboard({
             view={view}
             config={config}
             account={account}
-            connect={connect}
           />
         ) : view === "Team" ? (
           <TeamReview />

@@ -68,7 +68,7 @@ const button = (name) => page.getByRole("button", { name, exact: true });
 const click = (name) => button(name).click();
 const enter = (value) => page.getByRole("textbox").fill(value);
 async function switchTo(role) {
-  await click("Choose test account");
+  await click("Connect wallet");
   await page.getByRole("button", { name: new RegExp("Test " + role) }).click();
   await page.getByRole("textbox").waitFor();
 }

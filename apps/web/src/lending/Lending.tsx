@@ -2,7 +2,7 @@ import { useTransactionNotice } from "../TransactionNotice";
 import { useEffect, useState } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { zeroAddress, type Hex } from "viem";
-import { browserWallets, type Account } from "../account";
+import type { Account } from "../account";
 import type { Config } from "../network/local";
 import { explain } from "../network/errors";
 import { amount, display } from "../amounts";
@@ -34,7 +34,6 @@ type Props = {
   view: keyof typeof actions;
   config: Config;
   account?: Account;
-  connect?: () => void;
 };
 const dollars = (n: bigint) => display(n, 6) + " USDC";
 const ratio = (a: bigint, b: bigint) =>
@@ -137,10 +136,9 @@ function lendingMessage(
   };
   return messages[action];
 }
-export function Lending({ view, config, account, connect }: Props) {
+export function Lending({ view, config, account }: Props) {
   const notify = useTransactionNotice();
   const borrow = view === "Borrow";
-  const okx = browserWallets().some((wallet) => wallet.name === "OKX Wallet");
   const [action, select] = useState<Action>(actions[view][0]);
   const [text, setText] = useState("");
   const [s, setState] = useState<Snapshot>();
@@ -313,19 +311,9 @@ export function Lending({ view, config, account, connect }: Props) {
                     : "Supply USDC to the market"}
                 </h2>
                 <p>
-                  {borrow
-                    ? "Choose Test recipient, deposit Compute, then borrow USDC. Repay the debt to release all your collateral."
-                    : "Choose Test payer to manage the initial 100 USDC deposit or add more funds."}
+                  Use <strong>Connect wallet</strong> at the top of the page to
+                  select a browser wallet or test account.
                 </p>
-                {okx && (
-                  <p>
-                    For OKX, select Anvil 31337 using http://127.0.0.1:8547 and
-                    choose your funded test wallet.
-                  </p>
-                )}
-                <button className="primary" onClick={connect}>
-                  {okx ? "Choose wallet" : "Choose test account"}
-                </button>
               </>
             ) : (
               <>

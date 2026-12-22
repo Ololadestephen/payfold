@@ -86,7 +86,7 @@ try {
     };
   });
   await page.goto("http://127.0.0.1:5173/#/borrow");
-  await click("Choose wallet");
+  await click("Connect wallet");
   await click("OKX Wallet on Anvil 31337");
   await enter("1");
   await click("Approve Compute");
