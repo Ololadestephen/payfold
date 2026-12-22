@@ -289,6 +289,10 @@ In OKX select chain 31337 with RPC `http://127.0.0.1:8547`. Disconnect any test 
 
 For automated verification, run `node scripts/e2e-lending-wallet.mjs` only on a fresh, unused lending session. It restores a chain snapshot on exit. Chrome uses an injected OKX-compatible adapter with a disposable signer. This checks the provider path, including a declined request, without operating the extension.
 
+### Check page layout and accessibility
+
+With the lending fork and app running, use `node scripts/audit-pages.mjs` from `apps/web` with Chrome installed. It checks 24 page states at 320, 360 and 1366 pixels, including signed-out views, error pages, and a transaction receipt opened by keyboard from Activity. It checks titles, main headings, horizontal overflow, visible receipt-link focus and automated axe rules. It uses no wallet, signatures or snapshots. Review the visual layout and screen reader experience separately.
+
 ### Replay a completed lending session
 
 Keep the original Anvil process running. A new fork starts a separate history. This walkthrough uses existing receipts and requires no new signatures.
