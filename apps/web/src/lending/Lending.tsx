@@ -1,3 +1,4 @@
+import { useTransactionNotice } from "../TransactionNotice";
 import { useEffect, useState } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { zeroAddress, type Hex } from "viem";
@@ -116,7 +117,28 @@ function preview(a: Action, s: Snapshot, n: bigint) {
       throw Error("Unknown market action.");
   }
 }
+function lendingMessage(
+  action: Action,
+  step: Step,
+  amount: string,
+  unit: string,
+) {
+  if (step === "Revoke") return unit + " approval removed.";
+  const quantity = amount + " " + unit;
+  if (step === "Approve")
+    return quantity + " approved. You can now confirm the next step.";
+  const messages: Record<Action, string> = {
+    Borrow: "You borrowed " + quantity + ".",
+    Deposit: quantity + " deposited as collateral.",
+    Repay: "You repaid " + quantity + ".",
+    Release: quantity + " returned to your wallet.",
+    Supply: "You supplied " + quantity + ".",
+    Withdraw: "You withdrew " + quantity + ".",
+  };
+  return messages[action];
+}
 export function Lending({ view, config, account, connect }: Props) {
+  const notify = useTransactionNotice();
   const borrow = view === "Borrow";
   const okx = browserWallets().some((wallet) => wallet.name === "OKX Wallet");
   const [action, select] = useState<Action>(actions[view][0]);
@@ -140,7 +162,10 @@ export function Lending({ view, config, account, connect }: Props) {
         const latest = await snapshot(config, owner);
         if (active) {
           setState(latest);
-          if (hash) setReceipt({ label: "Transaction", hash });
+          if (hash) {
+            setReceipt({ label: "Transaction", hash });
+            notify("Your transaction is confirmed.");
+          }
         }
       } catch (e) {
         if (active) {
@@ -155,7 +180,7 @@ export function Lending({ view, config, account, connect }: Props) {
     return () => {
       active = false;
     };
-  }, [account, config, owner, revision]);
+  }, [account, config, owner, revision, notify]);
   if (!config.lendingOracle)
     return (
       <section className="stack">
@@ -214,10 +239,26 @@ export function Lending({ view, config, account, connect }: Props) {
               : "Revocation",
         hash,
       });
+      notify(lendingMessage(action, step, display(n, decimals), unit));
       if (step === "Confirm") setText("");
-      setState(await snapshot(config, owner));
+      try {
+        setState(await snapshot(config, owner));
+      } catch {
+        setError("Transaction confirmed. Balance update unavailable.");
+        setState(undefined);
+      }
     } catch (e) {
-      setError(explain(e));
+      const reason = explain(e);
+      if (reason === "Request declined.")
+        notify("You declined the wallet request.", "attention");
+      else if (reason.startsWith("Transaction reverted."))
+        notify("The transaction reverted. Check your approval.", "attention");
+      else
+        notify(
+          "Please check the latest transaction details before trying again.",
+          "attention",
+        );
+      setError(reason);
       setState(undefined);
     } finally {
       setBusy(false);

@@ -1,3 +1,4 @@
+import { TransactionNotices } from "./TransactionNotice";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { MarketPrice } from "./MarketPrice";
 import { Site } from "./site/Site";
@@ -45,9 +46,9 @@ function RoutedPage() {
 
 export function App() {
   return (
-    <>
+    <TransactionNotices>
       <SandboxBanner />
       <RoutedPage />
-    </>
+    </TransactionNotices>
   );
 }

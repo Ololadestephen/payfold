@@ -1,0 +1,51 @@
+.txNotice {
+  --tone: var(--success);
+  position: fixed;
+  inset: calc(16px + env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right)) auto auto;
+  z-index: 100;
+  width: min(360px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 8px 10px 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tone);
+  border-radius: 14px;
+  box-shadow: 0 10px 32px #111e3926;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.txNotice {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.txNotice[data-tone="attention"] {
+  --tone: var(--danger);
+}
+.txNotice > svg {
+  color: var(--tone);
+}
+.txNotice button {
+  min-width: 40px;
+  min-height: 40px;
+  justify-content: center;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.txNotice button:hover {
+  background: var(--tint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .txNotice {
+    animation: txAppear 160ms ease-out;
+  }
+  @keyframes txAppear {
+    from {
+      transform: translateY(-8px);
+      opacity: 0;
+    }
+  }
+}
