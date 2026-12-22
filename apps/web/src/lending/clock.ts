@@ -8,15 +8,16 @@ import {
   type Config,
 } from "../network/local";
 import { pinHash } from "./market";
+import { checkWallet } from "./trade";
 import { snapshot } from "./read";
 
 const secondsPerDay = 24n * 60n * 60n;
 export async function advanceDay(config: Config, account: Account) {
   requireCheck(
     !SANDBOX &&
-      account.local &&
-      [config.payer, config.recipient].includes(account.address),
-    "Use a test role on local Anvil.",
+      (!account.local ||
+        [config.payer, config.recipient].includes(account.address)),
+    "Use a test role or connected wallet on local Anvil.",
   );
   const node = createTestClient({
     chain: foundry,
@@ -38,6 +39,7 @@ export async function advanceDay(config: Config, account: Account) {
     metadata.forkedNetwork?.forkBlockHash === pinHash,
     "Unexpected fork.",
   );
+  await checkWallet(config, account);
   const timestamp = state.timestamp + secondsPerDay;
   await node.setNextBlockTimestamp({ timestamp });
   await node.mine({ blocks: 1 });

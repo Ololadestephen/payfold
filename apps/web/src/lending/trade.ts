@@ -190,6 +190,22 @@ export async function confirm(key: string, owner: Address) {
   return hash;
 }
 
+export async function checkWallet(config: Config, account: Account) {
+  const { address: owner, provider } = account;
+  const [address] = await provider.request({ method: "eth_accounts" });
+  const block = await provider.request({
+    method: "eth_getBlockByNumber",
+    params: [numberToHex(BigInt(config.deploymentBlock)), false],
+  });
+  requireCheck(
+    address &&
+      isAddressEqual(address, owner) &&
+      block?.hash === config.deploymentBlockHash &&
+      Number(await provider.request({ method: "eth_chainId" })) ===
+        LOCAL_CHAIN_ID,
+    "Wallet or fork changed. Reconnect.",
+  );
+}
 export async function submit(
   config: Config,
   account: Account,
@@ -209,19 +225,20 @@ export async function submit(
     "Position changed. Refresh to review.",
   );
   await client.call({ account: owner, ...call });
-  const [address] = await provider.request({ method: "eth_accounts" });
-  const block = await provider.request({
-    method: "eth_getBlockByNumber",
-    params: [numberToHex(BigInt(config.deploymentBlock)), false],
-  });
-  requireCheck(
-    address &&
-      isAddressEqual(address, owner) &&
-      block?.hash === config.deploymentBlockHash &&
-      Number(await provider.request({ method: "eth_chainId" })) ===
-        LOCAL_CHAIN_ID,
-    "Wallet or fork changed. Reconnect.",
-  );
+  const fields = account.local
+    ? {}
+    : {
+        nonce: numberToHex(
+          await client.getTransactionCount({
+            address: owner,
+            blockTag: "pending",
+          }),
+        ),
+        gas: numberToHex(
+          ((await client.estimateGas({ account: owner, ...call })) * 12n) / 10n,
+        ),
+      };
+  await checkWallet(config, account);
   requireCheck(
     !localStorage.getItem(key),
     "A previous request is pending. Refresh to check.",
@@ -230,7 +247,7 @@ export async function submit(
   try {
     const hash = await provider.request({
       method: "eth_sendTransaction",
-      params: [{ from: owner, ...call }],
+      params: [{ from: owner, ...call, ...fields }],
     });
     localStorage.setItem(key, JSON.stringify({ ...call, hash }));
   } catch (error) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { zeroAddress, type Hex } from "viem";
-import type { Account } from "../account";
+import { browserWallets, type Account } from "../account";
 import type { Config } from "../network/local";
 import { explain } from "../network/errors";
 import { amount, display } from "../amounts";
@@ -118,6 +118,7 @@ function preview(a: Action, s: Snapshot, n: bigint) {
 }
 export function Lending({ view, config, account, connect }: Props) {
   const borrow = view === "Borrow";
+  const okx = browserWallets().some((wallet) => wallet.name === "OKX Wallet");
   const [action, select] = useState<Action>(actions[view][0]);
   const [text, setText] = useState("");
   const [s, setState] = useState<Snapshot>();
@@ -275,8 +276,14 @@ export function Lending({ view, config, account, connect }: Props) {
                     ? "Choose Test recipient, deposit Compute, then borrow USDC. Repay the debt to release all your collateral."
                     : "Choose Test payer to manage the initial 100 USDC deposit or add more funds."}
                 </p>
+                {okx && (
+                  <p>
+                    For OKX, select Anvil 31337 using http://127.0.0.1:8547 and
+                    choose your funded test wallet.
+                  </p>
+                )}
                 <button className="primary" onClick={connect}>
-                  Choose test account
+                  {okx ? "Choose wallet" : "Choose test account"}
                 </button>
               </>
             ) : (
@@ -385,11 +392,11 @@ export function Lending({ view, config, account, connect }: Props) {
           </section>
         </div>
       )}
-      {s && account?.local && s.borrowed > 0n && (
+      {s && account && s.borrowed > 0n && (
         <section className="loanClock">
           <p>
             Advance the entire local fork by 24 hours to see interest accrue.
-            This can expire invoices for both accounts.
+            This can expire invoices for everyone on this fork.
           </p>
           <button
             className="outline"
