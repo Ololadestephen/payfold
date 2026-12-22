@@ -38,6 +38,10 @@ it("shows a recoverable startup error when the local deployment is unavailable",
   expect((await screen.findByRole("alert")).textContent).toMatch(
     /Start the local fork and reload/,
   );
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "Session unavailable",
+  );
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
 });
 
@@ -58,7 +62,7 @@ it("keeps the invoice available walletless and passes the selected account to it
 it("never presents payment controls for an invalid fork URL", async () => {
   history.replaceState(null, "", "/#/invoice/1/invalid");
   render(<App />);
-  await screen.findByRole("heading", { name: "Invoice unavailable" });
+  await screen.findByRole("heading", { level: 1, name: "Invoice unavailable" });
   expect(screen.queryByRole("button", { name: "Pay invoice" })).toBeNull();
   expect(mocks.useInvoice).toHaveBeenLastCalledWith(
     config,
@@ -66,4 +70,13 @@ it("never presents payment controls for an invalid fork URL", async () => {
     undefined,
     0,
   );
+});
+it("identifies a receipt tab even when the hash is invalid", async () => {
+  history.replaceState(null, "", "/#/transaction/invalid");
+  render(<App />);
+  await screen.findByRole("alert");
+  expect(document.title).toBe("Transaction details | Payfold");
+  expect(
+    screen.getByRole("link", { name: "View activity" }).getAttribute("href"),
+  ).toBe("#/activity");
 });

@@ -148,7 +148,9 @@ describe("invoice editor", () => {
         name: "Only the recipient can replace this invoice",
       }),
     ).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Connect recipient" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Manage connected wallet" }),
+    );
     expect(props.connect).toHaveBeenCalledOnce();
     expect(chain.simulate).not.toHaveBeenCalled();
   });

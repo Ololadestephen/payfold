@@ -236,17 +236,23 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
   if (id && (!old || old.status !== 0))
     return (
       <section className="sheet body">
-        <h2>This invoice is no longer open</h2>
+        <h1>This invoice is no longer open</h1>
         <a href={invoiceLink(config, id)}>Review invoice</a>
       </section>
     );
   if (old && (!account || !isAddressEqual(old.recipient, account.address)))
     return (
       <section className="sheet body">
-        <h2>Only the recipient can replace this invoice</h2>
+        <h1>Only the recipient can replace this invoice</h1>
+        <p>Use the wallet that created this invoice.</p>
         <button className="primary" onClick={connect}>
-          Connect recipient
+          {account ? "Manage connected wallet" : "Connect recipient"}
         </button>
+        {id && (
+          <a className="textLink" href={invoiceLink(config, id)}>
+            Review invoice
+          </a>
+        )}
       </section>
     );
   const title = id ? "Replace invoice" : "Create invoice";

@@ -30,7 +30,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
   const { id, page } = routeFor(config, hash);
   const view = dashboardView(hash);
   const title =
-    view ??
+    (hash === "#/settings/network" ? "Network settings" : view) ??
     (page === "create"
       ? "Create invoice"
       : page === "invalid"
@@ -199,14 +199,26 @@ function Loading() {
     </div>
   );
 }
-function Problem({ text }: { text: string }) {
+function Problem({
+  text,
+  offline = false,
+}: {
+  text: string;
+  offline?: boolean;
+}) {
   return (
     <div className="sheet body">
-      <h2>Invoice unavailable</h2>
+      <h1>{offline ? "Session unavailable" : "Invoice unavailable"}</h1>
       <p role="alert">{text}</p>
-      <a className="outline" href="#/open">
-        Open an invoice
-      </a>
+      {offline ? (
+        <button className="outline" onClick={() => location.reload()}>
+          Try again
+        </button>
+      ) : (
+        <a className="outline" href="#/open">
+          Open an invoice
+        </a>
+      )}
     </div>
   );
 }
@@ -228,7 +240,7 @@ export default function LocalApp({ hash }: { hash: string }) {
           </nav>
         </header>
         <main>
-          <Problem text={error + " Start the local fork and reload."} />
+          <Problem offline text={error + " Start the local fork and reload."} />
         </main>
       </>
     );

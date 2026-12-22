@@ -95,6 +95,7 @@ export default function ReceiptPage({ hash }: { hash: string }) {
   }, [hash]);
   return (
     <main className="txDetails sheet body stack">
+      <title>Transaction details | Payfold</title>
       <p>{NETWORK_NAME} · Test funds only</p>
       <h1>Transaction details</h1>
       {failed ? (
@@ -112,11 +113,14 @@ export default function ReceiptPage({ hash }: { hash: string }) {
             {receipt.status === "success" ? "Confirmed" : "Reverted"} · Block{" "}
             {receipt.blockNumber.toLocaleString("en-US")}
           </strong>
-          <CopyValue
-            full
-            value={receipt.transactionHash}
-            label="transaction hash"
-          />
+          <div className="receiptHash">
+            <p>Transaction hash</p>
+            <CopyValue
+              full
+              value={receipt.transactionHash}
+              label="transaction hash"
+            />
+          </div>
           <p>Sender · {receipt.from}</p>
           <p>Contract · {receipt.to}</p>
           <TokenEvents receipt={receipt} />
@@ -124,8 +128,14 @@ export default function ReceiptPage({ hash }: { hash: string }) {
       ) : (
         <p role="status">Checking the receipt…</p>
       )}
-      <a href="#/activity">View activity</a>
-      <a href="#/dashboard">Back to Payfold</a>
+      <div className="receiptActions">
+        <a className="outline" href="#/activity">
+          View activity
+        </a>
+        <a className="textLink" href="#/dashboard">
+          Back to Payfold
+        </a>
+      </div>
     </main>
   );
 }
