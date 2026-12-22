@@ -394,6 +394,39 @@ Actual sequential redemption and sale of one share returned 50.120721 USDC on th
 
 **Oracle blocker.** [Montra's API](https://api.montramarkets.xyz/api/composites/0x78dcc3cd151357faf207bdc126bef46ef5d01df1) reported prices for all four tokens at valuation block 29,329,057. [Montra prices them off-chain](https://composites.montramarkets.xyz/docs/pricing). The published EQSPCX oracle reverted with `stale` at blocks 29,326,150 and 29,329,017. No suitable Elysium feed was verified for wNVDAx, EQANT or EQMU. EQNVDA is a different token. A launch would require reliable token-specific pricing, stressed liquidation tests, independent security review and committed USDC suppliers.
 
+## Phase 4A · Elysium readiness, December 22, 2026
+
+**Hold mainnet deployment.** Public calls were read-only. All signatures and balance changes below used disposable accounts on isolated forks. The hosted team pilot remains payment-disabled.
+
+The rehearsal used chain 99901 at block 29,614,630 (`0xbbb44bf9d2a79864a67fda90f781603fab9c040ee0bfe1cb9bc08640df135e25`). SplitSettlementV1 takes factory `0x8263E6DA770ee872c48A57E934Fc633f519205ab` and a one-element list containing Compute `0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1`. The 9,551-byte constructor payload has keccak256 `0xee8b418956d90e2e292e3621fdf48cac6d86f043afbafb1472c485a229e76d08`.
+
+All 22 offline tests passed. Four fork tests passed in a temporary copy after refreshing the block, amount, preview and supply fixtures. The old supply assertion initially failed. Both RPCs returned 164.538554704262916275 Compute at the new block. The original pinned suite stays unchanged.
+
+### Cost of the three-payment rehearsal
+
+The budget uses 0.50015 gwei and $68.5895 per HYPE from the [Montra Compute snapshot endpoint](https://api.montramarkets.xyz/api/composites/0x78dcc3cd151357faf207bdc126bef46ef5d01df1) for the USD conversion. The gas price came from RPC. These are sample prices. Refresh quotes, maximum fees and wallet balances before signing.
+
+| Step | Gas units | Estimated USD |
+| --- | ---: | ---: |
+| Deploy once, unsigned RPC estimate (fork used 1,795,963) | 1,811,384 | $0.0621 |
+| Buy Compute, gas only | 120,312 | $0.0041 |
+| Recipient registers three invoices | 816,796 | $0.0280 |
+| Payer approves exact amounts and pays three times | 763,124 | $0.0262 |
+| Total gas across 11 transactions | 3,511,616 | $0.1205 |
+
+The exact-output quote for 0.04 Compute was 0.029307672879955581 HYPE. The fork instead spent a fixed 0.03 HYPE ($2.0577) with a 0.04 Compute minimum and received 0.040944869631774385. Total modeled spend was **0.03175633 HYPE ($2.18)** including gas. A $3 ceiling with $0.50 reserved leaves about **$0.32** for funding, bridging, additional network fees and price changes. The model excludes failures, revocations, cash-out and hosting. Stop if maximum all-wallet costs exceed the ceiling.
+
+The recipient kept 0.01 Compute, redeemed 0.02 for 0.002323718560233675 wNVDAx, 0.00154327 EQANT, 0.00175885 EQSPCX and 0.00025804 EQMU, then kept another 0.01 Compute. Each successful payment consumed the exact allowance and left settlement holdings unchanged. A separate test raised the EQMU minimum by one base unit. Payment reverted, balances stayed unchanged and the invoice stayed open. The earlier 0.02 Compute approval survived. Check and revoke any unused allowance when abandoning a payment.
+
+A separate fork sale of 0.04 Compute credited 1.9803 USDC and consumed both approvals. This only demonstrates a sale on Elysium at the sampled state. None of the 12 market creation events returned by the checked lending deployment through the pin used Compute as collateral. Borrow and Earn remain local until an oracle, funded market and liquidation liquidity are verified.
+
+### Before public signing
+
+- Reproduce external implementation bytecode from published sources, verify upgrade and freeze authority, and obtain independent review of the exact V1 artifact.
+- Require canonical receipt and block-hash checks. [Montra](https://rpc.montramarkets.xyz) missed finalized data at 21:45 UTC. At 21:50 UTC both Montra and [Kinetiq](https://rpc.elysium.kinetiq.xyz) reported head 29,616,484 and finalized 29,611,040, still behind the rehearsal pin. Keep payments pending when evidence is missing or inconsistent.
+- Build and test a chain-99901-only release with verified deployment metadata, explorer links, bounded fees and no local funding, impersonation or test controls. Keep public browsing and optional sign-in. Verify the deployed runtime before enabling payments.
+- Confirm distinct controlled wallets, native gas funding, total costs and explicit approval for each public action. Start with one 0.01 Compute payment and reconcile actual debits, credits, fees and allowance before continuing.
+
 ## Gate 3 · Deployment rehearsal
 
 A fresh isolated Anvil fork of Elysium block 28,273,272 deployed the checked Payfold artifact with the Gate 0 factory and Compute. The full initcode was 9,551 bytes including constructor arguments. The local deployment used 1,795,963 gas, and the 7,773-byte runtime matched the hash pinned by the app. The constructor getters confirmed the configured factory and composite. The Forge fork suite also passed all four identity and settlement tests.
