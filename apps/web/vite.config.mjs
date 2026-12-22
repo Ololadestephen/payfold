@@ -5,7 +5,17 @@ import development from "./src/network/development.json" with { type: "json" };
 const { sandbox } = development;
 
 export default defineConfig(({ mode }) => {
-  if (mode !== "sandbox") return {};
+  if (mode !== "sandbox") {
+    const proxy = {
+      "/api/team": {
+        target: "http://127.0.0.1:8552",
+        configure(server) {
+          server.on("proxyReq", (request) => request.removeHeader("cookie"));
+        },
+      },
+    };
+    return { server: { proxy }, preview: { proxy } };
+  }
   return {
     publicDir: false,
     build: { outDir: "node_modules/.payfold-sandbox", emptyOutDir: true },

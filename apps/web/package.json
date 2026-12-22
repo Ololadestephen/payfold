@@ -21,7 +21,8 @@
     "invite": "node scripts/invite.mjs",
     "quote:compute-hype": "node scripts/compute-hype-quote.mjs",
     "quote:compute-usdc": "node scripts/compute-hype-quote.mjs --usdc",
-    "rehearse:usdc": "node scripts/rehearse-usdc.mjs"
+    "rehearse:usdc": "node scripts/rehearse-usdc.mjs",
+    "teams": "node --env-file-if-exists=.env.local scripts/teams/start.mjs"
   },
   "dependencies": {
     "@fontsource/figtree": "5.3.1",

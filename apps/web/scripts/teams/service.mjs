@@ -1,0 +1,128 @@
+import { randomBytes } from "node:crypto";
+import { recoverMessageAddress, isAddressEqual } from "viem";
+import { amount, display } from "../../src/amounts.ts";
+import { requireTeam, emailAddress, TeamError } from "./identity.mjs";
+
+function proposal(input) {
+  const email = emailAddress(input.email);
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  requireTeam(
+    name && name.length <= 80 && !/[\r\n]/.test(name),
+    "Enter a name up to 80 characters.",
+  );
+  try {
+    return { name, email, shares: display(amount(input.shares)) };
+  } catch {
+    throw new TeamError(
+      "Enter a positive Compute amount with up to 18 decimals.",
+    );
+  }
+}
+
+export function teamService({ store, origin, mailer, clock = Date.now }) {
+  const challenges = new Map();
+  function prepare(user, scope, input) {
+    const draft = proposal(input);
+    requireTeam(
+      !user.emails.includes(draft.email),
+      "Invite a different email from your sign-in account.",
+    );
+    const now = clock();
+    for (const [key, value] of challenges)
+      if (value.expires <= now) challenges.delete(key);
+    requireTeam(challenges.size < 500, "Try again in a few minutes.", 429);
+    const nonce = randomBytes(24).toString("hex");
+    const expires = now + 300000;
+    const message = [
+      "Payfold team invitation",
+      origin,
+      "Treasury: " + user.wallet,
+      "Propose " + draft.shares + " Compute to one contributor.",
+      mailer.live
+        ? "Send one invitation email."
+        : "Create a local preview only.",
+      "This message does not approve a token transfer or payment.",
+      "Deployment: " + scope,
+      "Expires: " + new Date(expires).toISOString(),
+      "Request: " + nonce,
+    ].join("\n");
+    challenges.set(nonce, {
+      id: user.id,
+      wallet: user.wallet,
+      scope,
+      expires,
+      draft,
+      message,
+    });
+    return { nonce, message };
+  }
+  async function issue(user, scope, input) {
+    const item = challenges.get(input.nonce);
+    requireTeam(
+      item &&
+        item.expires > clock() &&
+        item.scope === scope &&
+        item.id === user.id &&
+        item.wallet === user.wallet,
+      "Request expired. Review the invitation again.",
+    );
+    challenges.delete(input.nonce);
+    const signer = await recoverMessageAddress({
+      message: item.message,
+      signature: input.signature,
+    }).catch(() => null);
+    requireTeam(
+      signer && isAddressEqual(signer, user.wallet),
+      "The treasury signature could not be verified.",
+    );
+    const { token, id, expires } = store.reserve(scope, user, item.draft);
+    const link = origin + "/#/join/" + token;
+    if (!mailer.live) {
+      store.delivery(id, "Preview");
+      return { link, mail: "Preview" };
+    }
+    let mail = "Unconfirmed";
+    try {
+      mail = await mailer.send({
+        email: item.draft.email,
+        payer: user.wallet,
+        id,
+        link,
+        expires,
+      });
+    } catch {
+      // A lost response can follow delivery. Keep the link valid and never resend automatically.
+    }
+    store.delivery(id, mail);
+    return { mail };
+  }
+  return async (user, scope, input) => {
+    const { action, id, token } = input;
+    const canInvite = !mailer.live || user.wallet === mailer.treasury;
+    switch (action) {
+      case "list":
+        return { ...store.list(scope, user), live: mailer.live, canInvite };
+      case "review":
+      case "accept":
+      case "decline":
+        return store.respond(scope, user, token, action);
+      case "revoke":
+      case "remove":
+      case "rename":
+        store.manage(scope, user, id, action, input.name);
+        return {};
+      case "challenge":
+      case "issue":
+        requireTeam(
+          canInvite,
+          "Only the configured treasury can send invitations.",
+          403,
+        );
+        return action === "challenge"
+          ? prepare(user, scope, input)
+          : issue(user, scope, input);
+      default:
+        throw new TeamError("Unknown team action.");
+    }
+  };
+}
