@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Wallet, UserRound } from "lucide-react";
 import {
   connectBrowser,
-  injected,
+  browserWallets,
   localAccount,
+  switchWalletNetwork,
+  WalletNetworkMismatch,
   type Account,
+  type BrowserWallet,
 } from "../account";
 import { Modal, short } from "../ui";
 import type { Config } from "../network/protocol";
@@ -25,14 +28,20 @@ export function WalletPicker({
 }) {
   const [error, setError] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [wrongNetwork, setWrongNetwork] = useState<BrowserWallet>();
+  const wallets = browserWallets();
   const allowTestRoles =
     !browserOnly && !SANDBOX && config.payer && config.recipient;
-  async function browser() {
+  async function browser(wallet: BrowserWallet, switchNetwork = false) {
     setConnecting(true);
     setError("");
+    setWrongNetwork(undefined);
     try {
-      onChange(await connectBrowser(config));
+      if (switchNetwork) await switchWalletNetwork(wallet);
+      onChange(await connectBrowser(config, wallet));
     } catch (e) {
+      if (switchNetwork || e instanceof WalletNetworkMismatch)
+        setWrongNetwork(wallet);
       setError(explain(e));
     } finally {
       setConnecting(false);
@@ -79,20 +88,32 @@ export function WalletPicker({
             </span>
           </button>
         ))}
-      {injected() && (
-        <button className="choice" disabled={connecting} onClick={browser}>
+      {wallets.map((wallet) => (
+        <button
+          className="choice"
+          key={wallet.name}
+          disabled={connecting}
+          onClick={() => void browser(wallet)}
+        >
           <Wallet />
           {connecting
             ? "Connecting…"
-            : SANDBOX
-              ? "Browser wallet on Payfold sandbox"
-              : "Browser wallet on Anvil 31337"}
+            : `${wallet.name} on ${SANDBOX ? "Payfold sandbox" : "Anvil 31337"}`}
         </button>
-      )}
-      {!allowTestRoles && !injected() && (
+      ))}
+      {!allowTestRoles && wallets.length === 0 && (
         <p role="status">No browser wallet detected.</p>
       )}
       {error && <p role="alert">{error}</p>}
+      {wrongNetwork && (
+        <button
+          className="outline"
+          disabled={connecting}
+          onClick={() => void browser(wrongNetwork, true)}
+        >
+          Switch network in {wrongNetwork.name}
+        </button>
+      )}
     </Modal>
   );
 }

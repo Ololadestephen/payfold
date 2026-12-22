@@ -259,7 +259,10 @@ async function rejectedApproval(link) {
   await p.locator("nav button").click();
   const connect = button(p, "Browser wallet on Anvil 31337");
   await connect.click();
-  await text(p, "Wrong network. Select local Anvil (31337) in your wallet.");
+  await text(
+    p,
+    "Wrong network. Browser wallet reported chain ID 1. Select local Anvil (31337).",
+  );
   await p.evaluate(() => {
     window.network = "0x7a69";
   });

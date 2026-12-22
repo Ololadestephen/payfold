@@ -211,7 +211,7 @@ async function checkSettlement(browser, config, underlying) {
     await button(picker, "Browser wallet on Payfold sandbox").click();
     await picker
       .getByText(
-        "Wrong network. Select Payfold sandbox (420031337) in your wallet.",
+        "Wrong network. Browser wallet reported chain ID 31337. Select Payfold sandbox (420031337).",
       )
       .waitFor();
     assert.equal(creator.sent.length, 0);

@@ -4,6 +4,7 @@ import {
   getAddress,
   isAddress,
   isAddressEqual,
+  numberToHex,
   type Hex,
   type EIP1193Provider,
   type Address,
@@ -77,30 +78,65 @@ export function localAccount(
   };
 }
 
-export function injected() {
-  return (window as Window & { ethereum?: EIP1193Provider }).ethereum;
+export type BrowserWallet = {
+  name: "OKX Wallet" | "Browser wallet";
+  provider: EIP1193Provider;
+};
+
+export function browserWallets(): BrowserWallet[] {
+  const { okxwallet, ethereum } = window as Window & {
+    okxwallet?: EIP1193Provider;
+    ethereum?: EIP1193Provider;
+  };
+  const wallets: BrowserWallet[] = [];
+  if (typeof okxwallet?.request === "function")
+    wallets.push({ name: "OKX Wallet", provider: okxwallet });
+  if (ethereum !== okxwallet && typeof ethereum?.request === "function")
+    wallets.push({ name: "Browser wallet", provider: ethereum });
+  return wallets;
 }
 
-export async function connectBrowser(config: Config): Promise<Account> {
-  const provider = injected();
-  if (!provider) throw Error("No browser wallet detected.");
+export class WalletNetworkMismatch extends Error {
+  constructor(name: BrowserWallet["name"], chain: number) {
+    const reported =
+      Number.isSafeInteger(chain) && chain > 0 ? chain : "unknown";
+    super(
+      `Wrong network. ${name} reported chain ID ${reported}. Select ${NETWORK_NAME}.`,
+    );
+  }
+}
+
+export function switchWalletNetwork({ provider }: BrowserWallet) {
+  return provider.request({
+    method: "wallet_switchEthereumChain",
+    params: [{ chainId: numberToHex(LOCAL_CHAIN_ID) }],
+  });
+}
+
+export async function connectBrowser(
+  config: Config,
+  wallet = browserWallets()[0],
+): Promise<Account> {
+  if (!wallet) throw Error("No browser wallet detected.");
+  const { provider, name } = wallet;
   const [account] = await provider.request({ method: "eth_requestAccounts" });
   if (!account || !isAddress(account))
     throw Error(
       "No authorized wallet account. Check this site’s wallet permissions.",
     );
-  const chain = await provider.request({ method: "eth_chainId" });
-  if (Number(chain) !== LOCAL_CHAIN_ID)
-    throw Error(`Wrong network. Select ${NETWORK_NAME} in your wallet.`);
+  const chain = Number(await provider.request({ method: "eth_chainId" }));
+  if (chain !== LOCAL_CHAIN_ID) throw new WalletNetworkMismatch(name, chain);
   const block = await provider.request({
     method: "eth_getBlockByNumber",
     params: [`0x${BigInt(config.deploymentBlock).toString(16)}`, false],
   });
   if (block?.hash !== config.deploymentBlockHash)
-    throw Error("Wrong deployment. Select this local Anvil session.");
+    throw Error(
+      `Wrong deployment. ${name} must use this Payfold session’s RPC.`,
+    );
   return {
     address: getAddress(account),
-    name: "Browser wallet",
+    name,
     local: false,
     provider,
   };

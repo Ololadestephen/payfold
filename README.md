@@ -183,6 +183,8 @@ Leave the fork running. In another terminal, run `npm run sandbox:build` and `np
 
 The browser build fetches a deployment manifest without unlocked roles. The gateway accepts bounded reads and signed transactions for this sandbox’s Payfold contract and its Compute approvals. If the wallet sends its own Chrome extension origin, set `PAYFOLD_SANDBOX_WALLET_ORIGIN` to that exact origin when launching. Use `PAYFOLD_SANDBOX_READ_ONLY=1` to rehearse with writes disabled. The sandbox runs on loopback and resets on restart. Remote access, faucet claims, persisted sessions and signed swaps are pending.
 
+With the OKX extension installed, choose **OKX Wallet on Payfold sandbox**. If that provider reports a different chain ID, use **Switch network in OKX Wallet** to request the switch. Payfold checks the chain ID and deployment block again before connecting.
+
 ### Browser evidence
 
 The workspace revision passed `npm test` (176 client tests), `npm run build`, `npm run e2e` and `npm run e2e:conversion`. Chrome exercised the calculator handoff, wallet changes, dashboard records, payment and recovery on the conversion fork. The calculator test uses a fixed market price and fork-backed token quantities. The conversion suite uses a disposable injected signer. Layout and accessibility checks covered widths from 320 to 1440 pixels.

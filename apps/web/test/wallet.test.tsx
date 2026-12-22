@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { WalletPicker } from "../src/dashboard/wallet";
 import { localAccount } from "../src/account";
+import { LOCAL_CHAIN_ID } from "../src/network/local";
 import { config } from "./localFixture";
 import { installDialogShim } from "./dom";
 
@@ -56,5 +63,64 @@ describe("wallet picker", () => {
       "Connection refused",
     );
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("uses the OKX provider and waits for a separate network switch request", async () => {
+    const onChange = vi.fn();
+    const otherWallet = vi.fn();
+    let chainId = "0x1";
+    const target = `0x${LOCAL_CHAIN_ID.toString(16)}`;
+    const request = vi.fn(async ({ method }: { method: string }) => {
+      switch (method) {
+        case "eth_requestAccounts":
+          return [config.payer];
+        case "eth_chainId":
+          return chainId;
+        case "wallet_switchEthereumChain":
+          chainId = target;
+          return null;
+        case "eth_getBlockByNumber":
+          return { hash: config.deploymentBlockHash };
+        default:
+          throw Error(method);
+      }
+    });
+    const okx = { request };
+    vi.stubGlobal("ethereum", { request: otherWallet });
+    vi.stubGlobal("okxwallet", okx);
+    render(
+      <WalletPicker config={config} onChange={onChange} close={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /OKX Wallet on/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "OKX Wallet reported chain ID 1",
+    );
+    expect(request.mock.calls.map(([call]) => call.method)).toEqual([
+      "eth_requestAccounts",
+      "eth_chainId",
+    ]);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch network in OKX Wallet" }),
+    );
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith({
+        address: config.payer,
+        local: false,
+        name: "OKX Wallet",
+        provider: okx,
+      }),
+    );
+    expect(request).toHaveBeenCalledWith({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: target }],
+    });
+    expect(request).toHaveBeenLastCalledWith({
+      method: "eth_getBlockByNumber",
+      params: ["0xa", false],
+    });
+    expect(otherWallet).not.toHaveBeenCalled();
   });
 });
