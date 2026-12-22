@@ -1,3 +1,4 @@
+import { payrollService } from "./payments.mjs";
 import { randomUUID } from "node:crypto";
 import { recoverMessageAddress, isAddressEqual } from "viem";
 import { amount, display } from "../../src/amounts.ts";
@@ -29,7 +30,14 @@ function proposal(input) {
   }
 }
 
-export function teamService({ store, origin, mailer, clock = Date.now }) {
+export function teamService({
+  store,
+  origin,
+  mailer,
+  payroll,
+  clock = Date.now,
+}) {
+  const pay = payrollService({ store, origin, mailer, ...payroll });
   const challenges = new Map();
   function prepare(user, scope, input) {
     const draft = proposal(input);
@@ -128,7 +136,20 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
           live: mailer.live,
           testSender: mailer.testSender === true,
           canInvite,
+          ...(pay.enabled(user)
+            ? { payments: store.payments.list(scope, user) }
+            : {}),
         };
+      case "preparePayment":
+        return pay.prepare(
+          scope,
+          user,
+          proposal({ ...input, purpose: "direct" }),
+        );
+      case "confirmPayment":
+        return pay.finish(scope, user, input);
+      case "paymentReceipt":
+        return store.payments.receipt(scope, user, input.hash);
       case "review":
       case "accept":
       case "decline":

@@ -3,7 +3,10 @@ import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
-import { isHash } from "viem";
+import { privyRecipient } from "./recipient.mjs";
+import { forkPayments } from "./forkPayment.mjs";
+import { node, lendingSession } from "../lending-wallet.mjs";
+import { getAddress, isHash } from "viem";
 import endpoints from "../../src/contributor/local-endpoints.json" with { type: "json" };
 import { privyVerifier, requireTeam } from "./identity.mjs";
 import { teamStore } from "./store.mjs";
@@ -18,7 +21,7 @@ const settings = join(dir, "team.env");
 if (!existsSync(settings))
   writeFileSync(
     settings,
-    "PAYFOLD_MAIL=preview\nPAYFOLD_FROM=\nPAYFOLD_TREASURY=\nRESEND_API_KEY=\n",
+    "PAYFOLD_MAIL=preview\nPAYFOLD_FROM=\nPAYFOLD_TREASURY=\nRESEND_API_KEY=\nPRIVY_APP_SECRET=\n",
     { flag: "wx" },
   );
 const env = { ...parseEnv(readFileSync(settings, "utf8")), ...process.env };
@@ -41,10 +44,18 @@ if (!existsSync(keyPath) && !existsSync(path))
 const key = readFileSync(keyPath);
 requireTeam(key.length === 32, "Restore the original team encryption key.");
 const store = teamStore(path, key);
+const payroll =
+  origin === endpoints.appOrigin && env.PRIVY_APP_SECRET && env.PAYFOLD_TREASURY
+    ? {
+        treasury: getAddress(env.PAYFOLD_TREASURY),
+        recipient: privyRecipient(id, env.PRIVY_APP_SECRET),
+        fork: forkPayments(node, lendingSession),
+      }
+    : undefined;
 const server = teamServer({
   origin,
   verify: privyVerifier(id),
-  service: teamService({ store, origin, mailer }),
+  service: teamService({ store, origin, mailer, payroll }),
   deployment: () => {
     const config = JSON.parse(
       readFileSync(new URL("../../public/local.json", import.meta.url), "utf8"),

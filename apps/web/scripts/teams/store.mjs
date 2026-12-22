@@ -1,3 +1,4 @@
+import { paymentStore } from "./payments.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
   createHmac,
@@ -216,5 +217,13 @@ export function teamStore(path, key, clock = Date.now) {
       );
     }
   }
-  return { reserve, delivery, list, respond, manage, close: () => db.close() };
+  return {
+    payments: paymentStore({ db, seal, open, userKey, clock }),
+    reserve,
+    delivery,
+    list,
+    respond,
+    manage,
+    close: () => db.close(),
+  };
 }
