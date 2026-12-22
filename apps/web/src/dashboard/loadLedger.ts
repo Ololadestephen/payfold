@@ -1,3 +1,4 @@
+import type { MinedHeader } from "../network/confirmation";
 import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 import { abi } from "../abi";
 import { client, compute, type Config } from "../network/protocol";
@@ -38,6 +39,15 @@ function activityFor(rows: ReviewRow[], events: Entry[]) {
   );
 }
 
+function scopedRows(rows: ReviewRow[], matches: (address: Address) => boolean) {
+  return rows.filter(
+    (row) =>
+      !("invoice" in row) ||
+      matches(row.invoice.recipient) ||
+      matches(row.invoice.terms.expectedPayer) ||
+      matches(row.invoice.paidBy),
+  );
+}
 async function invoiceEvents(
   config: Config,
   toBlock: bigint,
@@ -100,13 +110,7 @@ export async function loadLedger(config: Config, wallet?: Address, page = 0) {
         })
       : undefined,
   ]);
-  const rows = snapshot.rows.filter(
-    (row) =>
-      !("invoice" in row) ||
-      matches(row.invoice.recipient) ||
-      matches(row.invoice.terms.expectedPayer) ||
-      matches(row.invoice.paidBy),
-  );
+  const rows = scopedRows(snapshot.rows, matches);
   return {
     rows,
     balance,
@@ -116,3 +120,32 @@ export async function loadLedger(config: Config, wallet?: Address, page = 0) {
   };
 }
 export type Ledger = Awaited<ReturnType<typeof loadLedger>>;
+
+export async function invoiceHistory(
+  config: Config,
+  head: MinedHeader,
+  wallet?: Address,
+) {
+  const matches = (address: Address) =>
+    !wallet || isAddressEqual(address, wallet);
+  const { ids, events } = await invoiceEvents(config, head.number, matches);
+  const all = [...ids];
+  const rows: ReviewRow[] = [];
+  // Check even an empty session before presenting it as verified.
+  for (let start = 0; start < Math.max(1, all.length); start += pageSize) {
+    const page = await reviewInvoices(
+      config,
+      all.slice(start, start + pageSize),
+      head,
+    );
+    rows.push(...page.rows);
+  }
+  const scoped = scopedRows(rows, matches);
+  return {
+    entries: activityFor(scoped, events),
+    incomplete: scoped.some(
+      (row) =>
+        row.status === "Receipt unverified" || row.status === "Unavailable",
+    ),
+  };
+}

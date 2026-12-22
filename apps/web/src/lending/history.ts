@@ -1,0 +1,183 @@
+import type { MinedHeader } from "../network/confirmation";
+import {
+  decodeFunctionData,
+  erc20Abi,
+  isAddressEqual,
+  parseEventLogs,
+  type Address,
+  type Hex,
+  type TransactionReceipt,
+} from "viem";
+import { display } from "../amounts";
+import { client, requireCheck, SANDBOX, type Config } from "../network/local";
+import { blue, compute, core, marketFor, usdc } from "./market";
+import { verifyFork } from "./read";
+
+type Call = { from: Address; to: Address | null; input: Hex };
+const operations = {
+  supplyCollateral: ["Borrow", "Deposit collateral", compute, false],
+  withdrawCollateral: ["Borrow", "Release collateral", compute, true],
+  borrow: ["Borrow", "Borrow USDC", usdc, true],
+  repay: ["Borrow", "Repay loan", usdc, false],
+  supply: ["Earn", "Supply USDC", usdc, false],
+  withdraw: ["Earn", "Withdraw USDC", usdc, true],
+} as const;
+
+function marketOperation(input: Hex, oracle: Address) {
+  const { functionName, args } = decodeFunctionData({
+    abi: blue,
+    data: input,
+  });
+  if (
+    functionName === "market" ||
+    functionName === "position" ||
+    functionName === "createMarket"
+  )
+    return;
+  const [params] = args;
+  const expected = marketFor(oracle).params;
+  if (
+    params.lltv !== expected.lltv ||
+    !isAddressEqual(params.oracle, oracle) ||
+    !isAddressEqual(params.loanToken, usdc) ||
+    !isAddressEqual(params.collateralToken, compute) ||
+    !isAddressEqual(params.irm, expected.irm)
+  )
+    return;
+  const [category, action, token, incoming] = operations[functionName];
+  return { category, action, token, incoming };
+}
+export function lendingCall(tx: Call, oracle: Address) {
+  if (!tx.to) return;
+  try {
+    if (isAddressEqual(tx.to, core)) {
+      return marketOperation(tx.input, oracle);
+    }
+    if (!isAddressEqual(tx.to, compute) && !isAddressEqual(tx.to, usdc)) return;
+    const call = decodeFunctionData({ abi: erc20Abi, data: tx.input });
+    if (call.functionName !== "approve" || !isAddressEqual(call.args[0], core))
+      return;
+    const value = call.args[1];
+    return {
+      category: "Approvals" as const,
+      action: value
+        ? "Approve " + (isAddressEqual(tx.to, compute) ? "Compute" : "USDC")
+        : "Revoke approval",
+      token: tx.to,
+      value,
+    };
+  } catch {
+    // Other calls to these shared contracts are outside the lending history.
+    return;
+  }
+}
+
+type Operation = NonNullable<ReturnType<typeof lendingCall>>;
+export type LendingEntry = Pick<Operation, "action" | "category"> & {
+  hash: Hex;
+  block: bigint;
+  index: number;
+  owner: Address;
+  amount?: string;
+  reverted: boolean;
+  timestamp: bigint;
+};
+
+export function settledAmount(
+  operation: Operation,
+  receipt: TransactionReceipt,
+) {
+  if (receipt.status === "reverted") return;
+  const owner = receipt.from;
+  const events = parseEventLogs({ abi: erc20Abi, logs: receipt.logs });
+  const matches = events.filter((event) => {
+    if (!isAddressEqual(operation.token, event.address)) return false;
+    if (operation.category === "Approvals")
+      return (
+        event.eventName === "Approval" &&
+        isAddressEqual(event.args.owner, owner) &&
+        isAddressEqual(event.args.spender, core) &&
+        event.args.value === operation.value
+      );
+    return (
+      event.eventName === "Transfer" &&
+      isAddressEqual(event.args.from, operation.incoming ? core : owner) &&
+      isAddressEqual(event.args.to, operation.incoming ? owner : core)
+    );
+  });
+  requireCheck(
+    matches.length === 1,
+    "Expected one matching lending token event.",
+  );
+  const shares = isAddressEqual(operation.token, compute);
+  return (
+    display(matches[0].args.value, shares ? 18 : 6) +
+    (shares ? " Compute" : " USDC")
+  );
+}
+
+async function blockEntries(
+  blockNumber: bigint,
+  oracle: Address,
+  wallet?: Address,
+) {
+  const block = await client.getBlock({
+    blockNumber,
+    includeTransactions: true,
+  });
+  const entries: LendingEntry[] = [];
+  for (const tx of block.transactions) {
+    if (wallet && !isAddressEqual(tx.from, wallet)) continue;
+    const op = lendingCall(tx, oracle);
+    if (!op) continue;
+    const receipt = await client.getTransactionReceipt({ hash: tx.hash });
+    requireCheck(
+      receipt.transactionHash === tx.hash &&
+        receipt.blockNumber === blockNumber &&
+        receipt.blockHash === block.hash &&
+        isAddressEqual(receipt.from, tx.from) &&
+        tx.to &&
+        receipt.to &&
+        isAddressEqual(receipt.to, tx.to),
+      "Lending receipt changed.",
+    );
+    entries.push({
+      hash: tx.hash,
+      owner: tx.from,
+      block: blockNumber,
+      index: receipt.transactionIndex,
+      action: op.action,
+      category: op.category,
+      amount: settledAmount(op, receipt),
+      reverted: receipt.status === "reverted",
+      timestamp: block.timestamp,
+    });
+  }
+  return entries;
+}
+
+// Local Anvil only mines on demand. Read the session's own blocks in bounded
+// batches so reverted calls are visible and internal approvals aren't duplicated.
+export async function lendingHistory(
+  config: Config,
+  head: MinedHeader,
+  wallet?: Address,
+) {
+  const oracle = config.lendingOracle;
+  if (!oracle || SANDBOX) return [];
+  await verifyFork(config, oracle, head.number);
+  const entries: LendingEntry[] = [];
+  const start = BigInt(config.deploymentBlock);
+  let current = head.number;
+  while (current >= start) {
+    const batch = [];
+    while (current >= start && batch.length < 12)
+      batch.push(blockEntries(current--, oracle, wallet));
+    entries.push(...(await Promise.all(batch)).flat());
+  }
+  requireCheck(
+    (await client.getBlock({ blockNumber: head.number })).hash === head.hash,
+    "Lending history changed.",
+  );
+  return entries;
+}

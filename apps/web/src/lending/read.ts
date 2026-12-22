@@ -79,7 +79,7 @@ export async function snapshot(config: Config, owner: Address) {
   };
 }
 
-async function verifyFork(
+export async function verifyFork(
   config: Config,
   oracle: Address,
   blockNumber: bigint,

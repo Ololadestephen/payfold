@@ -1,6 +1,6 @@
 import { it, expect, vi, beforeEach } from "vitest";
 import { config, openInvoice } from "../localFixture";
-import { loadLedger } from "../../src/dashboard/loadLedger";
+import { invoiceHistory, loadLedger } from "../../src/dashboard/loadLedger";
 import { compute } from "../../src/network/montra";
 import { zeroAddress } from "viem";
 
@@ -108,4 +108,7 @@ it("reads twelve newest ids at a time without losing earlier links", async () =>
   const older = await loadLedger(config, undefined, 1);
   expect(older.rows[0].id).toBe(1n);
   expect(older.more).toBe(false);
+  expect(
+    (await invoiceHistory(config, head, config.recipient)).entries,
+  ).toHaveLength(13);
 });

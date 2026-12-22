@@ -1,5 +1,16 @@
+import {
+  decodeFunctionData,
+  erc20Abi,
+  parseEther,
+  encodeFunctionData,
+  encodeEventTopics,
+  toHex,
+  type Address,
+  type Hex,
+  type TransactionReceipt,
+} from "viem";
+import { lendingCall, settledAmount } from "../src/lending/history";
 import { expect, it } from "vitest";
-import { decodeFunctionData, erc20Abi, parseEther } from "viem";
 import { position, maximum, validate, ceiling } from "../src/lending/position";
 import { buildCall, nextStep } from "../src/lending/trade";
 import { blue, core, usdc } from "../src/lending/market";
@@ -96,4 +107,68 @@ it("uses shares for full repayment and assets for partial repayment", () => {
         : [n, 0n, config.recipient],
     );
   }
+});
+
+it("recognizes only the configured market and its own approval spender", () => {
+  const tx = (to: Address, input: Hex) => ({ from: config.payer, to, input });
+  const supply = buildCall(
+    config.address,
+    config.payer,
+    { ...state, cashApproval: 5000000n },
+    "Supply",
+    5000000n,
+    "Confirm",
+  );
+  expect(lendingCall(tx(core, supply.data), config.address)?.category).toBe(
+    "Earn",
+  );
+  expect(lendingCall(tx(core, supply.data), config.recipient)).toBeUndefined();
+  for (const spender of [core, config.recipient] as const) {
+    const input = encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "approve",
+      args: [spender, 5000000n],
+    });
+    expect(lendingCall(tx(usdc, input), config.address)?.category).toBe(
+      spender === core ? "Approvals" : undefined,
+    );
+  }
+});
+it("reads the settled repayment from the transfer and ignores allowance changes", () => {
+  const operation = {
+    category: "Borrow",
+    action: "Repay loan",
+    token: usdc,
+    incoming: false,
+  } as const;
+  const transfer = {
+    address: usdc,
+    topics: encodeEventTopics({
+      abi: erc20Abi,
+      eventName: "Transfer",
+      args: { from: config.payer, to: core },
+    }),
+    data: toHex(12000353n, { size: 32 }),
+  };
+  const approval = {
+    address: usdc,
+    topics: encodeEventTopics({
+      abi: erc20Abi,
+      eventName: "Approval",
+      args: { owner: config.payer, spender: core },
+    }),
+    data: toHex(0n, { size: 32 }),
+  };
+  const receipt = {
+    status: "success",
+    from: config.payer,
+    logs: [approval, transfer],
+  } as TransactionReceipt;
+  expect(settledAmount(operation, receipt)).toBe("12.000353 USDC");
+  expect(
+    settledAmount(operation, { ...receipt, status: "reverted" }),
+  ).toBeUndefined();
+  expect(() =>
+    settledAmount(operation, { ...receipt, from: config.recipient }),
+  ).toThrow();
 });
