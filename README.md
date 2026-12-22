@@ -270,6 +270,26 @@ A separate [mint test](contracts/test/ComputeMint.t.sol) redeemed one share and 
 
 All four constituents use a shared upgradeable beacon. The [security model](https://composites.montramarkets.xyz/docs/security) and issuer controls matter even when factory membership passes. These results describe a single snapshot. Before public release, verify the implementation against source, review bridge controls and establish who can upgrade the beacon or pause or freeze the [underlying assets](https://composites.montramarkets.xyz/c/0x78dcc3cd151357faf207bdc126bef46ef5d01df1). Obtain an independent contract review and document target-chain finality, practical gas limits and fees. The [RPC documentation](https://montramarkets.xyz/docs/rpc) gives a 32 KiB signed transaction limit. That limit does not establish a gas budget or a confirmation count for invoices. Public deployment requires separate approval.
 
+### Compute-backed borrowing feasibility
+
+Run `bash contracts/gate0.sh lending` for the [five local fork tests](contracts/test/LendingFork.t.sol). The Elysium snapshot is chain 99901, block 29,326,150 (2026-12-22 10:13:30 UTC), hash `0xfefdbdbdecd916d476ddeb8c619abf0d2d16ac1fc14501d82b65e42ed79534ca`. No public market was created. The settlement ABI and production contracts are unchanged.
+
+On the fork the [Kinlend-listed Blue core and adaptive rate model](https://kinlend.org/docs/contracts) accepted a new Compute/USDC market at 38.5% liquidation LTV. The test sold one share for 50.272184 USDC, supplied 25 USDC and borrowed 15 USDC against another share. It rejected liquidation while healthy. Dropping a **synthetic** oracle from 50 to 35 USDC made the loan liquidatable. A simulated stale feed blocked liquidation. After restoring the feed, repaying 15 USDC seized 0.492857142857142857 Compute and cleared the debt. The sale returned 24.709746 USDC before gas. Only the oracle fell, so this difference cannot estimate profit in a falling market.
+
+| Compute | Direct USDC quote | Sum of independent constituent USDC quotes |
+| ---: | ---: | ---: |
+| 1 | 50.272184 | 50.120907 |
+| 2 | 100.361004 | 100.213109 |
+| 5 | 249.238105 | 250.317680 |
+| 10 | 494.365369 | 499.927649 |
+| 20 | 980.239350 | 997.083529 |
+| 40 | 1927.536685 | 1982.706111 |
+| 100 | 4587.795683 | EQSPCX/HYPE insufficient liquidity |
+
+Actual sequential redemption and sale of one share returned 50.120721 USDC on the fork. wNVDAx and EQSPCX share the HYPE/USDC exit. EQANT and EQMU use Nest pools. Larger rows are hypothetical quotes before gas. [Montra's holder snapshot](https://api.montramarkets.xyz/api/composites/0x78dcc3cd151357faf207bdc126bef46ef5d01df1/holders) showed about 97.26% of the 138.44 shares at the pool manager during the investigation. The table cannot establish a safe loan cap.
+
+**Oracle blocker.** [Montra's API](https://api.montramarkets.xyz/api/composites/0x78dcc3cd151357faf207bdc126bef46ef5d01df1) reported prices for all four tokens at valuation block 29,329,057. [Montra prices them off-chain](https://composites.montramarkets.xyz/docs/pricing). The published EQSPCX oracle reverted with `stale` at blocks 29,326,150 and 29,329,017. No suitable Elysium feed was verified for wNVDAx, EQANT or EQMU. EQNVDA is a different token. A launch would require reliable token-specific pricing, stressed liquidation tests, independent security review and committed USDC suppliers.
+
 ## Gate 3 · Deployment rehearsal
 
 A fresh isolated Anvil fork of Elysium block 28,273,272 deployed the checked Payfold artifact with the Gate 0 factory and Compute. The full initcode was 9,551 bytes including constructor arguments. The local deployment used 1,795,963 gas, and the 7,773-byte runtime matched the hash pinned by the app. The constructor getters confirmed the configured factory and composite. The Forge fork suite also passed all four identity and settlement tests.
