@@ -15,7 +15,8 @@ import {
   requireCheck,
 } from "./network/local";
 import { compute, usdc } from "./lending/market";
-import { CopyValue } from "./ui";
+import { lendingCall } from "./lending/history";
+import { CopyValue, date } from "./ui";
 import { display } from "./amounts";
 
 async function readReceipt(hash: string) {
@@ -23,17 +24,25 @@ async function readReceipt(hash: string) {
   const config = await loadConfig();
   const receipt = await client.getTransactionReceipt({ hash });
   const [block] = await Promise.all([
-    client.getBlock({ blockNumber: receipt.blockNumber }),
+    client.getBlock({
+      blockNumber: receipt.blockNumber,
+      includeTransactions: true,
+    }),
     checkLocalChain(config, receipt.blockNumber),
     checkLocalDeployment(config, receipt.blockNumber),
   ]);
+  const tx = block.transactions[receipt.transactionIndex];
   requireCheck(
     receipt.transactionHash === hash &&
       block.hash === receipt.blockHash &&
-      block.transactions.includes(hash),
+      tx?.hash === hash &&
+      isAddressEqual(tx.from, receipt.from),
     "Receipt does not match this fork.",
   );
-  return receipt;
+  const operation = config.lendingOracle
+    ? lendingCall(tx, config.lendingOracle)
+    : undefined;
+  return { receipt, operation, timestamp: block.timestamp };
 }
 
 function TokenEvents({ receipt }: { receipt: TransactionReceipt }) {
@@ -66,7 +75,9 @@ function TokenEvents({ receipt }: { receipt: TransactionReceipt }) {
   );
 }
 export default function ReceiptPage({ hash }: { hash: string }) {
-  const [receipt, setReceipt] = useState<TransactionReceipt>();
+  const [details, setReceipt] =
+    useState<Awaited<ReturnType<typeof readReceipt>>>();
+  const receipt = details?.receipt;
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
@@ -93,6 +104,10 @@ export default function ReceiptPage({ hash }: { hash: string }) {
         </p>
       ) : receipt ? (
         <>
+          <p>
+            {details.operation && details.operation.action + " · "}
+            {date(details.timestamp)}
+          </p>
           <strong>
             {receipt.status === "success" ? "Confirmed" : "Reverted"} · Block{" "}
             {receipt.blockNumber.toLocaleString("en-US")}
@@ -109,6 +124,7 @@ export default function ReceiptPage({ hash }: { hash: string }) {
       ) : (
         <p role="status">Checking the receipt…</p>
       )}
+      <a href="#/activity">View activity</a>
       <a href="#/dashboard">Back to Payfold</a>
     </main>
   );

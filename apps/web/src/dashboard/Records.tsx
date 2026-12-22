@@ -6,12 +6,12 @@ import { summarizeRows } from "../team/review";
 import { display } from "../amounts";
 import { invoiceLink } from "../links";
 import { PriceSource, UsdEstimate } from "../MarketPrice";
-import { CopyValue, short } from "../ui";
+import { short } from "../ui";
 import { InvoiceLookup } from "../site/OpenInvoice";
 import { loadLedger, type Ledger } from "./loadLedger";
 import { CountUp } from "./Motion";
 
-type View = "Overview" | "Invoices" | "Activity";
+type View = "Overview" | "Invoices";
 
 function Totals({ data }: { data: Ledger }) {
   const { openCount, incomplete } = summarizeRows(data.rows);
@@ -137,46 +137,6 @@ function Invoices({
   );
 }
 
-function Activity({ config, data }: { config: Config; data: Ledger }) {
-  return (
-    <>
-      <h2>Invoice transactions</h2>
-      <p>
-        Creation, cancellation, replacement and verified payments for this page
-        of invoices.
-      </p>
-      {data.rows.some(
-        (row) =>
-          row.status === "Receipt unverified" || row.status === "Unavailable",
-      ) && (
-        <p role="status">
-          Some records could not be verified. Check Invoices for details.
-        </p>
-      )}
-      {data.activity.length === 0 ? (
-        <p className="emptyRecords">
-          No transactions to show for these invoices.
-        </p>
-      ) : (
-        <ul className="records">
-          {data.activity.map(({ id, action, block, hash, index }) => (
-            <li className="eventRow" key={hash + index}>
-              <a href={invoiceLink(config, id)}>
-                #{String(id)} {action}
-              </a>
-              <span>Block {block.toLocaleString("en-US")}</span>
-              <CopyValue
-                label={action + " hash for invoice " + id}
-                value={hash}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
 export function Records({
   view,
   config,
@@ -244,13 +204,9 @@ export function Records({
       ) : (
         <>
           {overview && <Totals data={data} />}
-          {view !== "Activity" && <PriceSource />}
+          <PriceSource />
           <section className="recordList">
-            {view === "Activity" ? (
-              <Activity config={config} data={data} />
-            ) : (
-              <Invoices config={config} data={data} overview={overview} />
-            )}
+            <Invoices config={config} data={data} overview={overview} />
             {(data.more || page > 0) && (
               <div className="recordHead">
                 {overview ? (

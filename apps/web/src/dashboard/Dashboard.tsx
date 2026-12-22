@@ -1,3 +1,4 @@
+import { Activity } from "./Activity";
 import { Lending } from "../lending/Lending";
 import { HandCoins, PiggyBank } from "lucide-react";
 import { useState } from "react";
@@ -171,6 +172,12 @@ export function Dashboard({
             view={view}
             config={config}
             account={account}
+          />
+        ) : view === "Activity" ? (
+          <Activity
+            key={String(account?.address) + revision}
+            config={config}
+            wallet={account?.address}
           />
         ) : view === "Team" ? (
           <TeamReview />

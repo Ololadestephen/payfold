@@ -163,6 +163,27 @@ try {
   await click("Release");
   await click("Max");
   await confirmed("Release Compute");
+  await dismissPrevious();
+  await page.getByRole("link", { name: "Activity", exact: true }).click();
+  await page.getByText("9 transactions · Newest first").waitFor();
+  const rows = page.locator(".marketEvent a");
+  assert.equal(await rows.nth(1).getAttribute("href"), href);
+  for (const [filter, total] of Object.entries({
+    Borrow: 4,
+    Earn: 2,
+    Approvals: 3,
+    All: 9,
+  })) {
+    await click(filter);
+    assert.equal(await rows.count(), total);
+  }
+  const [release] = await Promise.all([
+    page.waitForEvent("popup"),
+    rows.first().click(),
+  ]);
+  await release.getByText(/Release collateral/).waitFor();
+  await release.getByText("Transfer · 1 Compute").waitFor();
+  await release.close();
   assert.deepEqual(await loan(), [0n, 0n, 0n]);
   assert.equal((await balances(owner)).shares, initial.shares);
   for (const address of [compute, usdc])
