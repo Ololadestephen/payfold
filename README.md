@@ -167,13 +167,19 @@ Use fictional `.test` addresses. One invitation is available per process for 15 
 
 From `apps/web`, run `npm run sandbox:build` and `npm run sandbox:check` with Node 24, Foundry and Chrome. The check starts a separate fork and two disposable software signers behind the Chrome wallet interface. It verifies invoice creation, exact approval, payer debit, recipient credits and signed-out receipts for both settlement modes. The check exits and discards its fork.
 
-To try your own wallet, take the public addresses of two disposable wallet accounts and run:
+To pay the pre-created 0.04 Compute invoice with one disposable wallet, run:
+
+```sh
+npm run sandbox:fork -- <payer-address>
+```
+
+For a full create-to-pay exercise, also pass a separate disposable recipient address:
 
 ```sh
 npm run sandbox:fork -- <recipient-address> <payer-address>
 ```
 
-Leave the fork running. In another terminal, run `npm run sandbox:build` and `npm run sandbox:preview`. Open [Payfold sandbox](http://127.0.0.1:5174/). Add a custom network to the browser wallet with chain ID **420031337**, RPC **http://127.0.0.1:8657/rpc** and currency symbol **HYPE**. Both addresses start with 1 test HYPE. The payer also receives 0.5 forked Compute, with the credit checked before the gateway starts. The app checks the deployment block before using the connected wallet.
+Leave the fork running. In another terminal, run `npm run sandbox:build` and `npm run sandbox:preview`. Open the [seed invoice](http://127.0.0.1:5174/#/app). Add a custom network to the browser wallet with chain ID **420031337**, RPC **http://127.0.0.1:8657/rpc** and currency symbol **HYPE**. Each supplied address starts with 1 test HYPE. The payer also receives 0.5 forked Compute, with the credit checked before the gateway starts. The seed invoice is assigned to that payer and delivers the four underlying assets to a fixture recipient. The app checks the deployment block before using the connected wallet.
 
 The browser build fetches a deployment manifest without unlocked roles. The gateway accepts bounded reads and signed transactions for this sandbox’s Payfold contract and its Compute approvals. If the wallet sends its own Chrome extension origin, set `PAYFOLD_SANDBOX_WALLET_ORIGIN` to that exact origin when launching. Use `PAYFOLD_SANDBOX_READ_ONLY=1` to rehearse with writes disabled. The sandbox runs on loopback and resets on restart. Remote access, faucet claims, persisted sessions and signed swaps are pending.
 

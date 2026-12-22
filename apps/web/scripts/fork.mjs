@@ -41,14 +41,15 @@ const chainId = shared ? sandbox.chainId : 31337;
 assert(
   (mode === undefined ||
     (mode === "--conversion" && addresses.length <= 1) ||
-    (shared && addresses.length === 2)) &&
+    (shared && addresses.length >= 1 && addresses.length <= 2)) &&
     addresses.every(
       (value) => isAddress(value) && getAddress(value) !== zeroAddress,
     ) &&
     new Set(addresses.map((value) => value.toLowerCase())).size ===
       addresses.length,
-  "Usage: npm run fork -- [--conversion [wallet] | --sandbox <recipient wallet> <payer wallet>]",
+  "Usage: npm run fork -- [--conversion [wallet] | --sandbox [recipient wallet] <payer wallet>]",
 );
+const sandboxPayer = shared ? getAddress(addresses.at(-1)) : undefined;
 const pin = mode === "--conversion" ? conversionPin : 28273272n;
 const pinHash =
   mode === "--conversion"
@@ -189,8 +190,8 @@ async function fundPayer(payer, amount = parseEther("2")) {
   assert.equal(balance - before, amount, "Unexpected Compute transfer");
 }
 
-async function seedInvoice(address, abi, recipient) {
-  const shares = parseEther("0.25");
+async function seedInvoice(address, abi, recipient, expectedPayer) {
+  const shares = parseEther(expectedPayer === zeroAddress ? "0.25" : "0.04");
   const clientRef = toHex(randomBytes(32));
   const quote = await local.readContract({
     address: compute,
@@ -206,7 +207,7 @@ async function seedInvoice(address, abi, recipient) {
     composite: compute,
     shares,
     mode: 1,
-    expectedPayer: zeroAddress,
+    expectedPayer,
     clientRef,
     expiresAt: (await local.getBlock()).timestamp + 7n * 86400n,
     minimumOut: quote.map((q) => q - q / 100n), // ceil(q * 0.99) in token units
@@ -235,10 +236,10 @@ async function initialize({ abi, bytecode }) {
     await write("anvil_setBalance", account, numberToHex(parseEther("100")));
   }
   if (!shared) await fundPayer(payer);
-  for (const [i, address] of addresses.entries()) {
+  for (const address of addresses) {
     const browser = getAddress(address);
     await write("anvil_setBalance", browser, numberToHex(parseEther("1")));
-    if (!shared || i === 1)
+    if (!shared || browser === sandboxPayer)
       await fundPayer(browser, parseEther(shared ? "0.5" : "0.08"));
   }
   const deployment = await send(
@@ -253,7 +254,12 @@ async function initialize({ abi, bytecode }) {
   assert.ok(address);
   const runtime = await local.getCode({ address });
   assert.ok(runtime && runtime !== "0x", "Settlement code unavailable");
-  const invoiceId = await seedInvoice(address, abi, recipient);
+  const invoiceId = await seedInvoice(
+    address,
+    abi,
+    recipient,
+    sandboxPayer ?? zeroAddress,
+  );
   const deploymentConfig = {
     address: getAddress(address),
     codeHash: keccak256(runtime),
