@@ -1,3 +1,4 @@
+import { useTransactionNotice } from "../TransactionNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import type { Config } from "../network/protocol";
@@ -40,6 +41,28 @@ export function recoveryFeedback(
   return {};
 }
 
+function notifyInvoice(
+  result: Extract<SessionRecovery, { status: "resolved" }>,
+  notify: ReturnType<typeof useTransactionNotice>,
+) {
+  const { outcome, attempt } = result;
+  if (outcome.status === "confirmed") {
+    const number = "#" + outcome.invoiceId;
+    const messages: Record<Action["kind"], string> = {
+      create: "Invoice " + number + " is ready to share.",
+      replace: "Your replacement invoice " + number + " is ready.",
+      approve: "Compute approved. Review the invoice before paying.",
+      cancel: "Invoice " + number + " was cancelled.",
+      pay: "Payment verified for invoice " + number + ".",
+    };
+    notify(messages[attempt.action.kind]);
+  } else if (outcome.status === "reverted")
+    notify(
+      "The transaction reverted. Check your remaining approval.",
+      "attention",
+    );
+}
+
 function useRecovery(
   config: Config,
   account: Address | undefined,
@@ -65,6 +88,7 @@ function useRecovery(
 }
 
 export function useTransactions(config: Config, account?: Address) {
+  const notify = useTransactionNotice();
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; link?: string }>({
@@ -84,11 +108,12 @@ export function useTransactions(config: Config, account?: Address) {
         result,
         location.hash,
       );
+      notifyInvoice(result, notify);
       if (navigate) location.hash = navigate;
       else if (message) setFeedback({ message, link });
       refresh();
     },
-    [config, refresh],
+    [config, refresh, notify],
   );
   const { notice, setNotice } = useRecovery(config, account, lock, onResolve);
   const { attempt, warning } = notice?.scope === scope ? notice : {};

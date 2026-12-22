@@ -1,3 +1,4 @@
+import { useTransactionNotice } from "../TransactionNotice";
 import { useEffect, useState } from "react";
 import type { Account } from "../account";
 import { display } from "../amounts";
@@ -49,6 +50,7 @@ function PurchaseForm({
   account,
   onPurchased,
 }: Props & { account: Account }) {
+  const notify = useTransactionNotice();
   const [budget, setBudget] = useState("100");
 
   const [quote, setQuote] = useState<PurchaseQuote>();
@@ -108,6 +110,7 @@ function PurchaseForm({
       if (!result)
         throw Error("Purchase reverted. Refresh the quote to try again.");
       setTransaction({ receipt: result });
+      notify("You received " + display(result.delivered) + " Compute.");
       onPurchased();
     } catch (e) {
       setQuote(undefined);

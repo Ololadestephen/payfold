@@ -1,3 +1,4 @@
+import { useTransactionNotice } from "../../TransactionNotice";
 import { usePortfolioWallet } from "./WalletContext";
 import { usePortfolioAction } from "./controls/usePortfolioAction";
 import { useEffect, useState, type FormEvent } from "react";
@@ -111,6 +112,7 @@ export function ConversionAction({
   holder: Address;
   block: bigint;
 }) {
+  const notify = useTransactionNotice();
   const [config, setConfig] = useState<Config>();
   const [shares, setShares] = useState("0.04");
   const { account, setAccount } = usePortfolioWallet();
@@ -173,6 +175,16 @@ export function ConversionAction({
     }
     setProgress({ entry: pendingConversion(local, holder), receipt: outcome });
     if (outcome) {
+      if (outcome.status === "reverted")
+        notify("The conversion transaction reverted.", "attention");
+      else
+        notify(
+          outcome.delivered === undefined
+            ? "Your conversion allowance was updated."
+            : "Conversion complete. You received " +
+                display(outcome.delivered, 6) +
+                " USDC.",
+        );
       setState(await conversionState(local, holder));
     }
   }

@@ -1,3 +1,4 @@
+import { useTransactionNotice } from "../../TransactionNotice";
 import { usePortfolioWallet } from "./WalletContext";
 import { usePortfolioAction } from "./controls/usePortfolioAction";
 import { Fragment, useState, type FormEvent } from "react";
@@ -63,6 +64,7 @@ export function RedemptionAction({
   terms?: RedemptionTerms;
 }) {
   const { holder } = snapshot;
+  const notify = useTransactionNotice();
   const [config, setConfig] = useState<Config>();
   const { account, setAccount } = usePortfolioWallet();
   const [dialog, setDialog] = useState<"wallet" | Account>();
@@ -91,6 +93,7 @@ export function RedemptionAction({
     clearRedemption(local, request);
     setAttempt(undefined);
     if (delivery.status === "reverted") throw Error("Redemption reverted.");
+    notify("Your Compute redemption is verified.");
     setReceipt({ request: { ...request, hash }, delivery });
   }
 
