@@ -245,8 +245,12 @@ const questions = [
     "Anyone with the invoice link and access to the same network can check the receipt. The local app checks the contract, payment event and transaction against the chain.",
   ],
   [
+    "Where can I find my transactions?",
+    "Open Activity in the app. Connect a wallet to filter the list to that account. Select a lending transaction or the block number beside an invoice to see its receipt. History covers the current fork session.",
+  ],
+  [
     "Can I send real funds here?",
-    `Payfold runs on an isolated fork of Elysium. Your wallet signs transactions on chain ${LOCAL_CHAIN_ID} using test balances. Both parties need access to the same fork.`,
+    `No. Payfold runs on an isolated fork of Elysium. Your wallet signs transactions on chain ${LOCAL_CHAIN_ID} using test balances. Both parties need access to the same fork.`,
   ],
 ];
 

@@ -233,3 +233,14 @@
     margin-top: var(--s5);
   }
 }
+.lendingIntro {
+  margin-top: var(--s7);
+  padding-top: var(--s7);
+  border-top: 1px solid var(--control);
+}
+.lendingIntro h3:first-child {
+  margin-top: 0;
+}
+.lendingIntro h3 a {
+  font-size: inherit;
+}

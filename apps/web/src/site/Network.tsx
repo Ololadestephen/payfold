@@ -40,13 +40,14 @@ function useBasket() {
 }
 
 function Snapshot({
+  state,
+  recheck,
   network = false,
   tolerance,
-}: {
+}: ReturnType<typeof useBasket> & {
   network?: boolean;
   tolerance?: bigint;
 }) {
-  const { state, recheck } = useBasket();
   return (
     <div className="payout" aria-live="polite">
       {!state ? (
@@ -118,6 +119,11 @@ function Snapshot({
 }
 
 export function Basket() {
+  const basket = useBasket();
+  const lending =
+    basket.state &&
+    basket.state !== "failed" &&
+    basket.state.config.lendingOracle;
   const [tolerance, setTolerance] = useState<bigint>();
   return (
     <section className="choiceArea">
@@ -147,13 +153,50 @@ export function Basket() {
             ))}
           </div>
         </div>
-        <Snapshot tolerance={tolerance} />
+        <Snapshot {...basket} tolerance={tolerance} />
       </div>
+      {lending && (
+        <div className="wrap split lendingIntro">
+          <div>
+            <h2>
+              After <em>payday</em>
+            </h2>
+            <p>
+              Explore the local lending market with test funds. The simulation
+              uses a fixed Compute price and simulated USDC liquidity.
+            </p>
+            <a className="textLink" href="#/activity">
+              View transaction history
+            </a>
+          </div>
+          <div>
+            <h3>
+              <a className="textLink" href="#/borrow">
+                Borrow USDC
+              </a>
+            </h3>
+            <p>
+              Deposit Compute as collateral. Interest increases your debt, and
+              your collateral can be liquidated.
+            </p>
+            <h3>
+              <a className="textLink" href="#/earn">
+                Earn on USDC
+              </a>
+            </h3>
+            <p>
+              Supply USDC to earn variable interest. Withdrawals depend on
+              available liquidity, and unpaid loans can reduce your balance.
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
 export function Network() {
+  const basket = useBasket();
   return (
     <article className="reading">
       <h1>
@@ -164,12 +207,13 @@ export function Network() {
         signatures create transactions here using test funds. Both parties need
         access to the same session.
       </p>
-      <Snapshot network />
+      <Snapshot {...basket} network />
       <h2>Signing with a browser wallet</h2>
       <p>
         Use a test account with HYPE for gas. Add the local network to your
         wallet with the RPC and chain ID above. The payer also needs Compute.
-        Choose Browser wallet on the invoice to sign with your extension.
+        Select <strong>Connect wallet</strong> and choose your browser
+        extension.
       </p>
       <p>
         The app checks the network and the deployment block before connecting.

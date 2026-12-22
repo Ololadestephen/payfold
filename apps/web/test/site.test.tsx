@@ -279,3 +279,19 @@ it("explains payment safeguards and sends teams to the working review tool", () 
   expect(screen.getByText(/entire payment reverts/)).toBeTruthy();
   expect(screen.getByText(/verify the receipt without a wallet/)).toBeTruthy();
 });
+
+it("shows lending links only while a verified local session has a market", async () => {
+  rpc.loadConfig.mockResolvedValueOnce({
+    ...config,
+    lendingOracle: config.address,
+  });
+  render(<Basket />);
+  const link = await screen.findByRole("link", { name: "Borrow USDC" });
+  expect(link.getAttribute("href")).toBe("#/borrow");
+  expect(
+    screen.getByRole("link", { name: "Earn on USDC" }).getAttribute("href"),
+  ).toBe("#/earn");
+  fireEvent.click(screen.getByRole("button", { name: "Refresh estimate" }));
+  await screen.findByText("Local block 123");
+  expect(screen.queryByRole("link", { name: "Borrow USDC" })).toBeNull();
+});
