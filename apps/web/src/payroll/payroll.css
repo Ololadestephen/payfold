@@ -1,0 +1,45 @@
+.payrollForm,
+.payrollForm form,
+.payrollForm label,
+.paymentOptions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.payrollForm form {
+  margin: 0;
+}
+.payrollForm label {
+  gap: var(--s2);
+}
+.payrollForm input {
+  min-width: 0;
+  width: 100%;
+}
+.payrollForm [role="alert"] {
+  color: var(--danger);
+}
+.payrollForm .textLink {
+  justify-self: start;
+}
+.paymentOptions {
+  margin-block: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: var(--inset);
+  border-radius: var(--panel);
+}
+.paymentOptions summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.paymentOptions[open] > summary {
+  margin-bottom: var(--s3);
+}
+.paymentOptions .choice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--accent);
+}

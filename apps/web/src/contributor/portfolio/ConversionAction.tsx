@@ -1,3 +1,4 @@
+import { TransferForm } from "../../payroll/TransferForm";
 import { useTransactionNotice } from "../../TransactionNotice";
 import { usePortfolioWallet } from "./WalletContext";
 import { usePortfolioAction } from "./controls/usePortfolioAction";
@@ -237,9 +238,9 @@ export function ConversionAction({
     >
       <h2 id="local-conversion-heading">Convert to USDC on the local fork</h2>
       <p>
-        Use a funded disposable browser wallet. With no existing allowances,
-        you’ll sign twice for approvals and once for the swap. Only the swap
-        converts your Compute.
+        Keep your Compute by leaving it in your wallet, or convert it to USDC.
+        With no existing allowances, you’ll sign twice for approvals and once
+        for the swap. Only the swap converts your Compute.
       </p>
       {state && (
         <dl className="connection">
@@ -293,6 +294,16 @@ export function ConversionAction({
                   value={shares}
                   onChange={(event) => setShares(event.target.value)}
                 />
+                {state && state.balance > 0n && (
+                  <button
+                    type="button"
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => setShares(display(state.balance))}
+                  >
+                    Use all Compute
+                  </button>
+                )}
                 <button className="action" disabled={busy}>
                   Review next conversion step
                 </button>
@@ -420,6 +431,23 @@ export function ConversionAction({
             full
             value={receipt.hash}
             label="verified conversion transaction hash"
+          />
+        </div>
+      )}
+      {signer && config.lendingOracle && (
+        <div className="paymentOptions">
+          <h2>Send USDC</h2>
+          <p>
+            Send the swap proceeds or an amount from your existing balance to an
+            Elysium wallet. This is a separate transfer on the local fork.
+          </p>
+          <TransferForm
+            key={receipt?.hash}
+            currency="USDC"
+            config={config}
+            initial={
+              receipt?.delivered ? display(receipt.delivered, 6) : undefined
+            }
           />
         </div>
       )}

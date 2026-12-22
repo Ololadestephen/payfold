@@ -1,7 +1,8 @@
+import { TransferForm } from "../payroll/TransferForm";
 import { TeamDirectory } from "./directory/TeamDirectory";
 import { useEffect, useState, type FormEvent } from "react";
 import { invoiceHashFromUrl, routeFor } from "../links";
-import { loadConfig, type Config } from "../network/local";
+import { SANDBOX, loadConfig, type Config } from "../network/local";
 import {
   invoiceLimit,
   reviewInvoices,
@@ -231,6 +232,16 @@ export function TeamReview() {
       </p>
       {config ? (
         <>
+          {!SANDBOX && config.lendingOracle && (
+            <details className="paymentOptions">
+              <summary>Pay a wallet</summary>
+              <p>
+                Send Compute to any personal Elysium address. No Payfold account
+                or invoice required.
+              </p>
+              <TransferForm currency="Compute" config={config} />
+            </details>
+          )}
           <TeamDirectory config={config} />
           <ReviewList config={config} />
         </>

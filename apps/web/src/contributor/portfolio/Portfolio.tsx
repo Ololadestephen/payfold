@@ -185,18 +185,19 @@ export function Portfolio({
       {current?.data && (
         <>
           <Holdings data={current.data} />
+          {!SANDBOX && (
+            <ConversionAction
+              key={current.data.holder}
+              holder={current.data.holder}
+              block={current.data.block}
+            />
+          )}
           {!SANDBOX && <RedemptionAction snapshot={current.data} />}
           {current.data.shares > 0n && (
             <>
               <RedemptionPreview snapshot={current.data} />
               <ConversionPreview balance={current.data.shares} />
             </>
-          )}
-          {!SANDBOX && (
-            <ConversionAction
-              holder={current.data.holder}
-              block={current.data.block}
-            />
           )}
           {SANDBOX && (
             <p className="hint">

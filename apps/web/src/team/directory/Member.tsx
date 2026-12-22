@@ -1,3 +1,5 @@
+import { TransferForm } from "../../payroll/TransferForm";
+import { portfolioLink } from "../../contributor/portfolio/routes";
 import { useEffect, useState } from "react";
 import type { Config } from "../../network/local";
 import { invoiceLink } from "../../links";
@@ -61,6 +63,27 @@ export function Member({ row, config, manage }: Props) {
       {row.state === "Accepted" && (
         <>
           <p>Receiving wallet · {row.recipient}</p>
+          {config.lendingOracle &&
+            row.recipient &&
+            (manage ? (
+              <details className="paymentOptions">
+                <summary>Pay team member</summary>
+                <p>
+                  Direct payment leaves any open invoice unpaid. Check Activity
+                  before paying again.
+                </p>
+                <TransferForm
+                  config={config}
+                  currency="Compute"
+                  destination={row.recipient}
+                  initial={row.shares}
+                />
+              </details>
+            ) : (
+              <a className="textLink" href={portfolioLink(row.recipient)}>
+                Keep shares or cash out
+              </a>
+            ))}
           <InvoiceStatus key={row.id} {...{ row, config, manage }} />
           {manage &&
             (editing ? (
