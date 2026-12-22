@@ -1,4 +1,3 @@
-import { returningFromGoogle } from "./auth/access";
 import { TransactionNotices } from "./TransactionNotice";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { MarketPrice } from "./MarketPrice";
@@ -17,10 +16,7 @@ function subscribeToRoute(change: () => void) {
 }
 
 function RoutedPage() {
-  const hash = useSyncExternalStore(
-    subscribeToRoute,
-    () => location.hash || (returningFromGoogle() ? "#/dashboard" : ""),
-  );
+  const hash = useSyncExternalStore(subscribeToRoute, () => location.hash);
   if (location.pathname === "/" && hash.startsWith("#/transaction/")) {
     return (
       <Suspense fallback={<p role="status">Opening transaction…</p>}>

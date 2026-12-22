@@ -84,6 +84,8 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
         isPrivyClient(w.walletClientType) &&
         isAddressEqual(w.address as typeof address, address),
     );
+  const unexpectedWallet =
+    !address && wallets.some((w) => isPrivyClient(w.walletClientType));
   const sessionId =
     ready && authenticated && user && wallet && walletsReady
       ? user.id + ":" + address
@@ -216,7 +218,10 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
     );
   }
   if (busy) return <p role="status">Waiting for Privy…</p>;
-  const problem = binding?.problem;
+  const problem =
+    binding?.problem ||
+    (unexpectedWallet &&
+      "Your embedded wallet hasn’t synced with this account. Reconnect before continuing.");
   return (
     <Modal
       title={address ? "Your embedded wallet" : "Set up a wallet"}
@@ -230,8 +235,12 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
           <p>Receiving address on {NETWORK_NAME}</p>
           <CopyValue full value={address} label="receiving address" />
           <p>
-            Recovery · {binding.recovery || "Check your Privy account settings"}
-            . Return with the same sign-in method.
+            {binding.recovery === "privy"
+              ? "Privy handles recovery."
+              : binding.recovery === "user-passcode"
+                ? "Recovery uses your wallet password."
+                : "Check your recovery method in Privy."}{" "}
+            Return with the same sign-in method.
           </p>
           <p>
             Test funds only. You’ll need test HYPE for gas. Review each

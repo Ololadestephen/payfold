@@ -15,10 +15,10 @@ export type AccessProps = {
   close: () => void;
 };
 
-export function returningFromGoogle() {
+export function returningFromGoogle(id = appId) {
   const params = new URLSearchParams(location.search);
   return (
-    !!appId &&
+    !!id &&
     params.has("privy_oauth_state") &&
     params.get("privy_oauth_provider") === "google"
   );

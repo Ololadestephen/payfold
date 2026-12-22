@@ -1,3 +1,4 @@
+import development from "../network/development.json";
 import { useEffect, useState } from "react";
 import { Mail, LogIn } from "lucide-react";
 import { appId, type LoginMethod } from "./access";
@@ -8,7 +9,7 @@ type Methods = { email: boolean; google: boolean; merge: boolean };
 // Overriding loginMethods in Privy's modal can display a disabled method.
 async function availableMethods(signal: AbortSignal): Promise<Methods> {
   const result = await fetch(
-    "https://auth.privy.io/api/v1/apps/" + encodeURIComponent(appId),
+    development.privyApps + encodeURIComponent(appId),
     {
       headers: { "privy-app-id": appId },
       credentials: "omit",

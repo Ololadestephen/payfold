@@ -1,4 +1,5 @@
 {
+  "privyApps": "https://auth.privy.io/api/v1/apps/",
   "localRpc": "http://127.0.0.1:8547",
   "sandbox": {
     "chainId": 420031337,

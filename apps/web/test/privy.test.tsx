@@ -169,3 +169,31 @@ it("offers only enabled methods and preserves a wallet fallback during outages",
   render(methods);
   await screen.findByText(/still use an existing wallet/);
 });
+
+it("requires an app and a Google callback before resuming sign-in", async () => {
+  const { returningFromGoogle } = await import("../src/auth/access");
+  const original = location.href;
+  try {
+    history.replaceState(
+      null,
+      "",
+      "/?privy_oauth_state=sample&privy_oauth_provider=google",
+    );
+    expect(returningFromGoogle("test")).toBe(true);
+    expect(returningFromGoogle("")).toBe(false);
+    history.replaceState(null, "", "/?privy_oauth_state=sample");
+    expect(returningFromGoogle("test")).toBe(false);
+  } finally {
+    history.replaceState(null, "", original);
+  }
+});
+it("blocks duplicate wallet creation while the identity and wallet lists disagree", () => {
+  sdk.usePrivy.mockReturnValue({
+    ...auth,
+    user: { id: "test-user", linkedAccounts: [] },
+  });
+  sdk.useWallets.mockReturnValue({ ready: true, wallets: [linked] });
+  render(<PrivyAccess {...props} />);
+  expect(screen.getByRole("alert").textContent).toMatch(/synced/);
+  expect(screen.queryByText("Create embedded wallet")).toBeNull();
+});

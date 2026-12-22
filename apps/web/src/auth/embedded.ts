@@ -52,13 +52,9 @@ type Session = {
   send: (tx: Transaction) => Promise<Hex>;
 };
 
-export async function embeddedAccount({
-  provider,
-  address,
-  config,
-  current,
-  send,
-}: Session): Promise<Account> {
+type ProviderInput = { method: string; params?: readonly unknown[] };
+export async function embeddedAccount(session: Session): Promise<Account> {
+  const { provider, address, config, current, send } = session;
   const checkSession = () => {
     if (!current())
       throw Object.assign(Error("Sign in again to reconnect your wallet."), {
@@ -88,10 +84,7 @@ export async function embeddedAccount({
   }
   await verify();
   // Keep all signing behind Privy's confirmation UI. Never forward a raw signing request.
-  async function request(input: {
-    method: string;
-    params?: readonly unknown[];
-  }) {
+  async function request(input: ProviderInput) {
     checkSession();
     if (input.method === "eth_sendTransaction") {
       const tx = input.params?.[0] as Transaction | undefined;
