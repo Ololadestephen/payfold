@@ -55,6 +55,16 @@ export function lendingCall(tx: Call, oracle: Address) {
     }
     if (!isAddressEqual(tx.to, compute) && !isAddressEqual(tx.to, usdc)) return;
     const call = decodeFunctionData({ abi: erc20Abi, data: tx.input });
+    if (call.functionName === "transfer") {
+      const [recipient, value] = call.args;
+      return {
+        category: "Transfers" as const,
+        action: "Send " + (isAddressEqual(tx.to, compute) ? "Compute" : "USDC"),
+        token: tx.to,
+        recipient,
+        value,
+      };
+    }
     if (call.functionName !== "approve" || !isAddressEqual(call.args[0], core))
       return;
     const value = call.args[1];
@@ -92,6 +102,13 @@ export function settledAmount(
   const events = parseEventLogs({ abi: erc20Abi, logs: receipt.logs });
   const matches = events.filter((event) => {
     if (!isAddressEqual(operation.token, event.address)) return false;
+    if (operation.category === "Transfers")
+      return (
+        event.eventName === "Transfer" &&
+        isAddressEqual(event.args.from, owner) &&
+        isAddressEqual(event.args.to, operation.recipient) &&
+        event.args.value === operation.value
+      );
     if (operation.category === "Approvals")
       return (
         event.eventName === "Approval" &&
@@ -127,9 +144,14 @@ async function blockEntries(
   });
   const entries: LendingEntry[] = [];
   for (const tx of block.transactions) {
-    if (wallet && !isAddressEqual(tx.from, wallet)) continue;
     const op = lendingCall(tx, oracle);
     if (!op) continue;
+    const incoming = wallet && !isAddressEqual(tx.from, wallet);
+    if (
+      incoming &&
+      (op.category !== "Transfers" || !isAddressEqual(op.recipient, wallet))
+    )
+      continue;
     const receipt = await client.getTransactionReceipt({ hash: tx.hash });
     requireCheck(
       receipt.transactionHash === tx.hash &&
@@ -141,12 +163,13 @@ async function blockEntries(
         isAddressEqual(receipt.to, tx.to),
       "Lending receipt changed.",
     );
+    if (incoming && receipt.status === "reverted") continue;
     entries.push({
       hash: tx.hash,
       owner: tx.from,
       block: blockNumber,
       index: receipt.transactionIndex,
-      action: op.action,
+      action: incoming ? op.action.replace("Send ", "Receive ") : op.action,
       category: op.category,
       amount: settledAmount(op, receipt),
       reverted: receipt.status === "reverted",

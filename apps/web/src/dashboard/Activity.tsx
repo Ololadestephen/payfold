@@ -9,7 +9,14 @@ import { lendingHistory } from "../lending/history";
 import { invoiceHistory } from "./loadLedger";
 
 type Props = { config: Config; wallet?: Address };
-const filters = ["All", "Borrow", "Earn", "Approvals", "Invoices"] as const;
+const filters = [
+  "All",
+  "Borrow",
+  "Earn",
+  "Approvals",
+  "Transfers",
+  "Invoices",
+] as const;
 type Filter = (typeof filters)[number];
 const pageSize = 20;
 async function history(config: Config, wallet?: Address) {
@@ -165,7 +172,8 @@ export function Activity({ config, wallet }: Props) {
         <>
           {result.loanError && (
             <p role="alert">
-              Borrow and Earn history is unavailable. Refresh to try again.
+              Borrow, Earn and transfer history is unavailable. Refresh to try
+              again.
             </p>
           )}
           {result.invoiceError && (

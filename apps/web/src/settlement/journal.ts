@@ -37,6 +37,9 @@ export function purchaseKey(config: Config, account: Address) {
   return "purchase:" + attemptKey(config, account);
 }
 
+export function transferKey(config: Config, account: Address) {
+  return "transfer:" + attemptKey(config, account);
+}
 export function conversionKey(config: Config, account: Address) {
   return "conversion:" + attemptKey(config, account);
 }
@@ -151,6 +154,8 @@ export function clearAttempt(config: Config, attempt: Attempt) {
 
 // One active request per signer and deployment, across all wallet flows.
 export function requireIdleWallet(config: Config, account: Address) {
+  if (localStorage.getItem(transferKey(config, account)) !== null)
+    throw Error("Check your pending transfer on Team or Portfolio first.");
   if (localStorage.getItem(purchaseKey(config, account)) !== null)
     throw Error("Check your pending purchase in Team first.");
   if (localStorage.getItem(conversionKey(config, account)) !== null)
