@@ -103,6 +103,8 @@ async function audit() {
 }
 try {
   await page.goto("http://127.0.0.1:5173/#/borrow");
+  await page.getByText("Variable market rate").waitFor();
+  assert.equal(await page.getByText("Outstanding debt").count(), 0);
   await switchTo("recipient");
   await enter("1");
   await page.keyboard.press("Tab");
@@ -138,6 +140,8 @@ try {
   await page.setViewportSize({ width: 360, height: 820 });
   await page.goto("http://127.0.0.1:5173/#/earn");
   await page.reload();
+  await page.getByText("Variable market rate").waitFor();
+  assert.equal(await page.getByText("Your supply").count(), 0);
   await switchTo("payer");
   await enter("10");
   await page.keyboard.press("Tab");

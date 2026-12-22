@@ -39,22 +39,42 @@ type Props = {
 const dollars = (n: bigint) => display(n, 6) + " USDC";
 const ratio = (a: bigint, b: bigint) =>
   b ? percent((a * 10n ** 18n) / b) : "0%";
-function Market({ s, borrow }: { s: Snapshot; borrow: boolean }) {
+function Market({
+  s,
+  borrow,
+  connected,
+}: {
+  s: Snapshot;
+  borrow: boolean;
+  connected: boolean;
+}) {
+  const label = borrow ? "Borrow APR" : "Supply APR";
+  const apr = percent(borrow ? s.apr : s.supplyApr);
   const utilization = ratio(s.borrowed, s.total);
   return (
     <section className="loanMarket">
       <div className="loanHero">
-        <span>{borrow ? "Outstanding debt" : "Your supply"}</span>
-        <h2>
-          {display(borrow ? s.debt : s.supply, 6)} <small>USDC</small>
-        </h2>
-        <div className="loanPair">
-          <span>{borrow ? "Borrow APR" : "Supply APR"}</span>
-          <strong>{percent(borrow ? s.apr : s.supplyApr)}</strong>
-        </div>
+        {connected ? (
+          <>
+            <span>{borrow ? "Outstanding debt" : "Your supply"}</span>
+            <h2>
+              {display(borrow ? s.debt : s.supply, 6)} <small>USDC</small>
+            </h2>
+            <div className="loanPair">
+              <span>{label}</span>
+              <strong>{apr}</strong>
+            </div>
+          </>
+        ) : (
+          <>
+            <span>{label}</span>
+            <h2>{apr}</h2>
+            <span>Variable market rate</span>
+          </>
+        )}
       </div>
       <dl>
-        {(borrow
+        {(borrow && connected
           ? [
               ["Collateral", display(s.collateral) + " Compute"],
               ["Liquidation threshold", dollars(s.limit)],
@@ -143,7 +163,9 @@ export function Lending({ view, config, account }: Props) {
   const [action, select] = useState<Action>(actions[view][0]);
   const [text, setText] = useState("");
   const [s, setState] = useState<Snapshot>();
-  const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const busy = refreshing || submitting;
   const [error, setError] = useState("");
   const [revision, refresh] = useState(0);
   const owner = account?.address ?? zeroAddress;
@@ -162,7 +184,7 @@ export function Lending({ view, config, account }: Props) {
     if (!config.lendingOracle) return;
     let active = true;
     async function load() {
-      setBusy(true);
+      setRefreshing(true);
       setError("");
       try {
         const hash =
@@ -179,7 +201,7 @@ export function Lending({ view, config, account }: Props) {
           reportError(e);
         }
       } finally {
-        if (active) setBusy(false);
+        if (active) setRefreshing(false);
       }
     }
     void load();
@@ -213,7 +235,7 @@ export function Lending({ view, config, account }: Props) {
   const approved = s ? allowance(s, action) : 0n;
   async function advance() {
     if (!account || busy) return;
-    setBusy(true);
+    setSubmitting(true);
     setError("");
     try {
       setState(await advanceDay(config, account));
@@ -222,12 +244,12 @@ export function Lending({ view, config, account }: Props) {
     } catch (e) {
       reportError(e);
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   }
   async function send(step: Step) {
     if (!account || !s || busy) return;
-    setBusy(true);
+    setSubmitting(true);
     setError("");
     try {
       const hash = await submit(config, account, action, n, step, s);
@@ -253,7 +275,7 @@ export function Lending({ view, config, account }: Props) {
     } catch (e) {
       reportError(e);
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   }
   return (
@@ -274,11 +296,11 @@ export function Lending({ view, config, account }: Props) {
         Test funds only
       </p>
       {error && <p role="alert">{error}</p>}
-      {s && busy && <p role="status">Checking your transaction…</p>}
-      {!s && busy && <p role="status">Checking the lending market…</p>}
+      {s && submitting && <p role="status">Checking your transaction…</p>}
+      {refreshing && <p role="status">Checking the lending market…</p>}
       {s && (
         <div className="loanGrid">
-          <Market s={s} borrow={borrow} />
+          <Market s={s} borrow={borrow} connected={!!account} />
           <section className="loanForm">
             <div className="loanTabs" hidden={!account}>
               {actions[view].map((a) => (
@@ -327,6 +349,9 @@ export function Lending({ view, config, account }: Props) {
                     placeholder="0.00"
                     value={text}
                     aria-invalid={!!issue}
+                    aria-describedby={
+                      issue ? "loanAvailable loanError" : "loanAvailable"
+                    }
                     onChange={(e) => {
                       setText(e.target.value);
                     }}
@@ -340,12 +365,14 @@ export function Lending({ view, config, account }: Props) {
                     Max
                   </button>
                 </div>
-                <p>
+                <p id="loanAvailable">
                   Available to {action.toLowerCase()} · {display(max, decimals)}{" "}
                   {unit}
                 </p>
                 {issue ? (
-                  <p role="alert">{issue}</p>
+                  <p id="loanError" role="alert">
+                    {issue}
+                  </p>
                 ) : n > 0n ? (
                   <>
                     <p>{preview(action, s, n)}</p>
