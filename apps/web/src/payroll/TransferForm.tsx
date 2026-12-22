@@ -1,3 +1,4 @@
+import type { Account } from "../account";
 import { useEffect, useState } from "react";
 import { type Address } from "viem";
 import { display } from "../amounts";
@@ -40,7 +41,6 @@ export function TransferForm(props: Props) {
   );
 }
 
-import type { Account } from "../account";
 function Payment({
   config,
   currency,
@@ -57,30 +57,28 @@ function Payment({
   const [pending, setPending] = useState<ReturnType<typeof pendingTransfer>>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [hash, setHash] = useState("");
-  const [revision, reload] = useState(0);
+
   const notify = useTransactionNotice();
   const format = (value: bigint) => display(value, decimals[currency]);
   useEffect(() => {
     let active = true;
-    try {
-      setPending(pendingTransfer(config, from));
-    } catch {
-      setError("Check your saved transfer in wallet activity.");
-    }
-    walletFunds(config, from, currency).then(
-      ({ balance }) => {
-        if (active) setBalance(balance);
-      },
-      () => {
+    async function refresh() {
+      try {
+        setPending(pendingTransfer(config, from));
+        const funds = await walletFunds(config, from, currency);
+        if (active) setBalance(funds.balance);
+      } catch {
         if (active)
-          setError("Couldn’t read your balance. Check the local fork.");
-      },
-    );
+          setError("Check your fork and saved wallet activity before sending.");
+      }
+    }
+    void refresh();
+    window.addEventListener("payfold:transfer", refresh);
     return () => {
       active = false;
+      window.removeEventListener("payfold:transfer", refresh);
     };
-  }, [config, from, currency, revision]);
+  }, [config, from, currency]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -92,13 +90,13 @@ function Payment({
       notify(message, "attention");
     } finally {
       setBusy(false);
-      reload((n) => n + 1);
+      window.dispatchEvent(new Event("payfold:transfer"));
     }
   }
   async function verify(supplied?: string) {
     const result = await verifyTransfer(config, from, supplied);
     setPending(undefined);
-    setHash("");
+
     if (result.status === "reverted") {
       notify(
         "Transfer reverted. No payment was made.",
@@ -139,6 +137,9 @@ function Payment({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            const hash = String(
+              new FormData(e.currentTarget).get("hash") ?? "",
+            );
             void run(() => verify(hash));
           }}
         >
@@ -149,11 +150,7 @@ function Payment({
           {!pending.hash && (
             <label>
               Transaction hash from your wallet
-              <input
-                required
-                value={hash}
-                onChange={(e) => setHash(e.target.value)}
-              />
+              <input required name="hash" />
             </label>
           )}
           <button className="outline" disabled={busy}>

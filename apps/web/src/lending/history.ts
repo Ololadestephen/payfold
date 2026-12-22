@@ -93,22 +93,37 @@ export type LendingEntry = Pick<Operation, "action" | "category"> & {
   timestamp: bigint;
 };
 
+function directAmount(
+  operation: Extract<Operation, { category: "Transfers" }>,
+  receipt: TransactionReceipt,
+) {
+  const records = parseEventLogs({
+    abi: erc20Abi,
+    eventName: "Transfer",
+    logs: receipt.logs,
+  });
+  const matches = records.filter(
+    ({ address, args }) =>
+      isAddressEqual(address, operation.token) &&
+      isAddressEqual(args.from, receipt.from) &&
+      isAddressEqual(args.to, operation.recipient) &&
+      args.value === operation.value,
+  );
+  requireCheck(matches.length === 1, "Expected one matching transfer event.");
+  return formattedAmount(operation.token, operation.value);
+}
 export function settledAmount(
   operation: Operation,
   receipt: TransactionReceipt,
 ) {
   if (receipt.status === "reverted") return;
+  if (operation.category === "Transfers") {
+    return directAmount(operation, receipt);
+  }
   const owner = receipt.from;
   const events = parseEventLogs({ abi: erc20Abi, logs: receipt.logs });
   const matches = events.filter((event) => {
     if (!isAddressEqual(operation.token, event.address)) return false;
-    if (operation.category === "Transfers")
-      return (
-        event.eventName === "Transfer" &&
-        isAddressEqual(event.args.from, owner) &&
-        isAddressEqual(event.args.to, operation.recipient) &&
-        event.args.value === operation.value
-      );
     if (operation.category === "Approvals")
       return (
         event.eventName === "Approval" &&
@@ -126,13 +141,21 @@ export function settledAmount(
     matches.length === 1,
     "Expected one matching lending token event.",
   );
-  const shares = isAddressEqual(operation.token, compute);
-  return (
-    display(matches[0].args.value, shares ? 18 : 6) +
-    (shares ? " Compute" : " USDC")
-  );
+  return formattedAmount(operation.token, matches[0].args.value);
+}
+function formattedAmount(token: Address, value: bigint) {
+  return isAddressEqual(token, compute)
+    ? display(value) + " Compute"
+    : display(value, 6) + " USDC";
 }
 
+function relevant(op: Operation, wallet: Address | undefined, from: Address) {
+  return (
+    !wallet ||
+    isAddressEqual(from, wallet) ||
+    (op.category === "Transfers" && isAddressEqual(op.recipient, wallet))
+  );
+}
 async function blockEntries(
   blockNumber: bigint,
   oracle: Address,
@@ -145,13 +168,8 @@ async function blockEntries(
   const entries: LendingEntry[] = [];
   for (const tx of block.transactions) {
     const op = lendingCall(tx, oracle);
-    if (!op) continue;
+    if (!op || !relevant(op, wallet, tx.from)) continue;
     const incoming = wallet && !isAddressEqual(tx.from, wallet);
-    if (
-      incoming &&
-      (op.category !== "Transfers" || !isAddressEqual(op.recipient, wallet))
-    )
-      continue;
     const receipt = await client.getTransactionReceipt({ hash: tx.hash });
     requireCheck(
       receipt.transactionHash === tx.hash &&

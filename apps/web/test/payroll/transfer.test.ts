@@ -69,3 +69,12 @@ it.each(["Compute", "USDC"] as const)(
     expect(() => settledAmount(op, { ...receipt, logs: [] })).toThrow();
   },
 );
+
+it("keeps malformed saved transfers blocked without submitting another request", async () => {
+  const { pendingTransfer } = await import("../../src/payroll/transfer");
+  for (const raw of ["{", "null", '{"order":{}}']) {
+    localStorage.setItem(transferKey(config, from), raw);
+    expect(() => pendingTransfer(config, from)).toThrow(/unreadable/);
+    expect(() => requireIdleWallet(config, from)).toThrow(/pending transfer/);
+  }
+});

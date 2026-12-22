@@ -25,6 +25,7 @@ import {
   requireIdleWallet,
 } from "../settlement/journal";
 
+const walletDeclined = 4001;
 export type Currency = "Compute" | "USDC";
 export const tokenFor = { Compute: compute, USDC: usdc } as const;
 export const decimals = { Compute: 18, USDC: 6 };
@@ -140,8 +141,25 @@ export function pendingTransfer(
 ): Saved | undefined {
   const raw = localStorage.getItem(transferKey(config, from));
   if (!raw) return;
-  const data: Saved = JSON.parse(raw);
+  try {
+    const data: Saved = JSON.parse(raw);
+    return decodeSaved(data, config, from);
+  } catch {
+    throw Error(
+      "The saved transfer is unreadable. Check your wallet activity before sending again.",
+    );
+  }
+}
+function decodeSaved(data: Saved, config: Config, from: Address): Saved {
   const { order } = data;
+  requireCheck(
+    typeof data.block === "string" &&
+      /^\d{1,20}$/.test(data.block) &&
+      data.nonce >= 0 &&
+      typeof order.value === "string" &&
+      isAddress(order.from),
+    "Invalid saved transfer.",
+  );
   requireCheck(
     (order.currency === "Compute" || order.currency === "USDC") &&
       isAddressEqual(from, order.from) &&
@@ -150,7 +168,8 @@ export function pendingTransfer(
       isHash(data.anchor) &&
       BigInt(data.block) >= BigInt(config.deploymentBlock) &&
       Number.isSafeInteger(data.nonce) &&
-      (!data.hash || isHash(data.hash)),
+      (data.hash === undefined ||
+        (isHash(data.hash) && data.hash !== zeroHash)),
     "Check your earlier payment in wallet activity.",
   );
   return data;
@@ -197,7 +216,12 @@ export async function submitTransfer(
         ],
       });
     } catch (e) {
-      if (e && typeof e === "object" && "code" in e && e.code === 4001) {
+      if (
+        e &&
+        typeof e === "object" &&
+        "code" in e &&
+        e.code === walletDeclined
+      ) {
         localStorage.removeItem(key);
         throw Error("You canceled the transfer.");
       }
@@ -219,11 +243,7 @@ export async function submitTransfer(
     },
   );
 }
-export async function verifyTransfer(
-  config: Config,
-  from: Address,
-  supplied?: string,
-) {
+function verificationInput(config: Config, from: Address, supplied?: string) {
   const saved = pendingTransfer(config, from);
   const hash = saved?.hash ?? supplied?.trim();
   requireCheck(
@@ -235,6 +255,15 @@ export async function verifyTransfer(
       !SANDBOX,
     "Enter the transfer hash from wallet activity.",
   );
+  return { saved, hash, oracle: config.lendingOracle };
+}
+export async function verifyTransfer(
+  config: Config,
+  from: Address,
+  supplied?: string,
+) {
+  const { saved, hash, oracle } = verificationInput(config, from, supplied);
+
   const order = { ...saved.order, value: BigInt(saved.order.value) };
   const expected = call(order);
   const receipt = await client.waitForTransactionReceipt({
@@ -246,7 +275,7 @@ export async function verifyTransfer(
     client.getTransaction({ hash }),
     client.getBlock({ blockNumber: receipt.blockNumber }),
     client.getBlock({ blockNumber: BigInt(saved.block) }),
-    verifyFork(config, config.lendingOracle, receipt.blockNumber),
+    verifyFork(config, oracle, receipt.blockNumber),
   ]);
   requireCheck(
     start.hash === saved.anchor &&

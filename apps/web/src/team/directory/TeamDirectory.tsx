@@ -29,7 +29,7 @@ function DirectoryPanel({
   direct: boolean;
   config: Config;
 }) {
-  const [linkOnly, setLinkOnly] = useState(false);
+  const [delivery, setDelivery] = useState("email");
   const scope = config.deploymentBlockHash;
   const { request, invite } = useMemo(
     () => teamApi(account, scope),
@@ -40,7 +40,7 @@ function DirectoryPanel({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState("");
-  const sendsMail = !!list?.live && !(direct && linkOnly);
+  const sendsMail = !!list?.live && !(direct && delivery === "link");
   async function refresh() {
     setList(await request("list"));
   }
@@ -84,7 +84,7 @@ function DirectoryPanel({
                     ? {
                         ...fields,
                         purpose: "direct",
-                        delivery: linkOnly ? "link" : "email",
+                        delivery,
                       }
                     : fields,
                   sendsMail,
@@ -121,8 +121,8 @@ function DirectoryPanel({
               <label>
                 Delivery
                 <select
-                  value={linkOnly ? "link" : "email"}
-                  onChange={(e) => setLinkOnly(e.target.value === "link")}
+                  value={delivery}
+                  onChange={(e) => setDelivery(e.target.value)}
                 >
                   <option value="email">Send email</option>
                   <option value="link">Private link only</option>
