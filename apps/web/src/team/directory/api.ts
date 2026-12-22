@@ -2,6 +2,7 @@ import { amount, display } from "../../amounts";
 import type { Address, Hex } from "viem";
 import type { Account } from "../../account";
 
+type TeamAccount = Pick<Account, "address" | "team">;
 export type Invitation = {
   id: string;
   purpose?: "direct";
@@ -52,7 +53,7 @@ type Result = {
 };
 export class TeamFailure extends Error {}
 async function post<A extends keyof Result>(
-  account: Account,
+  account: TeamAccount,
   scope: Hex,
   action: A,
   fields?: Record<string, string>,
@@ -84,7 +85,7 @@ async function post<A extends keyof Result>(
   return result;
 }
 async function signDraft(
-  account: Account,
+  account: TeamAccount,
   scope: Hex,
   fields: Record<string, string>,
   live: boolean,
@@ -135,7 +136,7 @@ async function signDraft(
     return { invitation, mail: invitation.mail };
   }
 }
-export function teamApi(account: Account, scope: Hex) {
+export function teamApi(account: TeamAccount, scope: Hex) {
   return {
     request: <A extends keyof Result>(
       action: A,

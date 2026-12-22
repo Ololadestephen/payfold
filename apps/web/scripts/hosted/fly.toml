@@ -1,0 +1,32 @@
+app = "payfold-heclab"
+primary_region = "ams"
+kill_signal = "SIGTERM"
+kill_timeout = 25
+
+[env]
+  PAYFOLD_ORIGIN = "https://payfold.heclab.xyz"
+  PAYFOLD_MAIL = "resend"
+  PAYFOLD_FROM = "payments@payfold.heclab.xyz"
+
+[[mounts]]
+  source = "payfold_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
