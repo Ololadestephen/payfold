@@ -289,3 +289,16 @@ it("shows a stale session explanation without offering acceptance", async () => 
   expect(screen.queryByText("Accept and draft invoice")).toBeNull();
   expect(calls).toEqual(["review"]);
 });
+it("confirms the email recipient wallet without creating an invoice", async () => {
+  history.replaceState(null, "", "/#/join/" + key);
+  captureInvite();
+  const direct = { ...row, purpose: "direct", reference: undefined };
+  const { calls } = setup({ review: direct, accept: direct });
+  fireEvent.click(await screen.findByText("Confirm receiving wallet"));
+  await waitFor(() =>
+    expect(location.hash).toBe("#/portfolio/" + config.recipient),
+  );
+  expect(history.state).toBeNull();
+  expect(pendingInvite()).toBeUndefined();
+  expect(calls).toEqual(["review", "accept"]);
+});

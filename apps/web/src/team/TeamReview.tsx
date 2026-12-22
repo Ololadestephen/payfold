@@ -224,11 +224,11 @@ export function TeamReview() {
   return (
     <article className="reading team">
       <h1>
-        Team <em>invoices</em>
+        Team <em>payments</em>
       </h1>
       <p>
-        Collect contributor links, check the total in Compute and review each
-        payment on the local Elysium fork.
+        Pay someone directly, manage your team or settle an invoice. All
+        payments use test funds on the local Elysium fork.
       </p>
       {config ? (
         <>

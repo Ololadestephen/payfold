@@ -5,13 +5,23 @@ import { requireTeam, emailAddress, TeamError } from "./identity.mjs";
 
 function proposal(input) {
   const email = emailAddress(input.email);
-  const name = typeof input.name === "string" ? input.name.trim() : "";
+  const direct = input.purpose === "direct";
+  const name = direct
+    ? "Payment recipient"
+    : typeof input.name === "string"
+      ? input.name.trim()
+      : "";
   requireTeam(
     name && name.length <= 80 && !/[\r\n]/.test(name),
     "Enter a name up to 80 characters.",
   );
   try {
-    return { name, email, shares: display(amount(input.shares)) };
+    return {
+      name,
+      email,
+      ...(direct ? { purpose: "direct" } : {}),
+      shares: display(amount(input.shares)),
+    };
   } catch {
     throw new TeamError(
       "Enter a positive Compute amount with up to 18 decimals.",
@@ -34,14 +44,16 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
     // The signed request ID also identifies the saved row if the response is lost.
     const nonce = randomUUID();
     const expires = now + 300000;
+    const sendMail =
+      mailer.live && !(draft.purpose === "direct" && input.delivery === "link");
     const message = [
       "Payfold team invitation",
       origin,
       "Treasury: " + user.wallet,
-      "Propose " + draft.shares + " Compute to one contributor.",
-      mailer.live
-        ? "Send one invitation email."
-        : "Create a local preview only.",
+      draft.purpose === "direct"
+        ? "Request a wallet for " + draft.shares + " Compute."
+        : "Propose " + draft.shares + " Compute to one contributor.",
+      sendMail ? "Send one invitation email." : "Create a local preview only.",
       "This message does not approve a token transfer or payment.",
       "Deployment: " + scope,
       "Expires: " + new Date(expires).toISOString(),
@@ -53,6 +65,7 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
       scope,
       expires,
       draft,
+      sendMail,
       message,
     });
     return { nonce, message };
@@ -83,7 +96,7 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
       input.nonce,
     );
     const link = origin + "/#/join/" + token;
-    if (!mailer.live) {
+    if (!item.sendMail) {
       return {
         link,
         mail: "Preview",
@@ -94,6 +107,7 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
     try {
       mail = await mailer.send({
         email: item.draft.email,
+        direct: item.draft.purpose === "direct",
         payer: user.wallet,
         id,
         link,
@@ -109,7 +123,12 @@ export function teamService({ store, origin, mailer, clock = Date.now }) {
     const canInvite = !mailer.live || user.wallet === mailer.treasury;
     switch (action) {
       case "list":
-        return { ...store.list(scope, user), live: mailer.live, canInvite };
+        return {
+          ...store.list(scope, user),
+          live: mailer.live,
+          testSender: mailer.testSender === true,
+          canInvite,
+        };
       case "review":
       case "accept":
       case "decline":

@@ -93,3 +93,58 @@ it("keeps uncertain sends visible and prevents accidental retries", async () => 
   expect(request).toHaveBeenCalledOnce();
   expect((await run({ action: "list" })).sent[0].mail).toBe("Unconfirmed");
 });
+it("binds a direct payment link to the verified mailbox without sending or drafting an invoice", async () => {
+  const request = vi.fn();
+  const { run, service } = setup(teamMailer(env, request));
+  const { message, nonce } = await run({
+    ...input,
+    purpose: "direct",
+    delivery: "link",
+    name: undefined,
+  });
+  expect(message).toContain("Request a wallet for 0.01 Compute.");
+  expect(message).toContain("local preview only");
+  const { link } = await run({
+    action: "issue",
+    nonce,
+    signature: await signer.signMessage({ message }),
+  });
+  expect(request).not.toHaveBeenCalled();
+  const token = link.split("/").pop();
+  const worker = {
+    id: "employee",
+    wallet: config.recipient,
+    emails: [input.email],
+  };
+  await expect(run({ action: "accept", token })).rejects.toThrow();
+  const accepted = await service(worker, scope, { action: "accept", token });
+  expect(accepted).toMatchObject({
+    purpose: "direct",
+    recipient: worker.wallet,
+    payer: user.wallet,
+  });
+  expect(accepted).not.toHaveProperty("reference");
+  expect((await run({ action: "list" })).sent[0].recipient).toBe(worker.wallet);
+  await expect(
+    service(worker, scope, { action: "accept", token }),
+  ).rejects.toThrow();
+});
+it("emails a wallet request without promising payment", async () => {
+  const request = vi.fn(async () => Response.json({ id: "test" }));
+  const { run } = setup(teamMailer(env, request));
+  const { message, nonce } = await run({
+    ...input,
+    purpose: "direct",
+    name: undefined,
+  });
+  const result = await run({
+    action: "issue",
+    nonce,
+    signature: await signer.signMessage({ message }),
+  });
+  expect(result.invitation.purpose).toBe("direct");
+  expect(result.link).toBeUndefined();
+  expect(JSON.parse(request.mock.calls[0][1].body).text).toContain(
+    "No funds have been sent",
+  );
+});

@@ -11,8 +11,9 @@ export function teamMailer(env, request = fetch) {
   );
   return {
     live: true,
+    testSender: from.endsWith("@resend.dev"),
     treasury,
-    async send({ email, payer, id, link, expires }) {
+    async send({ email, payer, id, link, expires, direct }) {
       const response = await request("https://api.resend.com/emails", {
         method: "POST",
         redirect: "error",
@@ -25,9 +26,13 @@ export function teamMailer(env, request = fetch) {
         body: JSON.stringify({
           from: "Payfold <" + from + ">",
           to: [email],
-          subject: "Review your Payfold team invitation",
+          subject: direct
+            ? "Confirm your wallet for a Payfold payment"
+            : "Review your Payfold team invitation",
           text: [
-            "You have a private invitation to review a Compute proposal on the Payfold test network.",
+            direct
+              ? "Someone would like to send you Compute on the Payfold test network. Confirm your receiving wallet first. No funds have been sent. The sender must still approve the transfer."
+              : "You have a private invitation to review a Compute proposal on the Payfold test network.",
             "Treasury wallet: " + payer,
             "Open this link and sign in with the invited email to review or decline:",
             link,

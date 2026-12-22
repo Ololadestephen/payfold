@@ -64,7 +64,10 @@ function Review({
         const proposal = await request("accept", { token });
         if (active.current) {
           dismissInvite();
-          draftInvoice(proposal, scope);
+          if (proposal.purpose === "direct") {
+            history.replaceState(null, "", "/#/portfolio/" + account.address);
+            window.dispatchEvent(new Event("hashchange"));
+          } else draftInvoice(proposal, scope);
         }
       }
     } catch {
@@ -101,16 +104,19 @@ function Review({
           <p>Treasury · {review.payer}</p>
           <p>Receiving wallet · {account.address}</p>
           <p>
-            Respond by {new Date(review.expires).toLocaleString()}. Accepting
-            shares your receiving address with the treasury and opens a
-            seven-day invoice draft. You choose delivery and sign separately.
+            Respond by {new Date(review.expires).toLocaleString()}.{" "}
+            {review.purpose === "direct"
+              ? "Confirming shares this address with the sender. They must still sign the payment. Once received, you can keep your Compute or convert it to USDC in Portfolio."
+              : "Accepting shares your receiving address with the treasury and opens a seven-day invoice draft. You choose delivery and sign separately."}
           </p>
           <button
             className="primary"
             disabled={busy}
             onClick={() => decide("accept")}
           >
-            Accept and draft invoice
+            {review.purpose === "direct"
+              ? "Confirm receiving wallet"
+              : "Accept and draft invoice"}
           </button>
           <button
             className="outline"

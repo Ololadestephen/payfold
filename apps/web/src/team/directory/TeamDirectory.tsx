@@ -23,10 +23,13 @@ function invitationNotice(mail: string, link?: string) {
 function DirectoryPanel({
   account,
   config,
+  direct,
 }: {
   account: Account;
+  direct: boolean;
   config: Config;
 }) {
+  const [linkOnly, setLinkOnly] = useState(false);
   const scope = config.deploymentBlockHash;
   const { request, invite } = useMemo(
     () => teamApi(account, scope),
@@ -37,6 +40,7 @@ function DirectoryPanel({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState("");
+  const sendsMail = !!list?.live && !(direct && linkOnly);
   async function refresh() {
     setList(await request("list"));
   }
@@ -64,6 +68,7 @@ function DirectoryPanel({
       <fieldset disabled={busy}>
         {list?.canInvite && (
           <form
+            key={String(direct)}
             onSubmit={(e) => {
               e.preventDefault();
               const form = e.currentTarget;
@@ -74,7 +79,16 @@ function DirectoryPanel({
               void run(async () => {
                 setMessage("");
                 setPreview("");
-                const result = await invite(fields, list.live);
+                const result = await invite(
+                  direct
+                    ? {
+                        ...fields,
+                        purpose: "direct",
+                        delivery: linkOnly ? "link" : "email",
+                      }
+                    : fields,
+                  sendsMail,
+                );
                 const { invitation, link } = result;
                 setList({
                   ...list,
@@ -90,18 +104,39 @@ function DirectoryPanel({
             }}
           >
             <p>
-              {list.live
+              {sendsMail
                 ? "Your signature sends one invitation email."
                 : "Preview only · No email will be sent."}{" "}
               Invitations expire in seven days. Signing does not authorize a
               payment.
             </p>
+            {list.testSender && (
+              <p>
+                Resend test mode only delivers to the Resend account email. For
+                anyone else, use their wallet address or share a private payment
+                link on this computer.
+              </p>
+            )}
+            {direct && list.live && (
+              <label>
+                Delivery
+                <select
+                  value={linkOnly ? "link" : "email"}
+                  onChange={(e) => setLinkOnly(e.target.value === "link")}
+                >
+                  <option value="email">Send email</option>
+                  <option value="link">Private link only</option>
+                </select>
+              </label>
+            )}
+            {!direct && (
+              <label>
+                Employee name
+                <input name="name" required maxLength={80} />
+              </label>
+            )}
             <label>
-              Employee name
-              <input name="name" required maxLength={80} />
-            </label>
-            <label>
-              Work email
+              {direct ? "Recipient email" : "Work email"}
               <input name="email" type="email" required maxLength={254} />
             </label>
             <label>
@@ -114,11 +149,21 @@ function DirectoryPanel({
               />
             </label>
             <button className="primary">
-              {list.live
-                ? "Sign and send invitation"
-                : "Sign and create preview"}
+              {sendsMail
+                ? direct
+                  ? "Sign and request wallet"
+                  : "Sign and send invitation"
+                : direct
+                  ? "Sign and create link"
+                  : "Sign and create preview"}
             </button>
           </form>
+        )}
+        {direct && list && !list.canInvite && (
+          <p>
+            Connect the configured Privy treasury to request a receiving
+            address.
+          </p>
         )}
         {message && <p role="status">{message}</p>}
         {preview && (
@@ -168,27 +213,54 @@ function DirectoryPanel({
 export function TeamDirectory({ config }: { config: Config }) {
   const { account } = usePortfolioWallet();
   const [expanded, setExpanded] = useState(false);
+  const [direct, setDirect] = useState(false);
   if (SANDBOX) return null;
   return (
-    <details
-      className="directory teamTotals funding"
-      open={expanded}
-      onToggle={(e) => setExpanded(e.currentTarget.open)}
-    >
-      <summary>Employees &amp; invitations</summary>
-      {!account?.team ? (
-        <p>
-          Connect with email or Google using the wallet menu to review private
-          invitations.
-        </p>
-      ) : (
-        expanded && (
-          <DirectoryPanel
-            key={[config.deploymentBlockHash, account.address].join(":")}
-            {...{ config, account }}
-          />
-        )
+    <>
+      {config.lendingOracle && (
+        <button
+          className="outline"
+          aria-expanded={expanded && direct}
+          onClick={() => {
+            setDirect(true);
+            setExpanded(true);
+          }}
+        >
+          Pay by email
+        </button>
       )}
-    </details>
+      <details
+        className="directory teamTotals funding"
+        open={expanded}
+        onToggle={(e) => setExpanded(e.currentTarget.open)}
+      >
+        <summary>Employees &amp; invitations</summary>
+        {direct && (
+          <>
+            <p>
+              Enter an email to request a personal wallet. No previous Payfold
+              account is needed. After the recipient confirms, refresh the team
+              and select Pay confirmed wallet to sign the transfer.
+            </p>
+            <button className="textLink" onClick={() => setDirect(false)}>
+              Invite for an invoice instead
+            </button>
+          </>
+        )}
+        {!account?.team ? (
+          <p>
+            Connect with email or Google using the wallet menu to review private
+            invitations.
+          </p>
+        ) : (
+          expanded && (
+            <DirectoryPanel
+              key={[config.deploymentBlockHash, account.address].join(":")}
+              {...{ config, account, direct }}
+            />
+          )
+        )}
+      </details>
+    </>
   );
 }

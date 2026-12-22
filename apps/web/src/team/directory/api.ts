@@ -4,6 +4,7 @@ import type { Account } from "../../account";
 
 export type Invitation = {
   id: string;
+  purpose?: "direct";
   name: string;
   email: string;
   shares: string;
@@ -18,12 +19,16 @@ export type Directory = {
   sent: Invitation[];
   received: Invitation[];
   live: boolean;
+  testSender?: boolean;
   canInvite: boolean;
 };
 type Result = {
   list: Directory;
   review: Invitation;
-  accept: Pick<Invitation, "payer" | "shares" | "reference" | "recipient">;
+  accept: Pick<
+    Invitation,
+    "purpose" | "payer" | "shares" | "reference" | "recipient"
+  >;
   decline: unknown;
   rename: unknown;
   remove: unknown;
@@ -80,12 +85,14 @@ async function signDraft(
     throw new TeamFailure(
       "Delivery settings changed. Refresh before continuing.",
     );
+  const shares = display(amount(fields.shares));
+  const proposal =
+    fields.purpose === "direct"
+      ? "Request a wallet for " + shares + " Compute."
+      : "Propose " + shares + " Compute to one contributor.";
   if (
     lines.length !== 9 ||
-    lines[3] !==
-      "Propose " +
-        display(amount(fields.shares)) +
-        " Compute to one contributor." ||
+    lines[3] !== proposal ||
     lines[6] !== "Deployment: " + scope ||
     lines[8] !== "Request: " + nonce
   )

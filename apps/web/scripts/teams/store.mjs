@@ -162,7 +162,9 @@ export function teamStore(path, key, clock = Date.now) {
       ? {
           ...details,
           recipient: user.wallet,
-          reference: "0x" + randomBytes(32).toString("hex"),
+          ...(details.purpose === "direct"
+            ? {}
+            : { reference: "0x" + randomBytes(32).toString("hex") }),
         }
       : details;
     const result = db

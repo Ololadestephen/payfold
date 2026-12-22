@@ -55,7 +55,9 @@ export function Member({ row, config, manage }: Props) {
       </strong>
       <p>{manage ? row.email : row.payer}</p>
       <p>
-        {row.state}
+        {row.purpose === "direct" && row.state === "Accepted"
+          ? "Wallet confirmed · Check Activity for payment"
+          : row.state}
         {manage && " · " + row.mail}
         {row.state === "Pending" &&
           " · Expires " + new Date(row.expires).toLocaleString()}
@@ -67,7 +69,11 @@ export function Member({ row, config, manage }: Props) {
             row.recipient &&
             (manage ? (
               <details className="paymentOptions">
-                <summary>Pay team member</summary>
+                <summary>
+                  {row.purpose === "direct"
+                    ? "Pay confirmed wallet"
+                    : "Pay team member"}
+                </summary>
                 <p>
                   Direct payment leaves any open invoice unpaid. Check Activity
                   before paying again.
@@ -84,7 +90,9 @@ export function Member({ row, config, manage }: Props) {
                 Keep shares or cash out
               </a>
             ))}
-          <InvoiceStatus key={row.id} {...{ row, config, manage }} />
+          {row.purpose !== "direct" && (
+            <InvoiceStatus key={row.id} {...{ row, config, manage }} />
+          )}
           {manage &&
             (editing ? (
               <form
