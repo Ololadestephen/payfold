@@ -29,7 +29,7 @@ type Result = {
   remove: unknown;
   revoke: unknown;
   challenge: { nonce: string; message: string };
-  issue: { link?: string; mail: string };
+  issue: { link?: string; mail: string; invitation: Invitation };
 };
 export class TeamFailure extends Error {}
 async function post<A extends keyof Result>(
@@ -69,7 +69,7 @@ async function signDraft(
   scope: Hex,
   fields: Record<string, string>,
   live: boolean,
-) {
+): Promise<Result["issue"]> {
   const { message, nonce } = await post(account, scope, "challenge", fields);
   const lines = message.split("\n");
   if (
@@ -100,7 +100,19 @@ async function signDraft(
       "Signature canceled or unavailable. No invitation was sent.",
     );
   }
-  return post(account, scope, "issue", { nonce, signature });
+  try {
+    return await post(account, scope, "issue", { nonce, signature });
+  } catch (error) {
+    if (error instanceof TeamFailure) throw error;
+    // A dropped response may follow a successful send. Never replay the signature.
+    const { sent } = await post(account, scope, "list");
+    const invitation = sent.find((row) => row.id === nonce);
+    if (!invitation)
+      throw new TeamFailure(
+        "We couldn’t confirm this invitation. Refresh the team before sending another.",
+      );
+    return { invitation, mail: invitation.mail };
+  }
 }
 export function teamApi(account: Account, scope: Hex) {
   return {

@@ -66,7 +66,9 @@ function setup(results: Record<string, unknown>) {
       expect(init.headers.Authorization).toBe("Bearer test");
       const { action } = JSON.parse(init.body);
       calls.push(action);
-      return Response.json(results[action]);
+      const value = results[action];
+      if (value instanceof Error) throw value;
+      return Response.json(value);
     }),
   );
   render(
@@ -104,25 +106,71 @@ it("scrubs the link, reviews without consuming, and passes only public terms to 
     "accept",
   ]);
 });
-it("signs only after the treasury submits and shows the one-time preview", async () => {
-  const { calls } = setup({
-    list,
-    challenge: challenge(),
-    issue: { mail: "Preview", link: location.origin + "/#/join/" + key },
-  });
+const pending = { ...row, id: "n", state: "Pending", mail: "Submitted" };
+async function submit(live: boolean) {
   fireEvent.click(screen.getByText("Employees & invitations"));
-  const button = await screen.findByText("Sign and create preview");
+  const button = await screen.findByText(
+    live ? "Sign and send invitation" : "Sign and create preview",
+  );
   for (const [label, value] of Object.entries({
     "Work email": row.email,
     "Employee name": row.name,
     "Proposed Compute": row.shares,
   }))
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  expect(calls).toEqual(["list"]);
   fireEvent.click(button);
+}
+it("shows the one-time preview without a second list request", async () => {
+  const { calls } = setup({
+    list,
+    challenge: challenge(),
+    issue: {
+      mail: "Preview",
+      invitation: { ...pending, mail: "Preview" },
+      link: location.origin + "/#/join/" + key,
+    },
+  });
+  await submit(false);
   expect(await screen.findByLabelText("Private invitation link")).toBeTruthy();
-  expect(calls).toEqual(["list", "challenge", "issue", "list"]);
+  expect(calls).toEqual(["list", "challenge", "issue"]);
 });
+it("shows a saved invite immediately even if another list request would fail", async () => {
+  const results = {
+    list: { ...list, live: true },
+    challenge: challenge(true),
+    issue: { mail: "Submitted", invitation: pending },
+  };
+  const { calls } = setup(results);
+  await submit(true);
+  Object.assign(results, { list: new Error("unavailable") });
+  expect(await screen.findByText(row.email)).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("status").textContent).toMatch(/sent/i);
+  expect(calls).toEqual(["list", "challenge", "issue"]);
+});
+it.each([true, false])(
+  "checks a lost response once and only trusts the signed request ID (match %s)",
+  async (match) => {
+    const results = {
+      list: { ...list, live: true },
+      challenge: challenge(true),
+      issue: new Error("lost response"),
+    };
+    const { calls } = setup(results);
+    await submit(true);
+    Object.assign(results.list, {
+      sent: [{ ...pending, id: match ? "n" : "different" }],
+    });
+    if (match) {
+      expect(await screen.findByText(row.email)).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+    } else {
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(screen.queryByRole("status")).toBeNull();
+    }
+    expect(calls).toEqual(["list", "challenge", "issue", "list"]);
+  },
+);
 it("never signs an unexpected switch to real mail", async () => {
   const { account } = setup({
     challenge: challenge(true),

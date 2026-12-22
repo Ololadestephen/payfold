@@ -19,6 +19,20 @@ import { pendingInvite, subscribeInvite, dismissInvite } from "./link";
 import { Member } from "./Member";
 import "./directory.css";
 
+function invitationNotice(mail: string, link?: string) {
+  switch (mail) {
+    case "Preview":
+      return link
+        ? "Preview ready. Save this private link now. It won’t be shown again."
+        : "Preview saved, but the link was lost. Revoke this preview to create another.";
+    case "Submitted":
+      return "Invitation sent to Resend. Delivery hasn’t been confirmed.";
+    case "Rejected":
+      return "Resend rejected the email. Check the sender settings and revoke the pending link.";
+    default:
+      return "Invitation saved. Check Resend before sending another email.";
+  }
+}
 function DirectoryPanel({
   account,
   config,
@@ -124,18 +138,17 @@ function DirectoryPanel({
                 setMessage("");
                 setPreview("");
                 const result = await invite(fields, list.live);
+                const { invitation, link } = result;
+                setList({
+                  ...list,
+                  sent: [
+                    invitation,
+                    ...list.sent.filter((row) => row.id !== invitation.id),
+                  ],
+                });
+                setPreview(link ?? "");
+                setMessage(invitationNotice(invitation.mail, link));
                 form.reset();
-                setPreview(result.link ?? "");
-                setMessage(
-                  result.link
-                    ? "Preview ready. Save this private link now. It won’t be shown again."
-                    : result.mail === "Submitted"
-                      ? "Submitted to Resend. Delivery hasn’t been confirmed."
-                      : result.mail === "Rejected"
-                        ? "Resend rejected the email. Check the sender settings and revoke the pending link."
-                        : "We couldn’t confirm delivery. Check Resend before sending another invitation.",
-                );
-                await refresh();
               });
             }}
           >
