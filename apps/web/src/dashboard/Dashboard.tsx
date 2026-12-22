@@ -1,3 +1,5 @@
+import { Lending } from "../lending/Lending";
+import { HandCoins, PiggyBank } from "lucide-react";
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -27,6 +29,8 @@ const pages = [
   ["#/invoices", "Invoices", FileText],
   ["#/team", "Team", Users],
   ["#/portfolio", "Portfolio", Layers],
+  ["#/borrow", "Borrow", HandCoins],
+  ["#/earn", "Earn", PiggyBank],
   ["#/activity", "Activity", History],
   ["#/settings", "Settings", Settings],
 ] as const;
@@ -126,32 +130,51 @@ export function Dashboard({
   config,
   account,
   revision,
+  connect,
 }: {
   view: View;
   hash: string;
   config: Config;
   account?: Account;
   revision: number;
+  connect?: () => void;
 }) {
   const [compact, setCompact] = useState(savedDensity);
   return (
     <div className="desk inner" data-compact={compact}>
       {/* Adapted from React Bits Dock. Navigation remains stable for touch and keyboard users. */}
-      <nav className="deskNav" aria-label="Workspace">
-        {pages.map(([path, label, Icon]) => (
-          <a
-            key={path}
-            href={path}
-            aria-current={label === view ? "page" : undefined}
-          >
-            <Icon />
-            {label}
-          </a>
-        ))}
+      <nav
+        className="deskNav"
+        data-lending={!!config.lendingOracle}
+        aria-label="Workspace"
+      >
+        {pages
+          .filter(
+            ([path]) =>
+              config.lendingOracle || !["#/borrow", "#/earn"].includes(path),
+          )
+          .map(([path, label, Icon]) => (
+            <a
+              key={path}
+              href={path}
+              aria-current={label === view ? "page" : undefined}
+            >
+              <Icon />
+              {label}
+            </a>
+          ))}
       </nav>
       <AnimatedContent key={hash}>
         {hash === "#/settings/network" ? (
           <Network />
+        ) : view === "Borrow" || view === "Earn" ? (
+          <Lending
+            key={view + account?.address}
+            view={view}
+            config={config}
+            account={account}
+            connect={connect}
+          />
         ) : view === "Team" ? (
           <TeamReview />
         ) : view === "Portfolio" ? (

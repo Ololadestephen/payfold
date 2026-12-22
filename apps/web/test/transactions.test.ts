@@ -41,7 +41,7 @@ vi.mock("../src/network/protocol", () => chain);
 
 const hash = numberToHex(777, { size: 32 });
 const head = { number: 3n, hash: numberToHex(3, { size: 32 }) };
-const config: Required<Config> = {
+const config: Required<Omit<Config, "lendingOracle">> = {
   computePurchases: true,
   address: "0x2222222222222222222222222222222222222222",
   recipient: "0x3333333333333333333333333333333333333333",

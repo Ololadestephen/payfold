@@ -1,0 +1,192 @@
+.loans {
+  font-variant-numeric: tabular-nums;
+}
+.loans p,
+.loanFoot {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.loans > p {
+  margin: 12px 0 24px;
+}
+.loans [role="alert"] {
+  color: var(--danger);
+}
+.loanGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+.loanMarket,
+.loanForm {
+  padding: clamp(16px, 2vw, 24px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  min-width: 0;
+}
+.loanHero {
+  background: linear-gradient(125deg, #162d74, #244bde);
+  border-radius: 12px;
+  color: white;
+  padding: 20px;
+}
+.loanHero h2 {
+  margin: 6px 0 20px;
+  font-size: 2.2rem;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: white;
+}
+.loanHero small {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.loanPair,
+.loanMarket dl > div,
+.loanFoot,
+.loanReceipt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.loanMarket dl {
+  margin: 20px 0 10px;
+  display: grid;
+  gap: 10px;
+  font-size: var(--small);
+}
+.loanMarket dt {
+  color: var(--muted);
+}
+.loanMarket dd {
+  font-weight: 650;
+  margin: 0;
+}
+.loanBar {
+  height: 7px;
+  border-radius: 10px;
+  background: var(--tint);
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+.loanBar div {
+  height: 100%;
+  background: var(--accent);
+}
+.loanForm {
+  display: grid;
+  gap: 14px;
+}
+.loanForm h2 {
+  font-size: 1.4rem;
+}
+.loanTabs,
+.loanInput {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--tint);
+  padding: 4px;
+}
+.loanTabs {
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.loanTabs button,
+.loanInput button {
+  border-radius: 7px;
+  color: var(--accent-hover);
+  flex: 1;
+  padding: 10px 6px;
+  justify-content: center;
+  font-size: var(--small);
+  min-height: 44px;
+}
+.loanTabs button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+}
+.loanInput {
+  border: 1px solid var(--control);
+  background: white;
+}
+.loanInput input {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  font-size: 1.4rem;
+  width: 100%;
+}
+.loanInput button {
+  padding-inline: 14px;
+  background: var(--tint);
+}
+.loanReceipt {
+  margin-top: 16px;
+  padding: 12px 16px;
+  color: var(--success);
+  background: var(--verified);
+  border-radius: 12px;
+}
+.loanFoot {
+  margin-top: 20px;
+  justify-content: flex-start;
+}
+.loanFoot a {
+  margin-left: auto;
+}
+@media (max-width: 920px) {
+  .deskNav[data-lending="true"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .deskMain:has(.deskNav[data-lending="true"]) {
+    padding-bottom: calc(160px + env(safe-area-inset-bottom));
+  }
+  .deskMain:has(.deskNav[data-lending="true"])
+    :is(button, input, select, a, summary) {
+    scroll-margin-bottom: 145px;
+  }
+}
+@media (max-width: 780px) {
+  .loanGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .loanForm {
+    grid-row: 1;
+  }
+  .loanTabs button {
+    flex-basis: 40%;
+  }
+}
+.loanHero small {
+  color: inherit;
+}
+.loanInput button {
+  flex: none;
+  white-space: nowrap;
+}
+.loanClock {
+  margin-top: 16px;
+  border: 1px dashed var(--control);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.loanClock p {
+  max-width: 48ch;
+}
+.loanForm > p,
+.loanMarket > p {
+  margin: 0;
+}
+.loanTabs[hidden] {
+  display: none;
+}

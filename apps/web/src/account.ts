@@ -1,3 +1,4 @@
+import { core, usdc } from "./lending/market";
 import {
   createWalletClient,
   http,
@@ -49,7 +50,11 @@ function localProvider(address: Address, config: Config): WalletRequests {
       !tx.from ||
       !isAddressEqual(tx.from, address) ||
       !tx.to ||
-      ![config.address, compute].some((a) => isAddressEqual(a, tx.to)) ||
+      ![
+        config.address,
+        compute,
+        ...(config.lendingOracle ? ([core, usdc] as const) : []),
+      ].some((a) => isAddressEqual(a, tx.to)) ||
       tx.value ||
       !/^anvil\//i.test(
         await client.request({ method: "web3_clientVersion" }),

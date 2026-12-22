@@ -83,7 +83,13 @@ export function WalletPicker({
               <small>
                 {config[role] && short(config[role])}
                 {" / "}
-                {role === "payer" ? "Approve and pay" : "Create and manage"}
+                {config.lendingOracle
+                  ? role === "payer"
+                    ? "Supply USDC"
+                    : "Borrow against Compute"
+                  : role === "payer"
+                    ? "Approve and pay"
+                    : "Create and manage"}
               </small>
             </span>
           </button>

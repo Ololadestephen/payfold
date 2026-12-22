@@ -1,0 +1,246 @@
+import {
+  encodeFunctionData,
+  erc20Abi,
+  isAddressEqual,
+  isHash,
+  numberToHex,
+  type Address,
+  type Hex,
+} from "viem";
+import type { Account } from "../account";
+import {
+  client,
+  LOCAL_CHAIN_ID,
+  requireCheck,
+  type Config,
+} from "../network/local";
+import { core, usdc, compute, marketFor, blue } from "./market";
+import {
+  inCompute,
+  needsApproval,
+  validate,
+  type Action,
+  type Snapshot,
+} from "./position";
+import { snapshot } from "./read";
+
+const walletRejected = 4001;
+export type Step = "Approve" | "Revoke" | "Confirm";
+export function allowance(s: Snapshot, a: Action) {
+  return inCompute(a) ? s.tokenApproval : s.cashApproval;
+}
+export function nextStep(s: Snapshot, a: Action, n: bigint): Step {
+  const allowed = allowance(s, a);
+  if (allowed && (allowed !== n || !needsApproval(a))) return "Revoke";
+  if (needsApproval(a) && !allowed) return "Approve";
+  return "Confirm";
+}
+
+export function buildCall(
+  oracle: Address,
+  owner: Address,
+  s: Snapshot,
+  a: Action,
+  n: bigint,
+  step: Step,
+): { to: Address; data: Hex } {
+  const token = inCompute(a) ? compute : usdc;
+  if (step === "Revoke") {
+    requireCheck(allowance(s, a) > 0n, "No approval to clear.");
+  } else {
+    validate(s, a, n);
+    requireCheck(
+      nextStep(s, a, n) === step,
+      "Approval changed. Refresh before continuing.",
+    );
+  }
+  if (step !== "Confirm")
+    return {
+      to: token,
+      data: encodeFunctionData({
+        abi: erc20Abi,
+        functionName: "approve",
+        args: [core, step === "Revoke" ? 0n : n],
+      }),
+    };
+  return { to: core, data: marketCall(oracle, owner, s, a, n) };
+}
+function marketCall(
+  oracle: Address,
+  owner: Address,
+  s: Snapshot,
+  a: Action,
+  n: bigint,
+) {
+  const { params } = marketFor(oracle);
+  switch (a) {
+    case "Deposit":
+      return encodeFunctionData({
+        abi: blue,
+        functionName: "supplyCollateral",
+        args: [params, n, owner, "0x"],
+      });
+    case "Release":
+      return encodeFunctionData({
+        abi: blue,
+        functionName: "withdrawCollateral",
+        args: [params, n, owner, owner],
+      });
+    case "Supply":
+      return encodeFunctionData({
+        abi: blue,
+        functionName: "supply",
+        args: [params, n, 0n, owner, "0x"],
+      });
+    case "Borrow":
+      return encodeFunctionData({
+        abi: blue,
+        functionName: "borrow",
+        args: [params, n, 0n, owner, owner],
+      });
+    case "Repay":
+      return encodeFunctionData({
+        abi: blue,
+        functionName: "repay",
+        args: [
+          params,
+          n === s.debt ? 0n : n,
+          n === s.debt ? s.borrowShares : 0n,
+          owner,
+          "0x",
+        ],
+      });
+    case "Withdraw":
+      return encodeFunctionData({
+        abi: blue,
+        functionName: "withdraw",
+        args: [
+          params,
+          n === s.supply ? 0n : n,
+          n === s.supply ? s.supplyShares : 0n,
+          owner,
+          owner,
+        ],
+      });
+    default:
+      throw Error("Unknown market action.");
+  }
+}
+
+export function pendingKey(config: Config, owner: Address) {
+  return (
+    "payfold:lending:" + config.deploymentBlockHash + ":" + owner.toLowerCase()
+  );
+}
+function storedCall(raw: string) {
+  try {
+    const call: unknown = JSON.parse(raw);
+    if (
+      call &&
+      typeof call === "object" &&
+      "to" in call &&
+      typeof call.to === "string" &&
+      [core, usdc, compute].some((token) => token === call.to) &&
+      "data" in call &&
+      typeof call.data === "string"
+    ) {
+      return {
+        to: call.to,
+        data: call.data,
+        hash: "hash" in call ? call.hash : undefined,
+      };
+    }
+  } catch {
+    throw Error(
+      "Unreadable pending transaction. Check local activity before retrying.",
+    );
+  }
+  throw Error(
+    "Invalid pending transaction. Check local activity before retrying.",
+  );
+}
+export async function confirm(key: string, owner: Address) {
+  const raw = localStorage.getItem(key);
+  if (!raw) return;
+  const { hash, to, data } = storedCall(raw);
+  requireCheck(
+    typeof hash === "string" && isHash(hash),
+    "Broadcast uncertain. Check the local node before retrying.",
+  );
+  const receipt = await client.waitForTransactionReceipt({
+    hash,
+    timeout: 45000,
+    pollingInterval: 400,
+  });
+  const tx = await client.getTransaction({ hash });
+  requireCheck(
+    tx.from.toLowerCase() === owner.toLowerCase() &&
+      tx.to?.toLowerCase() === to.toLowerCase() &&
+      tx.input === data &&
+      tx.value === 0n &&
+      receipt.blockHash === tx.blockHash &&
+      receipt.transactionHash === hash,
+    "Transaction mismatch. Check the local node.",
+  );
+  localStorage.removeItem(key);
+  requireCheck(
+    receipt.status === "success",
+    "Transaction reverted. Refresh and review remaining approvals.",
+  );
+  return hash;
+}
+
+export async function submit(
+  config: Config,
+  account: Account,
+  a: Action,
+  n: bigint,
+  step: Step,
+  reviewed: Snapshot,
+): Promise<Hex> {
+  const { address: owner, provider } = account;
+  const key = pendingKey(config, owner);
+  requireCheck(config.lendingOracle, "Lending unavailable.");
+  const s = await snapshot(config, owner);
+  const call = buildCall(config.lendingOracle, owner, s, a, n, step);
+  const expected = buildCall(config.lendingOracle, owner, reviewed, a, n, step);
+  requireCheck(
+    call.data === expected.data,
+    "Position changed. Refresh to review.",
+  );
+  await client.call({ account: owner, ...call });
+  const [address] = await provider.request({ method: "eth_accounts" });
+  const block = await provider.request({
+    method: "eth_getBlockByNumber",
+    params: [numberToHex(BigInt(config.deploymentBlock)), false],
+  });
+  requireCheck(
+    address &&
+      isAddressEqual(address, owner) &&
+      block?.hash === config.deploymentBlockHash &&
+      Number(await provider.request({ method: "eth_chainId" })) ===
+        LOCAL_CHAIN_ID,
+    "Wallet or fork changed. Reconnect.",
+  );
+  requireCheck(
+    !localStorage.getItem(key),
+    "A previous request is pending. Refresh to check.",
+  );
+  localStorage.setItem(key, JSON.stringify(call));
+  try {
+    const hash = await provider.request({
+      method: "eth_sendTransaction",
+      params: [{ from: owner, ...call }],
+    });
+    localStorage.setItem(key, JSON.stringify({ ...call, hash }));
+  } catch (error) {
+    if ((error as { code?: number })?.code === walletRejected) {
+      localStorage.removeItem(key);
+      throw Error("Request declined.");
+    }
+    throw Error("Broadcast uncertain. Check the local node before retrying.");
+  }
+  const hash = await confirm(key, owner);
+  requireCheck(hash, "Refresh to check your transaction.");
+  return hash;
+}

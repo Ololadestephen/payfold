@@ -160,6 +160,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
               view={view}
               account={account}
               config={config}
+              connect={connect}
               revision={session.revision}
             />
           </WalletContext.Provider>

@@ -36,7 +36,7 @@ vi.mock("viem", async (importOriginal) => {
 
 const address = (n: number): Address => numberToHex(n, { size: 20 });
 const hash = (n: number) => numberToHex(n, { size: 32 });
-const config: Required<Config> = {
+const config: Required<Omit<Config, "lendingOracle">> = {
   computePurchases: true,
   address: address(1),
   payer: address(2),

@@ -21,6 +21,7 @@ export type Config = {
   recipient?: Address;
   payer?: Address;
   computePurchases?: boolean;
+  lendingOracle?: Address;
   invoiceId: string;
   deploymentBlockHash: Hex;
   deploymentBlock: string;
@@ -122,7 +123,15 @@ export async function loadConfig(): Promise<Config> {
     new Set([address, recipient, payer]).size === 3,
     "Invalid local accounts.",
   );
-  return { ...config, recipient, payer, computePurchases: true };
+  return {
+    ...config,
+    recipient,
+    payer,
+    computePurchases: true,
+    ...(data.lendingOracle
+      ? { lendingOracle: localAddress(data.lendingOracle) }
+      : {}),
+  };
 }
 
 export async function checkCode(

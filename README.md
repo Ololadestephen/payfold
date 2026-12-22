@@ -270,6 +270,17 @@ A separate [mint test](contracts/test/ComputeMint.t.sol) redeemed one share and 
 
 All four constituents use a shared upgradeable beacon. The [security model](https://composites.montramarkets.xyz/docs/security) and issuer controls matter even when factory membership passes. These results describe a single snapshot. Before public release, verify the implementation against source, review bridge controls and establish who can upgrade the beacon or pause or freeze the [underlying assets](https://composites.montramarkets.xyz/c/0x78dcc3cd151357faf207bdc126bef46ef5d01df1). Obtain an independent contract review and document target-chain finality, practical gas limits and fees. The [RPC documentation](https://montramarkets.xyz/docs/rpc) gives a 32 KiB signed transaction limit. That limit does not establish a gas budget or a confirmation count for invoices. Public deployment requires separate approval.
 
+### Test Borrow and Earn locally
+
+From `apps/web`, run `npm run fork -- --lending` and wait for “Local fork ready”. In another terminal in the same directory, run `npm run dev`. This mode needs the local fork port 8547 and web port 5173. Each new session creates a fresh market on the pinned Anvil fork. Use disposable roles only. The simulated price stays at 50 USDC per Compute. The fork gives the test recipient 2 Compute and 25 USDC and the test payer 200 USDC, of which 100 USDC starts supplied. The USDC comes from impersonating the pool manager locally, so this session is unsuitable for measuring swap liquidity.
+
+1. Open [Borrow](http://127.0.0.1:5173/#/borrow), choose **Test recipient**, enter 1, approve Compute and deposit. Select **Borrow** and borrow 15 USDC. The liquidation threshold for one share is 19.25 USDC.
+2. Select **Advance one day** to accrue interest. This moves time for the entire local chain and can expire invoices. Otherwise the fork advances one second per mined block. Refresh to see changes made in another tab.
+3. Disconnect from the wallet menu. In [Earn](http://127.0.0.1:5173/#/earn), choose **Test payer** to inspect the supplied balance and variable APR. Supply another 10 USDC, then withdraw 10. Only unborrowed liquidity is available.
+4. Switch back to **Test recipient**. Under Borrow, use **Repay → Max**, approve USDC and repay. Use **Release → Max** to recover the Compute. The payer can now withdraw the remaining supply and interest. Revoke leftover approvals if you change amounts.
+
+Run `node scripts/e2e-lending.mjs` against a fresh session with Chrome installed and no concurrent users. It snapshots the local fork, exercises both roles, checks balances and allowances, and restores the snapshot. Run builds separately because regenerating the ABI can reload the dev page. The test does not simulate a market crash or real lender commitments.
+
 ### Compute-backed borrowing feasibility
 
 Run `bash contracts/gate0.sh lending` for the [five local fork tests](contracts/test/LendingFork.t.sol). The Elysium snapshot is chain 99901, block 29,326,150 (2026-12-22 10:13:30 UTC), hash `0xfefdbdbdecd916d476ddeb8c619abf0d2d16ac1fc14501d82b65e42ed79534ca`. No public market was created. The settlement ABI and production contracts are unchanged.
