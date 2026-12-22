@@ -23,6 +23,15 @@ import {
   zeroAddress,
 } from "viem";
 import {
+  conversionDependencies,
+  conversionRegistry,
+  conversionRegistryAbi,
+  conversionQuoter,
+  conversionQuoteAbi,
+  conversionUsdc,
+  purchasePath,
+  referencePath,
+  purchaseCall,
   conversionPin,
   conversionPinHash,
 } from "../src/network/conversionRoute.ts";
@@ -33,6 +42,7 @@ const { sandbox } = development;
 const source = "https://rpc.elysium.kinetiq.xyz";
 const [mode, ...addresses] = process.argv.slice(2);
 const shared = mode === "--sandbox";
+const buy = mode === "--buy";
 const origin = `http://127.0.0.1:${shared ? sandbox.webPort : 5173}`;
 const port = shared ? sandbox.nodePort : 8547;
 const gatewayPort = Number(new URL(sandbox.gatewayOrigin).port);
@@ -41,13 +51,14 @@ const chainId = shared ? sandbox.chainId : 31337;
 assert(
   (mode === undefined ||
     (mode === "--conversion" && addresses.length <= 1) ||
+    (buy && addresses.length === 1) ||
     (shared && addresses.length >= 1 && addresses.length <= 2)) &&
     addresses.every(
       (value) => isAddress(value) && getAddress(value) !== zeroAddress,
     ) &&
     new Set(addresses.map((value) => value.toLowerCase())).size ===
       addresses.length,
-  "Usage: npm run fork -- [--conversion [wallet] | --sandbox [recipient wallet] <payer wallet>]",
+  "Usage: npm run fork -- [--buy <wallet> | --conversion [wallet] | --sandbox [recipient wallet] <payer wallet>]",
 );
 const sandboxPayer = shared ? getAddress(addresses.at(-1)) : undefined;
 const pin = mode === "--conversion" ? conversionPin : 28273272n;
@@ -241,9 +252,9 @@ async function initialize({ abi, bytecode }) {
     await write(
       "anvil_setBalance",
       browser,
-      numberToHex(parseEther(shared ? "3" : "1")),
+      numberToHex(parseEther(shared || buy ? "3" : "1")),
     );
-    if (!shared || browser === sandboxPayer)
+    if (!buy && (!shared || browser === sandboxPayer))
       await fundPayer(browser, parseEther(shared ? "0.5" : "0.08"));
   }
   const deployment = await send(
@@ -275,6 +286,7 @@ async function initialize({ abi, bytecode }) {
     await write("anvil_stopImpersonatingAccount", recipient);
     return deploymentConfig;
   }
+  if (buy) await preparePools(getAddress(addresses[0]));
   const config = { ...deploymentConfig, recipient, payer };
   await mkdir(publicDir, { recursive: true });
   const temporary = new URL("../node_modules/.local.json.tmp", publicDir);
@@ -284,6 +296,43 @@ async function initialize({ abi, bytecode }) {
     "Local fork ready. Leave this process running. Stop with Ctrl+C.",
     config,
   );
+}
+
+// Populate Anvil's cold storage cache before the browser's short RPC timeout.
+// Both calls are read-only, even when simulating a native payment.
+async function preparePools(buyer) {
+  const value = parseEther("1.6");
+  await Promise.all([
+    ...Object.keys(conversionDependencies).map((key) =>
+      local.readContract({
+        address: conversionRegistry,
+        abi: conversionRegistryAbi,
+        functionName: "get",
+        args: [toHex(key, { size: 32 })],
+      }),
+    ),
+    local.readContract({
+      address: conversionUsdc,
+      abi: erc20Abi,
+      functionName: "decimals",
+    }),
+    ...[referencePath, purchasePath].map((path) =>
+      local.simulateContract({
+        address: conversionQuoter,
+        abi: conversionQuoteAbi,
+        functionName: "quoteExactInput",
+        args: [{ exactCurrency: zeroAddress, path, exactAmount: value }],
+      }),
+    ),
+    local.call({
+      account: buyer,
+      ...purchaseCall({
+        value,
+        floor: 1n,
+        deadline: BigInt(Math.floor(Date.now() / 1000)) + 300n,
+      }),
+    }),
+  ]);
 }
 
 function startGateway(config) {
@@ -358,6 +407,8 @@ try {
   await waitForFork(node);
   const config = await initialize(contract);
   if (config) {
+    console.log("Preparing the sandbox pools…");
+    await preparePools(sandboxPayer);
     gateway = startGateway(config);
     await once(gateway, "listening");
     console.log(

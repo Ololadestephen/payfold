@@ -123,6 +123,14 @@ From `apps/web`, run `npm run rehearse:usdc` with Node 24 and Anvil 1.5.1. The c
 
 The rehearsal quoted and delivered 2.071886 USDC at a reviewed minimum of 2.051168 USDC. It checks the signed transaction, canonical receipt, token transfers and balance changes. Both allowances must finish at zero. The output lists the three signed transaction hashes and actual fork gas paid.
 
+### Buy Compute for payroll
+
+Open [Team invoices](http://127.0.0.1:5174/#/team) in a fresh sandbox and choose **Buy now**. Connect a disposable browser wallet and enter a budget such as $100. A separate local session can start with only test HYPE for the browser wallet. Run `npm run fork -- --buy <wallet-address>` from `apps/web`, then `npm run dev` in another terminal and open [Team on Anvil](http://127.0.0.1:5173/#/team). This replaces the local 31337 session. The sandbox on 420031337 runs separately.
+
+The budget is an estimate. Payfold quotes 0.01 HYPE against USDC on the same fork block, assumes $1 per USDC and rounds the HYPE input down to whole wei. It then quotes the direct HYPE/Compute pool using [Montra’s registry and router](https://composites.montramarkets.xyz/docs/addresses). The buy screen shows the exact HYPE input, estimated shares, minimum shares and receiving wallet. Gas is extra. Quotes with over 2% price impact relative to a small purchase are blocked. The 1% output tolerance rounds the minimum up in Compute units. It protects the share quantity only.
+
+**Buy Compute** simulates the purchase and requests one payable swap from the connected wallet. No token approval is needed for native HYPE. The router pays the signer. The app verifies the canonical receipt, exact transaction and net Compute credit before showing success. If the wallet loses the hash, reopen **Buy now** and enter the hash from wallet activity to check the original request. Invoice approval and settlement remain separate. All buys use test funds on loopback.
+
 ### Try USDC conversion with a browser wallet
 
 Start the conversion fork from `apps/web` with `npm run fork -- --conversion`. To fund a disposable browser wallet with 0.08 local Compute and local HYPE, add its public address after `--conversion` when starting the fork. Starting a fresh fork replaces the previous local session and its invoice links. Build and serve the app after the launcher writes the current configuration.
@@ -165,7 +173,7 @@ Use fictional `.test` addresses. One invitation is available per process for 15 
 
 ### Rehearse the shared testing setup locally
 
-From `apps/web`, run `npm run sandbox:build` and `npm run sandbox:check` with Node 24, Foundry and Chrome. The check starts a separate fork and two disposable software signers behind the Chrome wallet interface. It verifies invoice creation, exact approval, payer debit, recipient credits and signed-out receipts for both settlement modes. The check exits and discards its fork.
+From `apps/web`, run `npm run sandbox:build` and `npm run sandbox:check` with Node 24, Foundry and Chrome. The check starts a separate fork and two disposable software signers behind the Chrome wallet interface. It starts the test payer with zero Compute, verifies one signed $100-equivalent purchase, then checks invoice creation, exact approval, payer debit, recipient credits and signed-out receipts for both settlement modes. The check exits and discards its fork.
 
 To pay the pre-created 0.04 Compute invoice with one disposable wallet, run:
 
@@ -179,9 +187,9 @@ For a full create-to-pay exercise, also pass a separate disposable recipient add
 npm run sandbox:fork -- <recipient-address> <payer-address>
 ```
 
-Leave the fork running. In another terminal, run `npm run sandbox:build` and `npm run sandbox:preview`. Open the [seed invoice](http://127.0.0.1:5174/#/app). Add a custom network to the browser wallet with chain ID **420031337**, RPC **http://127.0.0.1:8657/rpc** and currency symbol **HYPE**. Each supplied address starts with 1 test HYPE. The payer also receives 0.5 forked Compute, with the credit checked before the gateway starts. The seed invoice is assigned to that payer and delivers the four underlying assets to a fixture recipient. The app checks the deployment block before using the connected wallet.
+Leave the fork running. In another terminal, run `npm run sandbox:build` and `npm run sandbox:preview`. Open the [seed invoice](http://127.0.0.1:5174/#/app). Add a custom network to the browser wallet with chain ID **420031337**, RPC **http://127.0.0.1:8657/rpc** and currency symbol **HYPE**. Each supplied address starts with 3 test HYPE. The payer also receives 0.5 forked Compute, with the credit checked before the gateway starts. The seed invoice is assigned to that payer and delivers the four underlying assets to a fixture recipient. The app checks the deployment block before using the connected wallet.
 
-The browser build fetches a deployment manifest without unlocked roles. The gateway accepts bounded reads and signed transactions for this sandbox’s Payfold contract and its Compute approvals. If the wallet sends its own Chrome extension origin, set `PAYFOLD_SANDBOX_WALLET_ORIGIN` to that exact origin when launching. Use `PAYFOLD_SANDBOX_READ_ONLY=1` to rehearse with writes disabled. The sandbox runs on loopback and resets on restart. Remote access, faucet claims, persisted sessions and signed swaps are pending.
+The browser build fetches a deployment manifest without unlocked roles. The gateway accepts bounded reads and signed transactions for this sandbox’s Payfold contract, its Compute approvals and the single direct HYPE/Compute purchase. Older sessions can preview purchases until a fresh gateway starts. If the wallet sends its own Chrome extension origin, set `PAYFOLD_SANDBOX_WALLET_ORIGIN` to that exact origin when launching. Use `PAYFOLD_SANDBOX_READ_ONLY=1` to rehearse with writes disabled. The sandbox runs on loopback and resets on restart. Remote access, faucet claims, persisted sessions and signed USDC conversions on the shared profile are pending.
 
 With the OKX extension installed, choose **OKX Wallet on Payfold sandbox**. If that provider reports a different chain ID, use **Switch network in OKX Wallet** to request the switch. Payfold checks the chain ID and deployment block again before connecting.
 

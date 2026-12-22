@@ -142,3 +142,36 @@
 .contributors form {
   margin-bottom: var(--s2);
 }
+
+.buyCompute {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  border-block: 1px solid var(--line);
+  padding-block: var(--s4);
+  margin-top: var(--s5);
+}
+.buyCompute small {
+  display: block;
+}
+.team .modal h2 {
+  margin: 0;
+}
+.buyAmounts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s3);
+  margin: 0;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.buyAmounts dt {
+  color: var(--muted);
+}
+.buyAmounts dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}

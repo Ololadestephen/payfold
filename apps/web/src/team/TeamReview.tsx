@@ -8,6 +8,7 @@ import {
   storedIds,
   type ReviewSnapshot,
 } from "./review";
+import { BuyCompute } from "./BuyCompute";
 import { TreasuryFunding } from "./TreasuryFunding";
 import { PayrollExport } from "./PayrollExport";
 import { InvoiceRow, ReviewTotals } from "./ReviewSummary";
@@ -109,6 +110,10 @@ function ReviewList({ config }: { config: Config }) {
 
   return (
     <>
+      <BuyCompute
+        config={config}
+        onPurchased={() => setRevision((n) => n + 1)}
+      />
       <form className="lookup quickLookup" onSubmit={add}>
         <label htmlFor="team-invoice">Invoice link</label>
         <input

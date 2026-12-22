@@ -129,6 +129,7 @@ async function walletPage(browser, account) {
       to: tx.to,
       data: tx.data,
       gas: BigInt(tx.gas),
+      value: BigInt(tx.value ?? 0),
     });
     sent.push(hash);
     return hash;
@@ -171,6 +172,75 @@ const balance = (address, token = compute) =>
     functionName: "balanceOf",
     args: [address],
   });
+
+async function checkPurchase(browser) {
+  const { page, sent } = await walletPage(browser, payer);
+  page.setDefaultTimeout(60000);
+  const address = payer.address;
+  const before = await rpc.getBalance({ address });
+  assert.equal(await balance(address), 0n);
+  await page.goto(site + "#/team");
+  await button(page, "Buy now").click();
+  await button(page, "Browser wallet on Payfold sandbox").click();
+  const modal = page.getByRole("dialog", { name: "Buy Compute" });
+  try {
+    const budget = modal.getByLabel("Budget in USD");
+    await budget.fill("210");
+    await modal.getByText(/Insufficient test HYPE/).waitFor();
+    assert(await button(modal, "Buy Compute").isDisabled());
+    await budget.fill("100");
+    await modal.getByText("Minimum", { exact: true }).waitFor();
+    const exact = parseEther(
+      (await modal.locator("dd").nth(0).innerText()).split(" ")[0],
+    );
+    const estimate = parseEther(
+      (await modal.locator("dd").nth(1).innerText()).split(" ")[0],
+    );
+    const floor = parseEther(
+      (await modal.locator("dd").nth(2).innerText()).split(" ")[0],
+    );
+    assert.equal(floor, estimate - estimate / 100n);
+    assert.equal(sent.length, 0);
+    assert(
+      await modal.evaluate(
+        (el) =>
+          el.contains(document.activeElement) &&
+          el.scrollWidth <= el.clientWidth,
+      ),
+    );
+    await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    const violations = await page.evaluate(async () =>
+      (
+        await window.axe.run("dialog", {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+        })
+      ).violations.map((v) => v.id),
+    );
+    assert.deepEqual(violations, []);
+    await button(modal, "Buy Compute").click();
+    await modal.getByText("Purchase verified").waitFor();
+    assert.equal(sent.length, 1);
+    const receipt = await rpc.getTransactionReceipt({ hash: sent[0] });
+    const received = await balance(address);
+    assert.equal(received, estimate);
+    assert.equal(
+      before - (await rpc.getBalance({ address })),
+      exact + receipt.gasUsed * receipt.effectiveGasPrice,
+    );
+    assert.equal(await button(modal, "Buy Compute").count(), 0);
+    console.log("Verified one signed Compute buy", {
+      exact,
+      received,
+      floor,
+      block: receipt.blockNumber,
+    });
+  } catch (e) {
+    console.error(await page.getByRole("main").innerText());
+    throw e;
+  } finally {
+    await page.close();
+  }
+}
 
 async function checkSettlement(browser, config, underlying) {
   const shares = parseEther("0.025");
@@ -308,7 +378,8 @@ let browser;
 try {
   await start(
     "scripts/fork.mjs",
-    ["--sandbox", recipient.address, payer.address],
+    // Only the second address gets seeded Compute. The payroll payer buys its own.
+    ["--sandbox", payer.address, recipient.address],
     "Sandbox ready on",
   );
   await start(
@@ -318,6 +389,7 @@ try {
   );
   const config = await checkBoundary();
   browser = await chromium.launch({ channel: "chrome" });
+  await checkPurchase(browser);
   await checkSettlement(browser, config, false);
   await checkSettlement(browser, config, true);
 } finally {
