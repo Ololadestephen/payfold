@@ -171,7 +171,8 @@ it("offers only enabled methods and preserves a wallet fallback during outages",
 });
 
 it("requires an app and a Google callback before resuming sign-in", async () => {
-  const { returningFromGoogle } = await import("../src/auth/access");
+  const { returningFromGoogle, resumeGoogleRoute } =
+    await import("../src/auth/access");
   const original = location.href;
   try {
     history.replaceState(
@@ -181,6 +182,12 @@ it("requires an app and a Google callback before resuming sign-in", async () => 
     );
     expect(returningFromGoogle("test")).toBe(true);
     expect(returningFromGoogle("")).toBe(false);
+    resumeGoogleRoute("test");
+    expect(location.hash).toBe("#/dashboard");
+    expect(location.search).toContain("privy_oauth_state=sample");
+    history.replaceState(null, "", location.search + "#/create");
+    resumeGoogleRoute("test");
+    expect(location.hash).toBe("#/create");
     history.replaceState(null, "", "/?privy_oauth_state=sample");
     expect(returningFromGoogle("test")).toBe(false);
   } finally {

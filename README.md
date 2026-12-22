@@ -155,6 +155,18 @@ The preparation list below the funding check puts assigned invoices first and or
 
 Choose **Download verified payments CSV** after a paid invoice has been verified. The file covers verified payments in the current list and includes exact shares, delivered token quantities, UTC settlement time, block and transaction identifiers, and receipt links. It records the review block and rechecks its hash before download. Historical USD values appear as unavailable. Import address, hash and exact quantity columns as text to preserve precision in spreadsheet apps.
 
+### Sign in with email or Google
+
+This optional integration uses [Privy React](https://docs.privy.io/basics/react/quickstart). Payfold loads the hosted SDK when you choose a sign-in method or return from Google. Signed-out invoice links, receipts, test roles and existing browser wallets still work without an app ID.
+
+1. Use a dedicated test app in the [Privy dashboard](https://dashboard.privy.io/). Enable email OTP, Google and Ethereum embedded wallets. Allow the exact development origin `http://127.0.0.1:5173`. For sandbox testing, configure the sandbox origin separately. Keep any Google client secret in the provider dashboard.
+2. Put only the public ID in `apps/web/.env.local` as `VITE_PRIVY_APP_ID=your_public_app_id`. Restart Vite or rebuild the preview. Vite exposes client variables to browsers. Never put an app secret, wallet key, or verification code there.
+3. Open [Overview](http://127.0.0.1:5173/#/dashboard), select **Connect wallet**, then **Continue with email** or **Continue with Google**. Authentication uses the hosted service, even when blockchain transactions run locally. Use disposable test identities. Avoid using the same address for both methods while the provider permits automatic account merging. Disable automatic merging before testing independent identities with matching email addresses.
+4. Review the wallet explanation. Choose **Create embedded wallet** only if you need a new wallet. Check the receiving address and network before selecting **Use this wallet**. Payfold checks the linked Ethereum address, wallet chain ID and deployment block. It stores the confirmed address by Privy user ID and app ID in this browser to detect changes on return. Clearing site data removes that local comparison.
+5. Use the header wallet menu to **Sign out**. Return with the same login method and verify the original address. Stop if the wallet differs. Closing a dialog alone does not end a Privy session.
+
+The wallet starts without automatic funding. A local invoice creator needs test HYPE. On the lending fork the local funding script described below accepts the public address. Test one invoice creation, verify the creator on its receipt and repeat the address check after signing out. Verify recovery on another device before relying on the provider. A successful dialog or mocked test cannot establish wallet recovery or signing compatibility. Never expose raw Anvil to the internet.
+
 ### Try a contributor invitation
 
 With the local fork and preview running, open a third terminal in `apps/web`.
@@ -165,7 +177,7 @@ npm run invite -- contributor@team.test 0.005
 
 The command uses the local **Test payer** address and writes the invitation link and eight-digit verification code to the terminal mailbox. Open the link on this machine, enter the code and review the proposal. Accepting opens an invoice with the amount and payer filled in. Connect **Test recipient** or a funded disposable browser wallet, choose delivery, and review before signing. Copy the invoice link into a second browser profile and pay as **Test payer**.
 
-Use fictional `.test` addresses. One invitation is available per process for 15 minutes and can be accepted or declined once. Stop the process to revoke it. Stop any running invitation process before `npm run e2e` so the browser tests can use port 8551. Hosted email authentication requires separate Privy configuration.
+Use fictional `.test` addresses. One invitation is available per process for 15 minutes and can be accepted or declined once. Stop the process to revoke it. Stop any running invitation process before `npm run e2e` so the browser tests can use port 8551. Privy sign-in and the terminal mailbox are separate. This command does not deliver email invitations.
 
 ### Remote testing
 

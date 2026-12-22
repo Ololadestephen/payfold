@@ -6,13 +6,6 @@ import "@fontsource/newsreader/latin-500-italic.css";
 import "./styles/index.css";
 import { App } from "./app";
 
-import { returningFromGoogle } from "./auth/access";
-// Keep callback parameters intact until Privy validates them and cleans up the URL.
-if (location.pathname === "/" && !location.hash && returningFromGoogle()) {
-  history.replaceState(
-    history.state,
-    "",
-    location.pathname + location.search + "#/dashboard",
-  );
-}
+import { resumeGoogleRoute } from "./auth/access";
+resumeGoogleRoute();
 createRoot(document.getElementById("root")!).render(<App />);

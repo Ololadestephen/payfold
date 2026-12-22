@@ -53,6 +53,20 @@ type Session = {
 };
 
 type ProviderInput = { method: string; params?: readonly unknown[] };
+function reviewedTransaction(input: ProviderInput, address: Address) {
+  const tx = input.params?.[0] as Transaction | undefined;
+  if (
+    !tx ||
+    !tx.from ||
+    !isAddressEqual(tx.from, address) ||
+    !tx.to ||
+    !isAddress(tx.to) ||
+    (tx.chainId !== undefined && Number(tx.chainId) !== LOCAL_CHAIN_ID)
+  )
+    throw Error("Check the sending wallet and network.");
+  return tx;
+}
+
 export async function embeddedAccount(session: Session): Promise<Account> {
   const { provider, address, config, current, send } = session;
   const checkSession = () => {
@@ -87,16 +101,7 @@ export async function embeddedAccount(session: Session): Promise<Account> {
   async function request(input: ProviderInput) {
     checkSession();
     if (input.method === "eth_sendTransaction") {
-      const tx = input.params?.[0] as Transaction | undefined;
-      if (
-        !tx ||
-        !tx.from ||
-        !isAddressEqual(tx.from, address) ||
-        !tx.to ||
-        !isAddress(tx.to) ||
-        (tx.chainId !== undefined && Number(tx.chainId) !== LOCAL_CHAIN_ID)
-      )
-        throw Error("Check the sending wallet and network.");
+      const tx = reviewedTransaction(input, address);
       await verify();
       const hash = await send(tx);
       if (!isHash(hash))

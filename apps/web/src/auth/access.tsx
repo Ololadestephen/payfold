@@ -24,6 +24,17 @@ export function returningFromGoogle(id = appId) {
   );
 }
 
+export function resumeGoogleRoute(id = appId) {
+  // Keep callback parameters intact until Privy validates them and cleans up the URL.
+  if (location.pathname === "/" && !location.hash && returningFromGoogle(id)) {
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search + "#/dashboard",
+    );
+  }
+}
+
 export function LoadingAccess({ close }: { close: () => void }) {
   return (
     <Modal title="Connecting to Privy" onClose={close}>
