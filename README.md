@@ -289,6 +289,18 @@ In OKX select chain 31337 with RPC `http://127.0.0.1:8547`. Disconnect any test 
 
 For automated verification, run `node scripts/e2e-lending-wallet.mjs` only on a fresh, unused lending session. It restores a chain snapshot on exit. Chrome uses an injected OKX-compatible adapter with a disposable signer. This checks the provider path, including a declined request, without operating the extension.
 
+### Replay a completed lending session
+
+Keep the original Anvil process running. A new fork starts a separate history. This walkthrough uses existing receipts and requires no new signatures.
+
+1. Open [Activity](http://127.0.0.1:5173/#/activity). With no wallet connected, the page shows the session across wallets. Use **Connect wallet** and choose the original test account to see just its activity. Dates follow the fork clock.
+2. Choose **Borrow**. Read from oldest to newest to follow the collateral deposit, USDC loan, repayment and release. Open the repayment and release in turn. Check the status, sender, transfer amounts and destination. The release receipt shows the Compute returned to the wallet.
+3. Choose **Earn**. Compare the supply and withdrawal receipts. For a single deposit followed by a full withdrawal, the difference is the interest received in test USDC.
+4. Choose **Approvals** to show which spending permissions the wallet signed. An approval alone does not move funds. Choose **All** to see the sequence alongside invoice events. A transaction link opens its receipt in a separate tab.
+5. Open [Borrow](http://127.0.0.1:5173/#/borrow) and [Earn](http://127.0.0.1:5173/#/earn) to check the remaining debt, collateral and supplied balance. After full repayment, release and withdrawal, all three should be zero for that account.
+
+When presenting, identify the simulated USDC liquidity and fixed test price up front. These receipts show local execution only. They cannot establish public liquidity or future returns.
+
 ### Compute-backed borrowing feasibility
 
 Run `bash contracts/gate0.sh lending` for the [five local fork tests](contracts/test/LendingFork.t.sol). The Elysium snapshot is chain 99901, block 29,326,150 (2026-12-22 10:13:30 UTC), hash `0xfefdbdbdecd916d476ddeb8c619abf0d2d16ac1fc14501d82b65e42ed79534ca`. No public market was created. The settlement ABI and production contracts are unchanged.
