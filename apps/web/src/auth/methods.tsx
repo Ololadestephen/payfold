@@ -30,9 +30,11 @@ async function availableMethods(signal: AbortSignal): Promise<Methods> {
 export function SignInMethods({
   signIn,
   disabled,
+  invitation = false,
 }: {
   signIn: (method: LoginMethod) => void;
   disabled: boolean;
+  invitation?: boolean;
 }) {
   const [methods, setMethods] = useState<Methods | null>();
   useEffect(() => {
@@ -51,8 +53,10 @@ export function SignInMethods({
   if (!methods?.email && !methods?.google)
     return (
       <p role="status">
-        Email and Google sign-in are unavailable. You can still use an existing
-        wallet.
+        Email and Google sign-in are unavailable.{" "}
+        {invitation
+          ? "Reopen your invitation in a moment."
+          : "You can still use an existing wallet."}
       </p>
     );
   return (

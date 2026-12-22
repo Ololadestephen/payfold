@@ -8,7 +8,9 @@ import {
 } from "@testing-library/react";
 import { it, expect, vi, afterEach } from "vitest";
 import { config, openInvoice } from "../localFixture";
+import { resumeGoogleRoute } from "../../src/auth/access";
 import { Member } from "../../src/team/directory/Member";
+import { TeamInvitation } from "../../src/team/directory/TeamInvitation";
 import { TeamDirectory } from "../../src/team/directory/TeamDirectory";
 import { WalletContext } from "../../src/contributor/portfolio/WalletContext";
 import {
@@ -71,10 +73,21 @@ function setup(results: Record<string, unknown>) {
       return Response.json(value);
     }),
   );
+  const token = pendingInvite();
   render(
-    <WalletContext.Provider value={{ account, setAccount: vi.fn() }}>
-      <TeamDirectory config={config} />
-    </WalletContext.Provider>,
+    token ? (
+      <TeamInvitation
+        token={token}
+        config={config}
+        account={account}
+        manage={vi.fn()}
+        disabled={false}
+      />
+    ) : (
+      <WalletContext.Provider value={{ account, setAccount: vi.fn() }}>
+        <TeamDirectory config={config} />
+      </WalletContext.Provider>
+    ),
   );
   return { calls, account };
 }
@@ -90,7 +103,7 @@ it("scrubs the link, reviews without consuming, and passes only public terms to 
   expect(location.hash).toBe("#/team");
   const { calls } = setup({ list, review: row, accept: row });
   const button = await screen.findByText("Accept and draft invoice");
-  expect(calls).toEqual(["list", "review"]);
+  expect(calls).toEqual(["review"]);
   fireEvent.click(button);
   await waitFor(() => expect(location.hash).toBe("#/create"));
   expect(pendingInvite()).toBeUndefined();
@@ -218,4 +231,47 @@ it("stops a mismatched Compute proposal before opening the wallet", async () => 
     ),
   ).rejects.toThrow(/draft/);
   expect(account.team?.signInvitation).not.toHaveBeenCalled();
+});
+it("offers direct email and Google login and preserves a private invite through the Google callback", async () => {
+  history.replaceState(null, "", "/#/join/" + key);
+  captureInvite();
+  const signIn = vi.fn();
+  const methods = vi.fn(async () =>
+    Response.json({ email_auth: true, google_oauth: true }),
+  );
+  vi.stubGlobal("fetch", methods);
+  render(
+    <TeamInvitation
+      token={key}
+      config={config}
+      signIn={signIn}
+      manage={vi.fn()}
+      disabled={false}
+    />,
+  );
+  fireEvent.click(await screen.findByText("Continue with email"));
+  fireEvent.click(screen.getByText("Continue with Google"));
+  expect(signIn.mock.calls).toEqual([["email"], ["google"]]);
+  expect(methods).toHaveBeenCalledOnce();
+  expect(screen.queryByText(/Accept and draft/)).toBeNull();
+  history.replaceState(
+    null,
+    "",
+    "/?privy_oauth_state=sample&privy_oauth_provider=google",
+  );
+  resumeGoogleRoute("test");
+  expect(location.hash).toBe("#/team");
+  expect(location.href).not.toContain(key);
+  expect(pendingInvite()).toBe(key);
+  fireEvent.click(screen.getByText("Close invitation"));
+  expect(pendingInvite()).toBeUndefined();
+});
+it("clears an explicitly declined invite without drafting an invoice", async () => {
+  history.replaceState(null, "", "/#/join/" + key);
+  captureInvite();
+  const { calls } = setup({ review: row, decline: {} });
+  fireEvent.click(await screen.findByText("Decline"));
+  await waitFor(() => expect(pendingInvite()).toBeUndefined());
+  expect(calls).toEqual(["review", "decline"]);
+  expect(location.hash).toBe("#/team");
 });

@@ -1,21 +1,8 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Account } from "../../account";
 import { usePortfolioWallet } from "../../contributor/portfolio/WalletContext";
 import { SANDBOX, type Config } from "../../network/local";
-import {
-  draftInvoice,
-  teamApi,
-  TeamFailure,
-  type Directory,
-  type Invitation,
-} from "./api";
-import { pendingInvite, subscribeInvite, dismissInvite } from "./link";
+import { teamApi, TeamFailure, type Directory } from "./api";
 import { Member } from "./Member";
 import "./directory.css";
 
@@ -36,11 +23,9 @@ function invitationNotice(mail: string, link?: string) {
 function DirectoryPanel({
   account,
   config,
-  token,
 }: {
   account: Account;
   config: Config;
-  token?: string;
 }) {
   const scope = config.deploymentBlockHash;
   const { request, invite } = useMemo(
@@ -48,15 +33,12 @@ function DirectoryPanel({
     [account, scope],
   );
   const [list, setList] = useState<Directory>();
-  const [review, setReview] = useState<Invitation>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState("");
-  const active = useRef(false);
   async function refresh() {
     setList(await request("list"));
-    if (token) setReview(await request("review", { token }));
   }
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -74,58 +56,13 @@ function DirectoryPanel({
     }
   }
   useEffect(() => {
-    active.current = true;
     void run(refresh);
-    return () => {
-      active.current = false;
-    };
-  }, [request, token]);
-  async function decide(action: "accept" | "decline") {
-    if (!token) return;
-    if (action === "accept") {
-      const proposal = await request("accept", { token });
-      if (!active.current) return;
-      dismissInvite();
-      draftInvoice(proposal, scope);
-    } else {
-      await request("decline", { token });
-      if (active.current) dismissInvite();
-    }
-  }
+  }, [request]);
   return (
     <>
       {error && <p role="alert">{error}</p>}
       <fieldset disabled={busy}>
-        {token && review && (
-          <section className="teamTotals">
-            <h2>Review your invitation</h2>
-            <p>
-              {review.email} · {review.shares} Compute
-            </p>
-            <p>Treasury · {review.payer}</p>
-            <p>Receiving wallet · {account.address}</p>
-            <p>
-              Respond by {new Date(review.expires).toLocaleString()}. Accepting
-              shares your wallet with the treasury and opens a seven-day invoice
-              draft. You choose delivery and sign separately.
-            </p>
-            <div className="teamActions">
-              <button
-                className="primary"
-                onClick={() => run(() => decide("accept"))}
-              >
-                Accept and draft invoice
-              </button>
-              <button
-                className="outline"
-                onClick={() => run(() => decide("decline"))}
-              >
-                Decline
-              </button>
-            </div>
-          </section>
-        )}
-        {!token && list?.canInvite && (
+        {list?.canInvite && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -230,31 +167,25 @@ function DirectoryPanel({
 }
 export function TeamDirectory({ config }: { config: Config }) {
   const { account } = usePortfolioWallet();
-  const token = useSyncExternalStore(subscribeInvite, pendingInvite);
   const [expanded, setExpanded] = useState(false);
   if (SANDBOX) return null;
   return (
     <details
       className="directory teamTotals funding"
-      open={!!token || expanded}
+      open={expanded}
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
       <summary>Employees &amp; invitations</summary>
-      {token && (
-        <button className="textLink" onClick={dismissInvite}>
-          Close invitation
-        </button>
-      )}
       {!account?.team ? (
         <p>
-          Connect with {token ? "the invited email" : "email"} or Google using
-          the wallet menu to review private invitations.
+          Connect with email or Google using the wallet menu to review private
+          invitations.
         </p>
       ) : (
-        (expanded || token) && (
+        expanded && (
           <DirectoryPanel
-            key={[config.deploymentBlockHash, account.address, token].join(":")}
-            {...{ config, account, token }}
+            key={[config.deploymentBlockHash, account.address].join(":")}
+            {...{ config, account }}
           />
         )
       )}

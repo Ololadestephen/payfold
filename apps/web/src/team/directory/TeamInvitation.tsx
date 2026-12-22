@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from "react";
+import { MailOpen } from "lucide-react";
+import type { Account } from "../../account";
+import type { Config } from "../../network/local";
+import type { LoginMethod } from "../../auth/access";
+import { SignInMethods } from "../../auth/methods";
+import { draftInvoice, teamApi, type Invitation } from "./api";
+import { dismissInvite } from "./link";
+import "./directory.css";
+
+type Props = {
+  token: string;
+  config: Config;
+  account?: Account;
+  signIn?: (method: LoginMethod) => void;
+  disabled: boolean;
+  manage: () => void;
+};
+
+function Review({
+  token,
+  config,
+  account,
+  manage,
+}: Props & { account: Account }) {
+  const scope = config.deploymentBlockHash;
+  const [review, setReview] = useState<Invitation>();
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    let current = true;
+    setError("");
+    teamApi(account, scope)
+      .request("review", { token })
+      .then(
+        (row) => {
+          if (current) setReview(row);
+        },
+        () => {
+          if (current)
+            setError(
+              "We couldn’t open this invitation. Check that you signed in with the email that received it. The link may have expired or already been used.",
+            );
+        },
+      );
+    return () => {
+      current = false;
+      active.current = false;
+    };
+  }, [account, scope, token, retry]);
+  async function decide(action: "accept" | "decline") {
+    setBusy(true);
+    const { request } = teamApi(account, scope);
+    try {
+      if (action === "decline") {
+        await request("decline", { token });
+        if (active.current) dismissInvite();
+      } else {
+        const proposal = await request("accept", { token });
+        if (active.current) {
+          dismissInvite();
+          draftInvoice(proposal, scope);
+        }
+      }
+    } catch {
+      setError(
+        "We couldn’t confirm your response. Check your team records before trying again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      {error ? (
+        <>
+          <p role="alert">{error}</p>
+          {!review && (
+            <>
+              <button className="primary" onClick={manage}>
+                Manage sign-in
+              </button>
+              <button
+                className="outline"
+                onClick={() => setRetry((n) => n + 1)}
+              >
+                Try again
+              </button>
+            </>
+          )}
+        </>
+      ) : review ? (
+        <>
+          <h2>{review.shares} Compute</h2>
+          <p>Invited email · {review.email}</p>
+          <p>Treasury · {review.payer}</p>
+          <p>Receiving wallet · {account.address}</p>
+          <p>
+            Respond by {new Date(review.expires).toLocaleString()}. Accepting
+            shares your receiving address with the treasury and opens a
+            seven-day invoice draft. You choose delivery and sign separately.
+          </p>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => decide("accept")}
+          >
+            Accept and draft invoice
+          </button>
+          <button
+            className="outline"
+            disabled={busy}
+            onClick={() => decide("decline")}
+          >
+            Decline
+          </button>
+        </>
+      ) : (
+        <p role="status">Checking your invitation…</p>
+      )}
+      <button className="textLink" disabled={busy} onClick={dismissInvite}>
+        Close invitation
+      </button>
+    </>
+  );
+}
+export function TeamInvitation(props: Props) {
+  const { account, signIn, disabled, token } = props;
+  return (
+    <article className="teamInvite">
+      <MailOpen aria-hidden size={32} />
+      <h1>Team invitation</h1>
+      {account?.team ? (
+        <Review key={account.address + token} {...props} account={account} />
+      ) : (
+        <>
+          <p>
+            Sign in with the email address that received this invitation to
+            review the proposed Compute amount and choose whether to accept.
+          </p>
+          {signIn ? (
+            <SignInMethods signIn={signIn} disabled={disabled} invitation />
+          ) : (
+            <p role="alert">
+              Email sign-in isn’t configured. Contact the team that invited you.
+            </p>
+          )}
+          <button className="textLink" onClick={dismissInvite}>
+            Close invitation
+          </button>
+        </>
+      )}
+    </article>
+  );
+}

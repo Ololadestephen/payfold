@@ -8,7 +8,9 @@ import { privyWalletName } from "../auth/embedded";
 import { Dashboard, dashboardView } from "./Dashboard";
 import { WalletContext } from "../contributor/portfolio/WalletContext";
 import { Brand } from "../site/Brand";
-import { useEffect, useState } from "react";
+import { TeamInvitation } from "../team/directory/TeamInvitation";
+import { subscribeInvite, pendingInvite } from "../team/directory/link";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Plus,
   Wallet,
@@ -40,13 +42,16 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
   const session = useTransactions(config, account?.address);
   const { id, page } = routeFor(config, hash);
   const view = dashboardView(hash);
-  const title =
-    (hash === "#/settings/network" ? "Network settings" : view) ??
-    (page === "create"
-      ? "Create invoice"
-      : page === "invalid"
-        ? "Invoice unavailable"
-        : (page === "replace" ? "Replace invoice" : "Invoice") + " #" + id);
+  const pending = useSyncExternalStore(subscribeInvite, pendingInvite);
+  const invitation = !SANDBOX && view === "Team" ? pending : undefined;
+  const title = invitation
+    ? "Team invitation"
+    : ((hash === "#/settings/network" ? "Network settings" : view) ??
+      (page === "create"
+        ? "Create invoice"
+        : page === "invalid"
+          ? "Invoice unavailable"
+          : (page === "replace" ? "Replace invoice" : "Invoice") + " #" + id));
   const result = useInvoice(config, id, account?.address, session.revision);
   useEffect(() => {
     setPicker(false);
@@ -78,7 +83,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         <nav aria-label={view ? "Wallet and network" : "Invoice navigation"}>
           <Brand />
           <div className="actions">
-            {view ? (
+            {invitation ? null : view ? (
               <a href="#/invoices" className="new">
                 <FileText />
                 Open invoice
@@ -185,7 +190,16 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
             )}
           </div>
         )}
-        {view ? (
+        {invitation ? (
+          <TeamInvitation
+            token={invitation}
+            config={config}
+            account={account}
+            signIn={appId ? setIntent : undefined}
+            disabled={session.busy || !!intent || picker}
+            manage={connect}
+          />
+        ) : view ? (
           <WalletContext.Provider value={{ account, setAccount }}>
             <Dashboard
               hash={hash}
