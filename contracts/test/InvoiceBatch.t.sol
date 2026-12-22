@@ -23,10 +23,10 @@ contract InvoiceBatchTest is SettlementFixture {
 
     function testMixedRecipientsAndModes() public {
         uint256[] memory ids = new uint256[](12);
-        for (uint256 i; i < ids.length; ++i) {
-            S.InvoiceTerms memory t = terms(uint8(i % 2), i + 1);
+        for (uint160 i; i < ids.length; ++i) {
+            S.InvoiceTerms memory t = terms(i % 2 == 0 ? 0 : 1, i + 1);
             t.expectedPayer = PAYER;
-            VM.prank(address(uint160(1000 + i)));
+            VM.prank(address(1000 + i));
             ids[i] = app.createInvoice(t);
         }
         approve(1200);
