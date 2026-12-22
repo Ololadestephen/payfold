@@ -143,6 +143,22 @@ A browser wallet can retain a nonce from a previous Anvil session. If the wallet
 
 A manual OKX Wallet run confirmed both exact approvals and the swap on Anvil at blocks 28,803,057–28,803,059. The swap debited 0.04 Compute and credited 2.071886 USDC to the signing wallet. The balance change matched the USDC transfer event, and both allowances returned to zero.
 
+### Pay someone directly and cash out on the local fork
+
+Use the running lending fork on chain 31337. Starting a new fork invalidates the current session’s invoices and invitations. All balances and transfers here are local test funds. The sender and employee each need test HYPE to sign transactions. Receiving a transfer alone needs no gas.
+
+On [Team](http://127.0.0.1:5173/#/team), connect your wallet and choose a route.
+
+- **Pay a wallet** accepts a personal Elysium address and a Compute amount. No Payfold account is needed to receive tokens. Verify the full address in the confirmation. The pilot excludes contract recipients.
+- **Employees & invitations → Pay team member** uses the receiving wallet of an accepted employee. Direct transfers are independent of invoice settlement. Check outstanding invoices and [Activity → Transfers](http://127.0.0.1:5173/#/activity) to avoid paying twice.
+- **Pay by email** lets the configured Privy treasury enter an email and a Compute amount without an existing employee profile. The first signature requests a wallet. No funds move until the recipient opens the private link, verifies the email with Privy, confirms a receiving wallet and the treasury separately signs the transfer. On Team select **Refresh team → Pay confirmed wallet**, check the address and amount, then sign. A confirmed wallet is not evidence of payment.
+
+With the Resend test sender, choose **Private link only** for any email outside the Resend account. Copy the link immediately and open it in a separate profile on this machine. Email verification still applies. Private links expire in seven days and can be revoked before confirmation. This flow uses the team service described below. No email or employee name is required for a wallet transfer or recorded in token calldata.
+
+After receiving Compute, keep the shares by taking no further action. For a USDC payout, open [Portfolio](http://127.0.0.1:5173/#/portfolio) with the receiving wallet, enter the payment amount or choose **Use all Compute**. This includes any older shares in that wallet. Review the exact approval, short-lived router allowance and swap separately. The swap pays your own wallet. **Send USDC** prefills the verified swap proceeds. Check the destination and amount before confirming. **Use all USDC** includes any pre-existing USDC. This is an on-chain token transfer within the local fork, with no bank withdrawal or bridge.
+
+If the wallet loses its response, use **Verify transfer** with the original wallet transaction hash. Check Activity before attempting another payment. From `apps/web`, `node scripts/e2e-payroll.mjs` exercises the direct payment, conversion and outgoing transfer with disposable Chrome wallet adapters on the running local lending fork. It leaves the test transfers visible in Activity and does not send email.
+
 ### Review team invoices
 
 Open [Team invoices](http://127.0.0.1:5173/#/team) and paste up to 12 invoice links from the current fork. The list shows each recipient, delivery mode, expiry and expected payer. Totals use exact Compute units at the displayed block. An open invoice below its minimum remains outstanding. Verified payments are grouped by the wallet that sent them. Use **Review invoice** for the individual payment and **Refresh invoices** to check changes made elsewhere.
