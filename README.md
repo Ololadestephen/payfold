@@ -281,6 +281,14 @@ From `apps/web`, run `npm run fork -- --lending` and wait for “Local fork read
 
 Run `node scripts/e2e-lending.mjs` against a fresh session with Chrome installed and no concurrent users. It snapshots the local fork, exercises both roles, checks balances and allowances, and restores the snapshot. Run builds separately because regenerating the ABI can reload the dev page. The test does not simulate a market crash or real lender commitments.
 
+### Use OKX for Borrow and Earn
+
+With the lending fork running, use `node scripts/lending-wallet.mjs <public-test-wallet-address>` from `apps/web` to top up that wallet to 1 Compute, 25 USDC and 3 test HYPE on Anvil. Use a disposable public address only. The script checks the fork and market, draws tokens from the local pool manager and leaves existing positions intact. Running it again after a deposit replenishes the wallet, so use it only when you want additional test funds.
+
+In OKX select chain 31337 with RPC `http://127.0.0.1:8547`. Disconnect any test role in Payfold. Open [Borrow](http://127.0.0.1:5173/#/borrow), select **Connect wallet → OKX Wallet on Anvil 31337** and check the account. Deposit 1 Compute and borrow 10 USDC. In [Earn](http://127.0.0.1:5173/#/earn), supply 5 USDC from the same account. Approve only the amount shown for each deposit or repayment. The optional day advance affects every user and invoice on this fork. Withdraw the supplied funds, repay the debt in full and release the collateral. Review each wallet prompt on the local network.
+
+For automated verification, run `node scripts/e2e-lending-wallet.mjs` only on a fresh, unused lending session. It restores a chain snapshot on exit. Chrome uses an injected OKX-compatible adapter with a disposable signer. This checks the provider path, including a declined request, without operating the extension.
+
 ### Compute-backed borrowing feasibility
 
 Run `bash contracts/gate0.sh lending` for the [five local fork tests](contracts/test/LendingFork.t.sol). The Elysium snapshot is chain 99901, block 29,326,150 (2026-12-22 10:13:30 UTC), hash `0xfefdbdbdecd916d476ddeb8c619abf0d2d16ac1fc14501d82b65e42ed79534ca`. No public market was created. The settlement ABI and production contracts are unchanged.
