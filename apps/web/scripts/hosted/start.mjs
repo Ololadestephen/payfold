@@ -1,3 +1,4 @@
+import pilot from "../../src/hosted/pilot.json" with { type: "json" };
 import { teamStore } from "../teams/store.mjs";
 import { privyVerifier, requireTeam } from "../teams/identity.mjs";
 import { teamMailer } from "../teams/mail.mjs";
@@ -12,7 +13,7 @@ const {
   PAYFOLD_DATA_KEY: key,
 } = process.env;
 requireTeam(
-  origin === "https://payfold.heclab.xyz" &&
+  origin === pilot.origin &&
     /^[a-z0-9-]+$/i.test(appId ?? "") &&
     /^[a-f0-9]{64}$/.test(key ?? ""),
   "Check pilot settings.",

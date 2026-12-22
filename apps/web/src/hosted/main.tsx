@@ -1,3 +1,4 @@
+import pilot from "./pilot.json";
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import { isHash, type Hex } from "viem";
@@ -66,11 +67,7 @@ function Pilot({
 fetch("/pilot.json", { cache: "no-store" })
   .then((r) => r.json())
   .then((data) => {
-    if (
-      !isHash(data.scope) ||
-      data.origin !== "https://payfold.heclab.xyz" ||
-      !data.appId
-    )
+    if (!isHash(data.scope) || data.origin !== pilot.origin || !data.appId)
       throw Error();
     root.render(<Pilot {...data} />);
   })

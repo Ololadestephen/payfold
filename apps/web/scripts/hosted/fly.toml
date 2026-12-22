@@ -1,5 +1,5 @@
 app = "payfold-heclab"
-primary_region = "ams"
+primary_region = "fra"
 kill_signal = "SIGTERM"
 kill_timeout = 25
 
