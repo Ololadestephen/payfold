@@ -391,3 +391,10 @@ it("binds held USDC withdrawal to safe personal destinations and supports approv
     screen.queryByText(/Blocked from repaying because USDC is paused/),
   ).toBeNull();
 });
+it("distinguishes a loan list outage from a transaction failure", async () => {
+  vi.spyOn(fixed, "book").mockRejectedValue(new Error("Offline"));
+  render(<Lending config={config} view="Borrow" />);
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "couldn’t load loans",
+  );
+});

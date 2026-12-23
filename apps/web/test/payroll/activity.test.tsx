@@ -64,3 +64,23 @@ it("keeps verified lending receipts visible if invoice reads fail", async () => 
     "#/transaction/" + entries[0].hash,
   );
 });
+it("offers filters for fixed loans without a local payer or oracle", async () => {
+  vi.mocked(lendingHistory).mockResolvedValueOnce(entries.slice(0, 1));
+  vi.mocked(invoiceHistory).mockResolvedValueOnce({
+    entries: [],
+    incomplete: false,
+  });
+  render(
+    <Activity
+      config={{
+        ...config,
+        payer: undefined,
+        fixedTerm: true,
+        lendingOracle: undefined,
+      }}
+    />,
+  );
+  await screen.findByText("5 USDC");
+  fireEvent.click(screen.getByRole("button", { name: "Borrow" }));
+  expect(screen.getByText("No matching transactions.")).toBeTruthy();
+});

@@ -96,8 +96,8 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         <nav aria-label={view ? "Wallet and network" : "Invoice navigation"}>
           <Brand />
           <div className="actions">
-            {invitation ? null : view === "Send" ? (
-              <a href="#/invoices" className="new">
+            {invitation || view === "Overview" ? null : view === "Send" ? (
+              <a href="#/open" className="new">
                 <FileText />
                 Open invoice
               </a>

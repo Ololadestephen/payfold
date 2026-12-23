@@ -131,18 +131,6 @@
 .loanFoot a {
   margin-left: auto;
 }
-@media (max-width: 920px) {
-  .deskNav[data-lending="true"] {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .deskMain:has(.deskNav[data-lending="true"]) {
-    padding-bottom: calc(140px + env(safe-area-inset-bottom));
-  }
-  .deskMain:has(.deskNav[data-lending="true"])
-    :is(button, input, select, a, summary) {
-    scroll-margin-bottom: 130px;
-  }
-}
 @media (max-width: 780px) {
   .loanGrid {
     grid-template-columns: minmax(0, 1fr);

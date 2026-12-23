@@ -2,9 +2,13 @@ import { MAINNET } from "../network/release";
 import { Activity } from "./Activity";
 import { Lending } from "../lending/Lending";
 import { SendPayment } from "../payroll/SendPayment";
-import { HandCoins, PiggyBank, Send } from "lucide-react";
+
 import { useState } from "react";
 import {
+  Ellipsis,
+  HandCoins,
+  PiggyBank,
+  Send,
   LayoutDashboard,
   FileText,
   Users,
@@ -22,7 +26,7 @@ import { Network } from "../site/Network";
 import { Portfolio } from "../contributor/portfolio/Portfolio";
 import { TeamReview } from "../team/TeamReview";
 import { NETWORK_NAME, SANDBOX, type Config } from "../network/local";
-import { CopyValue } from "../ui";
+import { CopyValue, Modal } from "../ui";
 import { Records } from "./Records";
 import { AnimatedContent } from "./Motion";
 import "./dashboard.css";
@@ -47,6 +51,59 @@ export function dashboardView(hash: string) {
 type View = NonNullable<ReturnType<typeof dashboardView>>;
 const densityKey = "payfold-dashboard-density";
 
+const destinations = pages.filter(
+  ([path]) => !SANDBOX || !["#/borrow", "#/earn"].includes(path),
+);
+const extraPages = destinations.slice(4);
+
+function WorkspaceNav({ view }: { view: View }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <nav className="deskNav" aria-label="Workspace">
+        {destinations.map(([path, label, Icon], index) => (
+          <a
+            key={path}
+            className={index >= 4 ? "secondaryPage" : undefined}
+            href={path}
+            aria-current={label === view ? "page" : undefined}
+          >
+            <Icon />
+            {label}
+          </a>
+        ))}
+        <button
+          className="morePages"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          data-active={extraPages.some(([, label]) => label === view)}
+          onClick={() => setOpen(true)}
+        >
+          <Ellipsis /> More
+        </button>
+      </nav>
+      {open && (
+        <Modal title="More pages" onClose={close}>
+          <div className="pageLinks">
+            {extraPages.map(([path, label, Icon]) => (
+              <a
+                key={path}
+                href={path}
+                aria-current={label === view ? "page" : undefined}
+                onClick={close}
+              >
+                <Icon />
+                {label}
+              </a>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 function savedDensity() {
   try {
     return localStorage.getItem(densityKey) === "compact";
@@ -70,71 +127,78 @@ function Preferences({
   return (
     <article className="preferences stack">
       <h1>Settings</h1>
-      <section>
-        <h2>Wallet</h2>
-        {account ? (
-          <>
-            <p>{account.name}</p>
-            <CopyValue full label="connected wallet" value={account.address} />
-          </>
-        ) : (
-          <p>
-            Sign in to see your balance and invoices. Anyone can view receipts.
-          </p>
-        )}
-      </section>
-      <section>
-        <h2>Invoice lists</h2>
-        <label className="includeUnassigned">
-          <input
-            type="checkbox"
-            checked={compact}
-            onChange={(event) => {
-              const selected = event.target.checked;
-              setCompact(selected);
-              try {
-                localStorage.setItem(
-                  densityKey,
-                  selected ? "compact" : "comfortable",
-                );
-                setNote("Saved in this browser.");
-              } catch {
-                setNote(
-                  "Storage unavailable. This change applies until you leave the workspace.",
-                );
-              }
-            }}
-          />
-          Use compact rows
-        </label>
-        <p role="status">{note}</p>
-      </section>
-      <section>
-        <h2>
-          {MAINNET
-            ? "Elysium mainnet"
-            : SANDBOX
-              ? "Payfold sandbox"
-              : "Local Elysium fork"}
-        </h2>
-        <p>
-          {MAINNET ? (
-            "Payfold contract"
-          ) : (
+      <div className="settingsPanel">
+        <section>
+          <h2>Wallet</h2>
+          {account ? (
             <>
-              {SANDBOX ? NETWORK_NAME : "Anvil 31337"} uses test funds. Invoice
-              links belong to this session. The current Payfold contract is
+              <p>{account.name}</p>
+              <CopyValue
+                full
+                label="connected wallet"
+                value={account.address}
+              />
             </>
+          ) : (
+            <p>Sign in to see your wallet address.</p>
           )}
-        </p>
-        <CopyValue full label="Payfold contract" value={config.address} />
-        <div>
-          <a href="#/settings/network" className="textLink">
-            <Server />
-            Network details
-          </a>
-        </div>
-      </section>
+        </section>
+        <section>
+          <h2>Invoice lists</h2>
+          <label className="includeUnassigned">
+            <input
+              type="checkbox"
+              checked={compact}
+              onChange={(event) => {
+                const selected = event.target.checked;
+                setCompact(selected);
+                try {
+                  localStorage.setItem(
+                    densityKey,
+                    selected ? "compact" : "comfortable",
+                  );
+                  setNote("Saved in this browser.");
+                } catch {
+                  setNote(
+                    "Storage unavailable. This change applies until you leave the workspace.",
+                  );
+                }
+              }}
+            />
+            Use compact rows
+          </label>
+          {note && <p role="status">{note}</p>}
+        </section>
+        <section>
+          <h2>
+            {MAINNET
+              ? "Elysium mainnet"
+              : SANDBOX
+                ? "Payfold sandbox"
+                : "Local Elysium fork"}
+          </h2>
+          <p>
+            {MAINNET ? (
+              "Payfold contract"
+            ) : (
+              <>
+                {SANDBOX ? NETWORK_NAME : "Anvil 31337"} uses test funds.
+                Invoice links only work in this session.
+              </>
+            )}
+          </p>
+          <CopyValue full label="Payfold contract" value={config.address} />
+          <div>
+            <a href="#/settings/network" className="textLink">
+              <Server />
+              Network details
+            </a>
+          </div>
+        </section>
+      </div>
+      <a className="textLink" href="#/faq">
+        Frequently asked questions
+      </a>
     </article>
   );
 }
@@ -157,23 +221,7 @@ export function Dashboard({
   const [compact, setCompact] = useState(savedDensity);
   return (
     <div className="desk inner" data-compact={compact}>
-      {/* Adapted from React Bits Dock. Navigation remains stable for touch and keyboard users. */}
-      <nav className="deskNav" data-lending={!SANDBOX} aria-label="Workspace">
-        {pages
-          .filter(
-            ([path]) => !SANDBOX || !["#/borrow", "#/earn"].includes(path),
-          )
-          .map(([path, label, Icon]) => (
-            <a
-              key={path}
-              href={path}
-              aria-current={label === view ? "page" : undefined}
-            >
-              <Icon />
-              {label}
-            </a>
-          ))}
-      </nav>
+      <WorkspaceNav view={view} />
       <AnimatedContent key={hash}>
         {hash === "#/settings/network" ? (
           <Network />

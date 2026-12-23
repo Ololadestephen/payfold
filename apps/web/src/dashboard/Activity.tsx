@@ -147,7 +147,7 @@ export function Activity({ config, wallet }: Props) {
             : "All wallets on this local fork"}
         {result && " · Block " + result.block.toLocaleString("en-US")}
       </p>
-      {(config.lendingOracle || config.payer) && (
+      {(config.fixedTerm || config.lendingOracle || config.payer) && (
         <div
           className="activityFilter"
           role="group"
@@ -207,7 +207,9 @@ export function Activity({ config, wallet }: Props) {
             !result.loanError &&
             !result.invoiceError && (
               <p className="emptyRecords">
-                No transactions to show for this selection.
+                {filter === "All"
+                  ? "No transactions yet."
+                  : "No matching transactions."}
               </p>
             )
           )}

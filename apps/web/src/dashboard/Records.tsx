@@ -24,7 +24,7 @@ function Totals({ data }: { data: Ledger }) {
       <div>
         <h2>Compute balance</h2>
         {data.balance === undefined ? (
-          <p>Sign in to see your balance or look up a wallet.</p>
+          <p>Sign in to see your balance.</p>
         ) : (
           <>
             <UsdEstimate shares={data.balance} />
@@ -45,13 +45,12 @@ function Totals({ data }: { data: Ledger }) {
               <CountUp count={openCount} /> open
             </strong>
             <p>
-              {verified} verified {verified === 1 ? "payment" : "payments"} in
-              this list
+              {verified} verified {verified === 1 ? "payment" : "payments"}
             </p>
           </>
         )}
         <a href="#/team" className="textLink">
-          Plan a pay run
+          Team payroll
         </a>
       </div>
     </section>
@@ -103,7 +102,7 @@ function Invoices({
         <p className="emptyRecords">
           {data.rows.length
             ? "No matching invoices on this page."
-            : "No invoices yet. Create one or open an invoice link."}
+            : "No invoices yet."}
         </p>
       ) : (
         <ul className="records">
@@ -221,7 +220,8 @@ export function Records({
       ) : (
         <>
           {overview && <Totals data={data} />}
-          <PriceSource />
+          {(data.rows.length > 0 ||
+            (overview && data.balance !== undefined)) && <PriceSource />}
           <section className="recordList">
             <Invoices config={config} data={data} overview={overview} />
             {(data.more || page > 0) && (

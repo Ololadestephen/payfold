@@ -5,7 +5,7 @@
   margin: 24px 0 16px;
 }
 .activityFilter button {
-  min-height: 42px;
+  min-height: 44px;
   border-radius: var(--radius);
   padding: 8px 14px;
   color: var(--muted);
@@ -39,6 +39,10 @@
   color: var(--accent);
 }
 @media (max-width: 610px) {
+  .activityFilter {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .activityFilter button {
     padding-inline: 9px;
     font-size: var(--caption);

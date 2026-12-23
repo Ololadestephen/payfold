@@ -106,3 +106,24 @@ it("renders final record counts immediately with reduced motion", () => {
   expect(screen.getAllByText("9")).toHaveLength(2);
   expect(frames).not.toHaveBeenCalled();
 });
+it("closes More when a workspace destination is selected", () => {
+  installDialogShim();
+  render(
+    <Dashboard
+      view="Settings"
+      hash="#/settings"
+      revision={0}
+      config={config}
+      connect={() => {}}
+    />,
+  );
+  const more = screen.getByRole("button", { name: "More" });
+  fireEvent.click(more);
+  const menu = screen.getByRole("dialog", { name: "More pages" });
+  const activity = menu.querySelector<HTMLAnchorElement>(
+    'a[href="#/activity"]',
+  )!;
+  expect(activity.textContent).toBe("Activity");
+  fireEvent.click(activity);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

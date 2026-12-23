@@ -388,12 +388,14 @@ export function FixedLoans({
   useEffect(() => {
     let active = true;
     async function load() {
+      let loadingLoans = false;
       try {
         const hash =
           account &&
           (await confirm(fixedKey(config, owner), owner, config.address));
         if (hash && active)
           notify("Your transaction is confirmed.", "success", hash);
+        loadingLoans = true;
         const next = await book(config, owner, page);
         if (active) {
           update(next);
@@ -402,7 +404,11 @@ export function FixedLoans({
       } catch (e) {
         if (active) {
           update(undefined);
-          fail(lendingError(e));
+          fail(
+            loadingLoans
+              ? "We couldn’t load loans. Check your network and refresh."
+              : lendingError(e),
+          );
           if (e instanceof RevertedTransaction)
             notify(e.message, "attention", e.hash);
         }
