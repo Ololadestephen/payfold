@@ -398,3 +398,34 @@ it("distinguishes a loan list outage from a transaction failure", async () => {
     "couldn’t load loans",
   );
 });
+it("compares funded offers first and lets visitors estimate costs without signing", async () => {
+  vi.spyOn(fixed, "book").mockResolvedValue({
+    ...state,
+    owner: zeroAddress,
+    count: 2n,
+    rows: [{ ...loan, id: 2n, funded: false }, loan],
+  });
+  render(<Lending config={config} view="Borrow" />);
+  await screen.findByText("Funding unavailable");
+  expect(
+    screen
+      .getAllByRole("heading")
+      .filter((h) => h.textContent?.startsWith("#"))
+      .map((h) => h.textContent),
+  ).toEqual(["#1 · 1 USDC", "#2 · 1 USDC"]);
+  fireEvent.click(screen.getByText("Estimate repayment"));
+  expect(
+    screen.getByText("Repay 10.2 USDC including 0.2 USDC interest."),
+  ).toBeTruthy();
+  const rate = screen.getByLabelText("Flat interest (%)");
+  fireEvent.change(rate, { target: { value: "10.01" } });
+  expect(screen.getByText(/Use a positive USDC/)).toBeTruthy();
+  fireEvent.change(rate, { target: { value: "10" } });
+  fireEvent.change(screen.getByLabelText("Loan amount (USDC)"), {
+    target: { value: "1.000001" },
+  });
+  expect(
+    screen.getByText("Repay 1.100001 USDC including 0.1 USDC interest."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Accept loan" })).toBeNull();
+});

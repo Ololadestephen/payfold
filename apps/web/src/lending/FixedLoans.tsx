@@ -3,6 +3,7 @@ import { getAddress, isAddress, isAddressEqual, zeroAddress } from "viem";
 import { RefreshCw } from "lucide-react";
 import { display } from "../amounts";
 import type { Account } from "../account";
+import { RepaymentCalculator } from "./RepaymentCalculator";
 import { defaultSplit } from "./defaultSplit";
 import { MAINNET, type Config } from "../network/local";
 import { compute, usdc } from "./market";
@@ -161,7 +162,7 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
     !late &&
     l.claimAt < l.dueAt + 14n * day;
   const status = [
-    "Open",
+    l.funded ? "Open" : "Funding unavailable",
     "Active",
     "Repaid",
     "Collateral claimed",
@@ -195,17 +196,6 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
       </div>
       <dl>
         <div>
-          <dt>Collateral</dt>
-          <dd>{shares(l.collateral)}</dd>
-        </div>
-        <div>
-          <dt>On default</dt>
-          <dd>
-            {shares(defaultSplit(l.collateral).lender)} to lender ·{" "}
-            {shares(defaultSplit(l.collateral).borrower)} to borrower
-          </dd>
-        </div>
-        <div>
           <dt>Flat interest</dt>
           <dd>{cash(l.repayment - l.principal)}</dd>
         </div>
@@ -220,6 +210,17 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
               ? String(l.duration / day) +
                 (l.duration === day ? " day" : " days")
               : String(l.duration) + " seconds"}
+          </dd>
+        </div>
+        <div>
+          <dt>Collateral</dt>
+          <dd>{shares(l.collateral)}</dd>
+        </div>
+        <div>
+          <dt>On default</dt>
+          <dd>
+            {shares(defaultSplit(l.collateral).lender)} to lender ·{" "}
+            {shares(defaultSplit(l.collateral).borrower)} to borrower
           </dd>
         </div>
         {l.status === 0 && (
@@ -451,14 +452,19 @@ export function FixedLoans({
     reload(next);
   }
   const controls = state && { state, busy, send };
-  const rows = state?.rows.filter((l) =>
-    earn
-      ? account && isAddressEqual(owner, l.lender)
-      : !isAddressEqual(owner, l.lender) &&
-        ((l.status === 0 &&
-          (l.borrower === zeroAddress || isAddressEqual(l.borrower, owner))) ||
-          (account && isAddressEqual(l.borrower, owner) && l.dueAt > 0n)),
-  );
+  const priority = (loan: Listing) =>
+    loan.status === 1 ? 0 : loan.status === 0 ? (loan.funded ? 1 : 2) : 3;
+  const rows = state?.rows
+    .filter((l) =>
+      earn
+        ? account && isAddressEqual(owner, l.lender)
+        : !isAddressEqual(owner, l.lender) &&
+          ((l.status === 0 &&
+            (l.borrower === zeroAddress ||
+              isAddressEqual(l.borrower, owner))) ||
+            (account && isAddressEqual(l.borrower, owner) && l.dueAt > 0n)),
+    )
+    .sort((a, b) => priority(a) - priority(b));
   return (
     <article className="loans fixedLoans">
       <div className="recordHead">
@@ -468,15 +474,18 @@ export function FixedLoans({
         </button>
       </div>
       <p>
-        Fixed term · {MAINNET ? "Elysium" : "Local test funds only"}
-        {state && " · Block time " + time(state.timestamp)}
+        {!MAINNET && "Local test funds only · "}
+        {earn
+          ? "Set a term of 1 to 90 days. Interest is paid only on repayment. If the borrower defaults, the Compute you receive may be worth less than you lent."
+          : "Pledge Compute for 1 to 90 days. If you miss the repayment deadline, up to 80% of your collateral goes to the lender."}
       </p>
+      <RepaymentCalculator />
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Checking loan details…</p>}
       {!account && (
         <p>
           {earn
-            ? "Sign in to offer USDC loans backed by Compute. You earn interest only if the borrower repays."
+            ? "Sign in to offer a USDC loan."
             : "Sign in to borrow against your Compute at a fixed cost."}
         </p>
       )}
@@ -505,7 +514,6 @@ export function FixedLoans({
           {account && earn && (
             <HeldRepayment {...controls} app={config.address} />
           )}
-          {account && earn && <NewOffer {...controls} app={config.address} />}
           {account && !earn && (
             <div className="loanPair">
               <strong>{shares(state.Compute.balance)} available</strong>
@@ -518,12 +526,17 @@ export function FixedLoans({
           {(!earn || account) && (
             <>
               <h2>
-                {earn ? "Your offers and loans" : "Loans and available offers"}
+                {earn
+                  ? "Your offers and loans"
+                  : "Available offers and your loans"}
               </h2>
               {!rows?.length && (
                 <p>
-                  No matching loans on this page. Refresh to check for new
-                  offers.
+                  {state.count > pageSize
+                    ? "No matches on this page. Check the other pages for loans and offers."
+                    : earn
+                      ? "You have no offers or loans yet."
+                      : "No offers available right now. Check back when a lender posts an offer."}
                 </p>
               )}
               {rows?.map((l) => (
@@ -550,12 +563,11 @@ export function FixedLoans({
               )}
             </>
           )}
+          {account && earn && <NewOffer {...controls} app={config.address} />}
           <div className="loanFoot">
             Payfold{" "}
             <CopyValue label="Payfold contract" value={config.address} />
-            <a href={earn ? "#/borrow" : "#/earn"}>
-              {earn ? "Borrow USDC" : "Earn on USDC"} →
-            </a>
+            <span>Block time {time(state.timestamp)}</span>
           </div>
         </>
       )}

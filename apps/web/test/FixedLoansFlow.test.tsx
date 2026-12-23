@@ -94,7 +94,7 @@ it("drops an expired offer and lets the borrower revoke the unused approval with
   render(<FixedLoans config={config} account={borrower} view="Borrow" />);
   await screen.findByRole("button", { name: "Accept loan" });
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-  await screen.findByText(/No matching loans/);
+  await screen.findByText(/No offers available right now/);
   expect(screen.queryByRole("button", { name: "Accept loan" })).toBeNull();
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Revoke Compute" }));
