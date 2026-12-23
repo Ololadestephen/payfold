@@ -1,6 +1,6 @@
 import { MAINNET } from "../network/release";
 import { useRef, useState } from "react";
-import { Send, Menu, X, Layers, Link2, BadgeCheck, Server } from "lucide-react";
+import { Send, Menu, X, Server } from "lucide-react";
 import { MONTRA_SECURITY_DOCS } from "../ui";
 import { Brand } from "./Brand";
 import { Calculator } from "./Calculator";
@@ -16,6 +16,12 @@ import { SANDBOX } from "../network/local";
 import "./site.css";
 import "./sections.css";
 import "./responsive.css";
+
+const networkLabel = MAINNET
+  ? "Elysium mainnet"
+  : SANDBOX
+    ? "Payfold sandbox, test funds only"
+    : "Local Elysium fork, test funds only";
 
 const navigation = [
   ["#/guide", "How it works"],
@@ -133,10 +139,8 @@ function Home() {
               teams.
             </h1>
             <p>
-              No existing wallet required to receive. Recipients can keep
-              Compute shares, redeem the four underlying assets, convert to
-              USDC, send funds onward, or borrow against Compute when a lender
-              is available.
+              Pay a friend or run payroll. Recipients can sign in by email, keep
+              their shares or convert them to USDC.
             </p>
             <div className="heroActions">
               <a className="action" href="/#/send">
@@ -149,55 +153,14 @@ function Home() {
             </div>
             <a className="networkNote" href="/#/network">
               <Server />
-              {MAINNET
-                ? "Elysium mainnet"
-                : SANDBOX
-                  ? "Payfold sandbox, test funds only"
-                  : "Local Elysium fork, test funds only"}
+              {networkLabel}
             </a>
           </div>
           <InvoiceFolder payout={payout} />
         </div>
       </section>
-      <Calculator payout={payout} />
-      <section className="walkthrough wrap">
-        <div>
-          <h2>
-            From request <br />
-            <em>to receipt</em>
-          </h2>
-        </div>
-        <div>
-          <h3>
-            <Layers />
-            Set the terms
-          </h3>
-          <p>
-            Choose shares or all four underlying assets, pick an expiry and sign
-            as the recipient. You can limit payment to a specific wallet.
-          </p>
-          <h3>
-            <Link2 />
-            Send the link
-          </h3>
-          <p>
-            Your client reviews the share cost before connecting. If approval is
-            needed, they authorize the exact amount before signing the payment.
-          </p>
-          <h3>
-            <BadgeCheck />
-            Check the delivery
-          </h3>
-          <p>
-            Payfold checks the recipient’s balance changes. If even one asset
-            falls short, the whole payment reverts.
-          </p>
-          <a href="/#/guide" className="textLink">
-            Read the payment guide
-          </a>
-        </div>
-      </section>
       <Audience />
+      <Calculator payout={payout} />
       <ForTeams />
       <Basket />
       <Confidence />
@@ -232,33 +195,36 @@ function Guide() {
       <h1>
         How <em>Payfold</em> works
       </h1>
-      <h2>The recipient sets the terms</h2>
+      <h2>Send Compute</h2>
       <p>
-        Choose a share amount and expiry. Keep the Compute shares or ask for the
-        assets inside. For assets, review each minimum before creating the
-        invoice. Send the link to your client.
+        Sign in and enter an email or Elysium wallet address. For email
+        payments, use a verified email or Google account. Choose the amount and
+        add HYPE if you want to cover the recipient’s first network fee.
       </p>
-      <h2>The payer reviews the link</h2>
       <p>
-        Check the recipient address and share cost. The estimated quantities
-        come from a specific block. If approval is needed, authorize the exact
-        amount. Payfold checks the terms again and simulates the payment before
-        asking for a payment signature.
+        Check the full address and amount. If prompted, approve the exact number
+        of shares, then sign the payment. Check Activity for confirmation before
+        trying again.
       </p>
-      <h2>The contract checks delivery</h2>
+      <h2>Receive a payment</h2>
       <p>
-        A share invoice sends Compute directly. For an asset invoice, Montra
-        redeems the shares to the recipient. Payfold checks each balance
-        increase against the agreed minimum. The invoice can settle once.
+        Sign in with the email or wallet the sender used. Open Portfolio to keep
+        your Compute, redeem the four assets or check a USDC quote. You need
+        HYPE to move funds, but receiving them is free.
       </p>
-      <h2>Either party can check the receipt</h2>
+      <h2>Request a payment by invoice</h2>
       <p>
-        Open the link without a wallet to see the shares spent and the amounts
-        received. If the app loses access to payment evidence, it withholds
-        confirmation until the transaction can be checked again.
+        Choose the number of shares, expiry and delivery method. For the
+        underlying assets, review the minimum for each token. Sign and share the
+        link with the payer.
       </p>
-      <a href="/#/create" className="action">
-        Create invoice
+      <p>
+        The payer opens the link to settle the invoice. A separate direct
+        transfer leaves it unpaid. Once it settles, anyone with the link can
+        check the receipt.
+      </p>
+      <a href="/#/send" className="action">
+        Send payment
       </a>
     </article>
   );
@@ -294,8 +260,11 @@ function Page({ page }: { page: string }) {
             Page <em>unavailable</em>
           </h1>
           <p>
-            Check the address. If you have an invoice number, you can look it up
-            on Elysium.
+            Check the address or{" "}
+            <a className="textLink" href="/#/open">
+              look up an invoice
+            </a>
+            .
           </p>
           <a className="action" href="/">
             Back to Payfold
@@ -329,11 +298,7 @@ export function Site({ hash }: { hash: string }) {
         <div className="wrap">
           <div>
             <Brand />
-            <p>
-              {MAINNET
-                ? "Elysium mainnet"
-                : "Local Elysium fork, test funds only"}
-            </p>
+            <p>{networkLabel}</p>
           </div>
           <div>
             <a href="/#/send">Send payment</a>

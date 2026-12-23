@@ -109,29 +109,10 @@
 .lookupSection .action {
   width: 100%;
 }
-.walkthrough,
 .common {
   align-items: start;
 }
-.walkthrough h3 {
-  font-size: var(--lead);
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-}
-.walkthrough h3 svg {
-  width: var(--s5);
-  height: var(--s5);
-}
-.site .walkthrough p {
-  margin: var(--s2) 0 0 36px;
-  max-width: 48ch;
-}
-.walkthrough p + h3 {
-  margin-top: var(--s6);
-}
-.common .textLink,
-.walkthrough .textLink {
+.common .textLink {
   margin-top: var(--s4);
 }
 .questions details[open] summary svg {

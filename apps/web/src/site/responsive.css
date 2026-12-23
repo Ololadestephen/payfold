@@ -49,7 +49,6 @@
   }
   .intro,
   .split,
-  .walkthrough,
   .common {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s6);
@@ -89,7 +88,6 @@
   }
   .choiceArea,
   .lookupSection,
-  .walkthrough,
   .common,
   .site .inner {
     padding-block: var(--s7);
@@ -133,8 +131,5 @@
   .quantity,
   .site {
     overflow-wrap: anywhere;
-  }
-  .site .walkthrough p {
-    margin-left: 0;
   }
 }

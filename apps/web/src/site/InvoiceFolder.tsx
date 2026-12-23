@@ -51,16 +51,7 @@ export function InvoiceFolder({ payout }: { payout?: Payout }) {
   const [inside, setInside] = useState(false);
   return (
     <div className="folder-root">
-      <button
-        className="folder-stage"
-        aria-expanded={inside}
-        type="button"
-        data-open={inside}
-        onClick={() => setInside(!inside)}
-        aria-label={
-          inside ? "View example invoice" : "View assets in the example invoice"
-        }
-      >
+      <div className="folder-stage" data-open={inside}>
         <span className="folder-layer folder-back" />
         <span className="folder-layer folder-item spare" />
         <span className="folder-layer folder-item slip" aria-hidden="true">
@@ -94,14 +85,26 @@ export function InvoiceFolder({ payout }: { payout?: Payout }) {
             </>
           )}
         </span>
-        <span className="folder-layer folder-front">
-          <FolderFace />
-          <span className="folderToggle">
-            {inside ? <FileText /> : <Layers />}
-            {inside ? "View invoice" : "View assets"}
+        <button
+          type="button"
+          className="folder-button"
+          aria-expanded={inside}
+          aria-label={
+            inside
+              ? "View example invoice"
+              : "View assets in the example invoice"
+          }
+          onClick={() => setInside(!inside)}
+        >
+          <span className="folder-layer folder-front">
+            <FolderFace />
+            <span className="folderToggle">
+              {inside ? <FileText /> : <Layers />}
+              {inside ? "View example invoice" : "View assets"}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+      </div>
       {inside && payout && (
         <div className="folderDetails">
           <strong>

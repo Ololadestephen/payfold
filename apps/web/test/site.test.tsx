@@ -167,9 +167,10 @@ it("reveals the portfolio inside the example invoice without starting a payment"
   });
   fireEvent.click(folder);
   for (const symbol of ["wNVDAx", "EQANT", "EQSPCX", "EQMU"])
-    expect(folder.textContent).toContain(symbol);
+    expect(screen.getByRole("status").textContent).toContain(symbol);
   fireEvent.click(screen.getByRole("button", { name: "View example invoice" }));
-  expect(folder.textContent).toContain("Example invoice");
+  expect(folder.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.getByRole("status").textContent).toContain("Example invoice");
   expect(location.hash).toBe("");
 });
 

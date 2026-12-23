@@ -20,6 +20,12 @@
   text-align: left;
   border-radius: var(--panel);
 }
+.folder-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: inherit;
+}
 .folder-layer {
   position: absolute;
   display: block;
@@ -187,23 +193,29 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: var(--s5);
+  padding-inline: var(--s4);
   background: var(--cover);
   color: white;
 }
-.folder-stage[aria-expanded="true"] .folder-layer {
+.folder-stage[data-open="true"] .folder-layer {
   display: none;
 }
-.folder-stage[aria-expanded="true"]::before {
-  content: "Estimated payout";
+.folder-stage[data-open="true"] .folder-button {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding-inline: var(--s4);
 }
-.folder-stage[aria-expanded="true"] .folder-front {
+.folder-stage[data-open="true"]::before {
+  content: "Estimate";
+}
+.folder-stage[data-open="true"] .folder-front {
   display: contents;
 }
-.folder-stage[aria-expanded="true"] .folder-face {
+.folder-stage[data-open="true"] .folder-face {
   display: none;
 }
-.folder-stage[aria-expanded="true"] .folderToggle {
+.folder-stage[data-open="true"] .folderToggle {
   position: static;
 }
 .folderDetails {

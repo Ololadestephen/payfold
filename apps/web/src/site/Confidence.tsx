@@ -35,18 +35,16 @@ export function Confidence() {
           <Wallet />
           <h3>Exact approval</h3>
           <p>
-            If the payer needs to approve Compute, Payfold requests the invoice
-            amount. It checks the terms again and simulates payment before the
-            next signature.
+            Approve only the shares needed. Payfold checks the invoice and
+            simulates payment before you sign.
           </p>
         </Spotlight>
         <Spotlight>
           <ShieldCheck />
           <h3>All assets or none</h3>
           <p>
-            Review each token minimum before signing. If any amount falls short,
-            the entire payment reverts. Payfold holds no funds between
-            transactions.
+            For asset invoices, check each token minimum. If one falls short,
+            the entire payment reverts.
           </p>
         </Spotlight>
         <Spotlight>
@@ -67,28 +65,23 @@ export function Audience() {
     <section className="wrap split audience">
       <div>
         <h2>
-          Built for <em>senders and recipients</em>
+          Paying in <em>Compute</em>
         </h2>
-        <p>
-          Pay a friend, a contractor or an entire team in Compute. Everyone
-          decides what to do with their payment afterward.
-        </p>
+        <p>Each Compute share represents a basket of four assets on Elysium.</p>
       </div>
       <div>
         <h3>For senders</h3>
         <p>
-          Sign in with Wallet, Email or Google. Enter an email or wallet
-          address, choose an amount in Compute or a USD estimate, and review the
-          exact transfer before signing.
+          Enter an email or wallet address. Set the amount in shares or use a
+          dollar estimate. You can include HYPE for network fees.
         </p>
         <h3>For recipients</h3>
         <p>
-          Receive Compute with no existing wallet required. Keep the shares,
-          redeem the four underlying assets, convert to USDC, send onward, or
-          borrow USDC against Compute when a lender is available.
+          Keep your shares, redeem the four assets or convert to USDC. You can
+          also borrow USDC against Compute if a lender offers terms you accept.
         </p>
-        <a className="textLink" href="/#/send">
-          Send a payment
+        <a className="textLink" href="/#/guide">
+          Read the payment guide
         </a>
       </div>
     </section>
@@ -96,6 +89,7 @@ export function Audience() {
 }
 
 export function ForTeams({ page = false }: { page?: boolean }) {
+  const Subheading = page ? "h2" : "h3";
   const Heading = page ? "h1" : "h2";
   return (
     <section className={"teams " + (page ? "reading" : "wrap split")}>
@@ -104,19 +98,29 @@ export function ForTeams({ page = false }: { page?: boolean }) {
           One payroll, <em>individual choices</em>
         </Heading>
         <p>
-          Each contributor sets their own delivery terms. Your team funds every
-          invoice with the same Compute shares.
+          Pay someone directly by email or wallet, or collect invoices so each
+          person can choose shares or the underlying assets.
         </p>
       </div>
       <div>
-        <h3>Plan the next pay run</h3>
+        {page && (
+          <>
+            <Subheading>Invite a teammate</Subheading>
+            <p>
+              Sign in with email or Google and open Team. Invite a contributor
+              to confirm their receiving wallet. Accepting an invitation doesn’t
+              send funds.
+            </p>
+          </>
+        )}
+        <Subheading>Pay invoices together</Subheading>
         <p>
-          Collect up to 12 invoice links, check your treasury balance and spot
-          requests that need attention. Review and sign each payment separately.
+          Review 2 to 12 invoices, check the total and add optional HYPE for
+          each recipient. If one payment fails, the whole batch reverts.
         </p>
-        <h3>Reconcile the last one</h3>
+        <Subheading>Keep a payment record</Subheading>
         <p>
-          Export verified payments as a CSV with the exact shares spent, assets
+          Export verified invoices as a CSV with the shares spent, assets
           delivered and transaction references.
         </p>
         <a className="textLink" href="/#/team">

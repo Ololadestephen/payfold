@@ -104,7 +104,10 @@ function Snapshot({
       )}
       <div className="snapshotFoot">
         {state && state !== "failed" && !network && (
-          <p>Local block {state.quote.at.toLocaleString("en-US")}</p>
+          <p>
+            {MAINNET ? "Elysium" : "Local"} block{" "}
+            {state.quote.at.toLocaleString("en-US")}
+          </p>
         )}
         {state && (
           <button type="button" className="textLink" onClick={recheck}>
@@ -204,8 +207,8 @@ export function Network() {
           signing.
         </p>
         <Snapshot {...basket} network />
-        <a className="action" href="#/create">
-          Create invoice
+        <a className="action" href="#/send">
+          Send payment
         </a>
       </article>
     );
@@ -230,8 +233,8 @@ export function Network() {
         The app checks the network and the deployment block before connecting.
         Restarting the fork can invalidate old links.
       </p>
-      <a className="action" href="#/create">
-        Create invoice
+      <a className="action" href="#/send">
+        Send payment
       </a>
     </article>
   );
