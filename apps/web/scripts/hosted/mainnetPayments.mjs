@@ -97,10 +97,12 @@ export function mainnetPayments(release, readers = nodes) {
     );
     requireTeam(
       proofs[0].hash === proofs[1].hash &&
-        proofs[0].blockNumber === proofs[1].blockNumber,
+        proofs[0].blockNumber === proofs[1].blockNumber &&
+        proofs[0].nativeGift === proofs[1].nativeGift,
       "Payment confirmation pending. Do not send again.",
       409,
     );
+    return proofs[0];
   }
   return { head, verify };
 }
