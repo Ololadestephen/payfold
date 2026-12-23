@@ -87,7 +87,7 @@ function Roster({
           <h3>Invite a member</h3>
           <p>
             {canEmail
-              ? "We’ll email a private link that expires in seven days. Open it on this computer."
+              ? "We’ll email a private link that expires in seven days. Sign in with the invited email."
               : "Share the link yourself. Only the invited email can join within seven days. No email will be sent."}
           </p>
           <TeamForm

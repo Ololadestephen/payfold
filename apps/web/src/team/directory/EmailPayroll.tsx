@@ -101,9 +101,7 @@ export function EmailPaymentList({
             </>
           ) : (
             <details>
-              <summary>
-                Prepared · Check Activity if you already signed
-              </summary>
+              <summary>Prepared · Check Activity if you already signed</summary>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -209,8 +207,8 @@ export function EmailPayroll({
       </p>
       {list.testSender && (
         <p>
-          Resend test emails only reach the Resend account address. You can also
-          share a receipt link on this computer.
+          Email delivery is limited to the Resend account address. Share the
+          receipt link privately with other recipients.
         </p>
       )}
       {!list.live && <p>Preview mode · No email will be sent.</p>}

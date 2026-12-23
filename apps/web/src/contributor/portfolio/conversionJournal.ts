@@ -142,7 +142,7 @@ export async function submitConversion(
         head.hash !== zeroHash &&
         head.number >= block &&
         pending === reviewedNonce,
-      "Local block or wallet nonce changed. Review again.",
+      "The block or wallet nonce changed. Review the swap again.",
     );
     let activeBlock = block;
     let activeBlockHash = blockHash;
@@ -183,7 +183,7 @@ export async function submitConversion(
     requireCheck(
       walletBlock?.hash === activeBlockHash &&
         originBlock.hash === activeBlockHash,
-      "Local block or wallet nonce changed. Review again.",
+      "The block or wallet nonce changed. Review the swap again.",
     );
     const entry: Request = {
       step,

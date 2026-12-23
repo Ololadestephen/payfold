@@ -22,17 +22,44 @@ try {
           ? route.continue()
           : route.abort(),
       );
-      for (const hash of ["", "#/send", "#/borrow", "#/earn", "#/team"]) {
+      const publicPages = [
+        "",
+        "#/faq",
+        "#/guide",
+        "#/open",
+        "#/network",
+        "#/for-teams",
+      ];
+      for (const hash of [
+        ...publicPages,
+        "#/send",
+        "#/borrow",
+        "#/earn",
+        "#/team",
+        "#/dashboard",
+        "#/invoices",
+        "#/activity",
+        "#/portfolio",
+        "#/settings",
+        "#/create",
+      ]) {
         await page.goto(base + hash);
-        if (hash)
+        if (!publicPages.includes(hash))
           await page
             .getByText(/couldn’t verify the Elysium deployment/)
             .waitFor();
         else await page.locator("h1").first().waitFor();
+        if (hash === "#/faq") {
+          await page.locator("details").evaluateAll((items) =>
+            items.forEach((item) => {
+              item.open = true;
+            }),
+          );
+        }
         const text = await page.locator("body").innerText();
         assert.doesNotMatch(
           text,
-          /Anvil|local fork|test funds|test payer|test recipient|31337/i,
+          /Anvil|local (?:\w+ )*fork|test (?:funds|payer|recipient|HYPE|network)|31337|Morpho simulation|sandbox session/i,
         );
         assert.ok(
           await page.evaluate(

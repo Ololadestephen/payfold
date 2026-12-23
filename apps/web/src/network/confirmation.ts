@@ -40,7 +40,7 @@ export async function verifyAtConfirmationHead<T>(
     policy === "finalized"
       ? await readFinalized(read)
       : await read({ blockTag: "latest" });
-  if (!isMined(head)) throw new Error("Invalid local head.");
+  if (!isMined(head)) throw new Error("Couldn’t verify the latest block.");
   if (head.number < settlementBlock)
     throw new Error(
       policy === "finalized"

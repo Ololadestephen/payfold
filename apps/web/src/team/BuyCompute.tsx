@@ -204,9 +204,7 @@ function PurchaseForm({
       )}
       {error && <p role="alert">{error}</p>}
       {!config.computePurchases && (
-        <p role="status">
-          Quotes only. This sandbox session does not support purchases.
-        </p>
+        <p role="status">Quotes only. Purchases are unavailable.</p>
       )}
       {error && !quote ? (
         <button

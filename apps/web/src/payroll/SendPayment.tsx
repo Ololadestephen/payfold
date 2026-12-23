@@ -434,7 +434,7 @@ export function SendPayment({ config, account, connect }: Props) {
                 </p>
                 {directory?.testSender && (
                   <p className="hint">
-                    Resend test mode only delivers to the Resend account email.
+                    Email delivery is limited to the Resend account address.
                     Share the receipt link privately for other addresses.
                   </p>
                 )}

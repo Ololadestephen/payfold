@@ -33,13 +33,16 @@ import { assertSufficientGas, checkNativeFeeFunds } from "../../network/gas";
 
 async function checkConversionAnchor() {
   const { hash } = await client.getBlock({ blockNumber: conversionPin });
-  requireCheck(hash === conversionPinHash, "Unexpected conversion fork.");
+  requireCheck(
+    hash === conversionPinHash,
+    "Couldn’t verify the Elysium block for this swap.",
+  );
 }
 
 export async function checkConversionFork(config: Config, block: bigint) {
   requireCheck(
     BigInt(config.deploymentBlock) > conversionPin,
-    "Start the local conversion fork to sign a swap.",
+    "This deployment does not support swaps.",
   );
   await Promise.all([
     checkLocalChain(config, block),

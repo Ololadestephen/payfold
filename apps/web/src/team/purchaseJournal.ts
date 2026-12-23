@@ -97,10 +97,7 @@ export async function submitPurchase(
     !account.local && isAddressEqual(account.address, buyer),
     "Connect the browser wallet receiving Compute.",
   );
-  requireCheck(
-    config.computePurchases,
-    "Purchases are disabled in this sandbox session.",
-  );
+  requireCheck(config.computePurchases, "Purchases are disabled.");
   const key = purchaseKey(config, buyer);
   const { provider } = account;
   async function send() {

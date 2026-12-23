@@ -143,9 +143,9 @@ function DirectoryPanel({
             </p>
             {list.testSender && (
               <p>
-                Resend test mode only delivers to the Resend account email. For
-                anyone else, use their wallet address or share a private payment
-                link on this computer.
+                Email delivery is limited to the Resend account address. For
+                anyone else, use a wallet address or share a private payment
+                link.
               </p>
             )}
             {direct && list.live && (

@@ -47,7 +47,7 @@ export function InvoiceRow({
           <dd>
             {label && (
               <span className="recipientLabel">
-                Local label <bdi>{label}</bdi>
+                Browser label <bdi>{label}</bdi>
               </span>
             )}
             <span>{invoice.recipient}</span>
