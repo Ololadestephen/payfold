@@ -65,7 +65,7 @@ export function Member({ row, config, manage }: Props) {
       {row.state === "Accepted" && (
         <>
           <p>Receiving wallet · {row.recipient}</p>
-          {config.lendingOracle &&
+          {(config.fixedTerm || config.lendingOracle) &&
             row.recipient &&
             (manage ? (
               <details className="paymentOptions">

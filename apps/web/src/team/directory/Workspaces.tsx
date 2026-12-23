@@ -117,7 +117,7 @@ function Roster({
                 {m.email} · {m.role}
               </strong>
               <p>{m.wallet}</p>
-              {owner && !self && config.lendingOracle && (
+              {owner && !self && (config.fixedTerm || config.lendingOracle) && (
                 <details className="paymentOptions">
                   <summary>Pay team member</summary>
                   <p>
@@ -180,7 +180,7 @@ function TeamPicker({ account, config }: Props) {
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
   const current = teams.find((t) => t.id === selected) ?? teams[0];
-  const update: Update = async (action, fields = {}) => {
+  const update: Update = async (action, fields) => {
     setBusy(true);
     setError("");
     try {
@@ -193,6 +193,10 @@ function TeamPicker({ account, config }: Props) {
       setLink(result.link ?? "");
       return true;
     } catch (e) {
+      // A failed action can mean access changed in another session.
+      setTeams([]);
+      setSelected("");
+      setLink("");
       setError(
         e instanceof TeamFailure
           ? e.message
@@ -273,7 +277,10 @@ export function Workspaces({
       <summary>My teams</summary>
       {expanded &&
         (account?.team ? (
-          <TeamPicker {...{ account, config }} />
+          <TeamPicker
+            key={config.deploymentBlockHash + account.address}
+            {...{ account, config }}
+          />
         ) : (
           <p>Sign in with email or Google to create or manage teams.</p>
         ))}

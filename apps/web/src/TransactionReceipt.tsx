@@ -42,7 +42,7 @@ async function readReceipt(hash: string) {
   );
   const operation =
     fixedEvent(receipt, config.address) ??
-    (config.lendingOracle ? lendingCall(tx, config.lendingOracle) : undefined);
+    lendingCall(tx, config.lendingOracle, config.address);
   return { receipt, operation, timestamp: block.timestamp };
 }
 

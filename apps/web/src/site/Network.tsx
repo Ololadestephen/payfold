@@ -123,7 +123,7 @@ export function Basket() {
   const lending =
     basket.state &&
     basket.state !== "failed" &&
-    basket.state.config.lendingOracle;
+    (basket.state.config.fixedTerm || basket.state.config.lendingOracle);
   const [tolerance, setTolerance] = useState<bigint>();
   return (
     <section className="choiceArea">
@@ -162,8 +162,8 @@ export function Basket() {
               After <em>payday</em>
             </h2>
             <p>
-              Explore the local lending market with test funds. The simulation
-              uses a fixed Compute price and simulated USDC liquidity.
+              Try fixed-term loans with test funds. Lenders set the amount,
+              repayment and collateral.
             </p>
             <a className="textLink" href="#/activity">
               View transaction history
@@ -176,8 +176,8 @@ export function Basket() {
               </a>
             </h3>
             <p>
-              Deposit Compute as collateral. Interest increases your debt, and
-              your collateral can be liquidated.
+              Pledge Compute to borrow USDC. Repay before the grace period ends
+              or lose the entire pledge.
             </p>
             <h3>
               <a className="textLink" href="#/earn">
@@ -185,8 +185,8 @@ export function Basket() {
               </a>
             </h3>
             <p>
-              Supply USDC to earn variable interest. Withdrawals depend on
-              available liquidity, and unpaid loans can reduce your balance.
+              Offer USDC for a fixed return if repaid. On default, the pledged
+              Compute may be worth less than you lent.
             </p>
           </div>
         </div>

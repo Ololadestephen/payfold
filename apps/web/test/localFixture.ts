@@ -1,6 +1,6 @@
 import type { Config, Invoice } from "../src/network/protocol";
 
-export const config: Required<Omit<Config, "lendingOracle">> = {
+export const config: Required<Omit<Config, "lendingOracle" | "fixedTerm">> = {
   computePurchases: true,
   address: "0x0000000000000000000000000000000000000001",
   recipient: "0x0000000000000000000000000000000000000002",

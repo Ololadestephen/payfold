@@ -172,3 +172,36 @@ it("reads the settled repayment from the transfer and ignores allowance changes"
     settledAmount(operation, { ...receipt, from: config.recipient }),
   ).toThrow();
 });
+
+it("checks the exact Payfold approval without a Morpho oracle", () => {
+  const tx = {
+    from: config.payer,
+    to: usdc,
+    input: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "approve",
+      args: [config.address, 1000000n],
+    }),
+  } as const;
+  const op = lendingCall(tx, undefined, config.address);
+  expect(op?.category).toBe("Approvals");
+  expect(lendingCall(tx, undefined, config.recipient)).toBeUndefined();
+  const receipt = (spender: Address) =>
+    ({
+      from: config.payer,
+      status: "success",
+      logs: [
+        {
+          address: usdc,
+          topics: encodeEventTopics({
+            abi: erc20Abi,
+            eventName: "Approval",
+            args: { owner: config.payer, spender },
+          }),
+          data: toHex(1000000n, { size: 32 }),
+        },
+      ],
+    }) as unknown as TransactionReceipt;
+  expect(settledAmount(op!, receipt(config.address))).toBe("1 USDC");
+  expect(() => settledAmount(op!, receipt(core))).toThrow(/matching/);
+});

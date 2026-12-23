@@ -434,7 +434,7 @@ export function ConversionAction({
           />
         </div>
       )}
-      {signer && config.lendingOracle && (
+      {signer && (config.fixedTerm || config.lendingOracle) && (
         <div className="paymentOptions">
           <h2>Send USDC</h2>
           <p>

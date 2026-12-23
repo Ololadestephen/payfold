@@ -10,7 +10,12 @@ import { WalletContext } from "../contributor/portfolio/WalletContext";
 import { Brand } from "../site/Brand";
 import { TeamInvitation } from "../team/directory/TeamInvitation";
 import { subscribeInvite, pendingInvite } from "../team/directory/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Plus,
   Wallet,
@@ -53,7 +58,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
           ? "Invoice unavailable"
           : (page === "replace" ? "Replace invoice" : "Invoice") + " #" + id));
   const result = useInvoice(config, id, account?.address, session.revision);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setPicker(false);
     session.setMessage("");
   }, [hash, session.setMessage]);

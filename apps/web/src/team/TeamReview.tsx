@@ -242,7 +242,7 @@ export function TeamReview() {
       <p>Pay a teammate or settle an invoice with test funds.</p>
       {config ? (
         <>
-          {!SANDBOX && config.lendingOracle && (
+          {!SANDBOX && (config.fixedTerm || config.lendingOracle) && (
             <details className="paymentOptions">
               <summary>Pay a wallet</summary>
               <p>

@@ -49,11 +49,11 @@ function marketOperation(input: Hex, oracle: Address) {
   const [category, action, token, incoming] = operations[functionName];
   return { category, action, token, incoming };
 }
-export function lendingCall(tx: Call, oracle: Address) {
+export function lendingCall(tx: Call, oracle?: Address, payfold?: Address) {
   if (!tx.to) return;
   try {
     if (isAddressEqual(tx.to, core)) {
-      return marketOperation(tx.input, oracle);
+      return oracle ? marketOperation(tx.input, oracle) : undefined;
     }
     if (!isAddressEqual(tx.to, compute) && !isAddressEqual(tx.to, usdc)) return;
     const call = decodeFunctionData({ abi: erc20Abi, data: tx.input });
@@ -67,11 +67,17 @@ export function lendingCall(tx: Call, oracle: Address) {
         value,
       };
     }
-    if (call.functionName !== "approve" || !isAddressEqual(call.args[0], core))
+    if (call.functionName !== "approve") return;
+    const spender = call.args[0];
+    if (
+      !(oracle && isAddressEqual(spender, core)) &&
+      !(payfold && isAddressEqual(spender, payfold))
+    )
       return;
     const value = call.args[1];
     return {
       category: "Approvals" as const,
+      spender,
       action: value
         ? "Approve " + (isAddressEqual(tx.to, compute) ? "Compute" : "USDC")
         : "Revoke approval",
@@ -130,7 +136,7 @@ export function settledAmount(
       return (
         event.eventName === "Approval" &&
         isAddressEqual(event.args.owner, owner) &&
-        isAddressEqual(event.args.spender, core) &&
+        isAddressEqual(event.args.spender, operation.spender) &&
         event.args.value === operation.value
       );
     return (
@@ -158,6 +164,26 @@ function relevant(op: Operation, wallet: Address | undefined, from: Address) {
     (op.category === "Transfers" && isAddressEqual(op.recipient, wallet))
   );
 }
+type MinedCall = Call & { hash: Hex };
+async function matchingReceipt(
+  tx: MinedCall,
+  blockNumber: bigint,
+  blockHash: Hex,
+) {
+  const receipt = await client.getTransactionReceipt({ hash: tx.hash });
+  requireCheck(
+    receipt.transactionHash === tx.hash &&
+      receipt.blockNumber === blockNumber &&
+      receipt.blockHash === blockHash &&
+      isAddressEqual(receipt.from, tx.from) &&
+      tx.to &&
+      receipt.to &&
+      isAddressEqual(receipt.to, tx.to),
+    "Lending receipt changed.",
+  );
+  return receipt;
+}
+
 async function blockEntries(
   blockNumber: bigint,
   config: Config,
@@ -169,23 +195,11 @@ async function blockEntries(
   });
   const entries: LendingEntry[] = [];
   for (const tx of block.transactions) {
-    const op = config.lendingOracle
-      ? lendingCall(tx, config.lendingOracle)
-      : undefined;
+    const op = lendingCall(tx, config.lendingOracle, config.address);
     const fixed = tx.to && isAddressEqual(tx.to, config.address);
     if (!fixed && (!op || !relevant(op, wallet, tx.from))) continue;
     const incoming = wallet && !isAddressEqual(tx.from, wallet);
-    const receipt = await client.getTransactionReceipt({ hash: tx.hash });
-    requireCheck(
-      receipt.transactionHash === tx.hash &&
-        receipt.blockNumber === blockNumber &&
-        receipt.blockHash === block.hash &&
-        isAddressEqual(receipt.from, tx.from) &&
-        tx.to &&
-        receipt.to &&
-        isAddressEqual(receipt.to, tx.to),
-      "Lending receipt changed.",
-    );
+    const receipt = await matchingReceipt(tx, blockNumber, block.hash);
     if (fixed) {
       const info = await fixedEntry(receipt, config.address, wallet);
       if (info)

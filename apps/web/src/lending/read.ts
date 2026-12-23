@@ -81,16 +81,24 @@ export async function snapshot(config: Config, owner: Address) {
 
 export async function verifyFork(
   config: Config,
-  oracle: Address,
+  oracle: Address | undefined,
   blockNumber: bigint,
 ) {
+  requireCheck(
+    oracle || (config.fixedTerm && !config.lendingOracle && !SANDBOX),
+    "Unrecognized local payment profile.",
+  );
   const [origin, version] = await Promise.all([
     client.getBlock({ blockNumber: pin }),
     client.request({ method: "web3_clientVersion" }),
     checkLocalChain(config, blockNumber),
     checkLocalDeployment(config, blockNumber),
-    checkCode(core, coreHash, blockNumber),
-    checkCode(oracle, keccak256(oracleCode), blockNumber),
+    ...(oracle
+      ? [
+          checkCode(core, coreHash, blockNumber),
+          checkCode(oracle, keccak256(oracleCode), blockNumber),
+        ]
+      : []),
   ]);
   requireCheck(
     origin.hash === pinHash && /^anvil\//i.test(version),

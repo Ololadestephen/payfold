@@ -13,6 +13,7 @@ import {
   type Hex,
 } from "viem";
 import { foundry } from "viem/chains";
+import { settlementHash } from "./settlement";
 import development from "./development.json";
 
 export type Config = {
@@ -22,6 +23,7 @@ export type Config = {
   payer?: Address;
   computePurchases?: boolean;
   lendingOracle?: Address;
+  fixedTerm?: true;
   invoiceId: string;
   deploymentBlockHash: Hex;
   deploymentBlock: string;
@@ -54,10 +56,6 @@ export const client = createPublicClient({
     fetchOptions: { redirect: "error" },
   }),
 });
-
-// Payfold runtime after substituting the factory, Compute and ordered asset commitment.
-const settlementHash =
-  "0x69ba50e85105c57089d24afe03ec9a27634f14453dca0d977d524f824af16967";
 
 export function requireCheck(
   condition: unknown,
@@ -93,6 +91,10 @@ export async function loadConfig(): Promise<Config> {
     "Local fork configuration unavailable.",
   );
   const data: Record<string, unknown> = await response.json();
+  return parseConfig(data);
+}
+
+function parseConfig(data: Record<string, unknown>): Config {
   // Accept the previous generated session format until the next local restart.
   const deploymentBlockHash = data?.deploymentBlockHash ?? data?.genesisHash;
   requireCheck(
@@ -128,6 +130,9 @@ export async function loadConfig(): Promise<Config> {
     recipient,
     payer,
     computePurchases: true,
+    ...(data.fixedTerm === true && !data.lendingOracle
+      ? { fixedTerm: true as const }
+      : {}),
     ...(data.lendingOracle
       ? { lendingOracle: localAddress(data.lendingOracle) }
       : {}),

@@ -33,6 +33,21 @@ export type Account = {
   | { local: false; provider: EIP1193Provider }
 );
 
+function localTarget(config: Config, to: Address, data: Hex) {
+  if (!config.lendingOracle && isAddressEqual(to, usdc)) {
+    const call = decodeFunctionData({ abi: erc20Abi, data });
+    if (
+      !(config.fixedTerm && call.functionName === "transfer") &&
+      (call.functionName !== "approve" ||
+        !isAddressEqual(call.args[0], config.address))
+    )
+      throw Error("Invalid local approval.");
+  }
+  const targets: Address[] = [config.address, compute, usdc];
+  if (config.lendingOracle) targets.push(core);
+  return targets.some((target) => isAddressEqual(target, to));
+}
+
 function localProvider(address: Address, config: Config): WalletRequests {
   const local = createWalletClient({
     transport: http(LOCAL_RPC_URL, {
@@ -55,21 +70,11 @@ function localProvider(address: Address, config: Config): WalletRequests {
     if (method !== "eth_sendTransaction")
       throw Error("Unsupported local request.");
     const [tx] = input.params;
-    if (!config.lendingOracle && tx.to && isAddressEqual(tx.to, usdc)) {
-      const call = decodeFunctionData({ abi: erc20Abi, data: tx.data });
-      if (
-        call.functionName !== "approve" ||
-        !isAddressEqual(call.args[0], config.address)
-      )
-        throw Error("Invalid local approval.");
-    }
-    const targets: Address[] = [config.address, compute, usdc];
-    if (config.lendingOracle) targets.push(core);
     if (
       !tx.from ||
       !isAddressEqual(tx.from, address) ||
       !tx.to ||
-      !targets.some((a) => isAddressEqual(a, tx.to)) ||
+      !localTarget(config, tx.to, tx.data) ||
       tx.value ||
       !/^anvil\//i.test(
         await client.request({ method: "web3_clientVersion" }),

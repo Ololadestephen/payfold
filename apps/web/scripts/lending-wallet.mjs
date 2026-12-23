@@ -25,6 +25,7 @@ import {
   oracleCode,
   pinHash,
 } from "../src/lending/market.ts";
+import { settlementHash } from "../src/network/settlement.ts";
 import { conversionDependencies } from "../src/network/conversionRoute.ts";
 
 const [inventory] = conversionDependencies.poolManager;
@@ -43,7 +44,10 @@ export async function lendingSession() {
   const config = JSON.parse(
     await readFile(new URL("../public/local.json", import.meta.url)),
   );
-  assert(isAddress(config.lendingOracle), "Start the lending fork first.");
+  assert(
+    isAddress(config.lendingOracle) || config.fixedTerm === true,
+    "Start the --fixed or --lending fork first.",
+  );
   const meta = await node.getMetadata();
   assert.equal(await node.getChainId(), 31337);
   assert.match(meta.clientVersion, /^anvil\//i);
@@ -52,6 +56,12 @@ export async function lendingSession() {
     (await node.getBlock({ blockNumber: BigInt(config.deploymentBlock) })).hash,
     config.deploymentBlockHash,
   );
+  assert.equal(
+    keccak256(await node.getCode({ address: config.address })),
+    settlementHash,
+  );
+  if (config.fixedTerm === true && !config.lendingOracle)
+    return { config, instance: meta.instanceId };
   assert.equal(
     await node.getCode({ address: config.lendingOracle }),
     oracleCode,
@@ -95,7 +105,7 @@ export async function fundWallet(address) {
     usdc,
     compute,
     config.address,
-    config.lendingOracle,
+    ...(config.lendingOracle ? [config.lendingOracle] : []),
     config.payer,
     config.recipient,
   ])

@@ -75,7 +75,7 @@ export async function walletFunds(
 ) {
   const head = await client.getBlock();
   requireCheck(
-    !SANDBOX && config.lendingOracle,
+    !SANDBOX && (config.fixedTerm || config.lendingOracle),
     "Open the local lending fork to make a payment.",
   );
   await verifyFork(config, config.lendingOracle, head.number);
@@ -185,7 +185,9 @@ export async function submitTransfer(
   async function send() {
     requireIdleWallet(config, from);
     requireCheck(
-      isAddressEqual(from, order.from) && !SANDBOX && config.lendingOracle,
+      isAddressEqual(from, order.from) &&
+        !SANDBOX &&
+        (config.fixedTerm || config.lendingOracle),
       "Check your wallet and network.",
     );
     await checkWallet(config, account.provider, from);
@@ -251,7 +253,7 @@ function verificationInput(config: Config, from: Address, supplied?: string) {
       hash &&
       isHash(hash) &&
       hash !== zeroHash &&
-      config.lendingOracle &&
+      (config.fixedTerm || config.lendingOracle) &&
       !SANDBOX,
     "Enter the transfer hash from wallet activity.",
   );

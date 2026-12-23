@@ -308,7 +308,13 @@ async function initialize({ abi, bytecode }) {
   const lendingOracle = lending
     ? await seedLending({ local, write, send, payer, recipient })
     : undefined;
-  const config = { ...deploymentConfig, recipient, payer, lendingOracle };
+  const config = {
+    ...deploymentConfig,
+    recipient,
+    payer,
+    lendingOracle,
+    fixedTerm: fixed || undefined,
+  };
   await mkdir(publicDir, { recursive: true });
   const temporary = new URL("../node_modules/.local.json.tmp", publicDir);
   await writeFile(temporary, JSON.stringify(config, null, 2) + "\n");

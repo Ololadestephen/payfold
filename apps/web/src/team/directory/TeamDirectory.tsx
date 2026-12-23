@@ -254,7 +254,7 @@ export function TeamDirectory({ config }: { config: Config }) {
         config={config}
         account={account}
       />
-      {config.lendingOracle && (
+      {(config.fixedTerm || config.lendingOracle) && (
         <button
           className="outline"
           aria-expanded={expanded && direct}
