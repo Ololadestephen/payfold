@@ -325,7 +325,9 @@ it("binds held USDC withdrawal to safe personal destinations and supports approv
     />,
   );
   await screen.findByText(/Held USDC repayment/);
-  expect(screen.getByText(/any later held repayment stays separate/)).toBeTruthy();
+  expect(
+    screen.getByText(/any later held repayment stays separate/),
+  ).toBeTruthy();
   const dest = screen.getByLabelText("Destination wallet");
   const withdrawBtn = screen.getByRole<HTMLButtonElement>("button", {
     name: "Withdraw 1.01 USDC",
@@ -359,10 +361,14 @@ it("binds held USDC withdrawal to safe personal destinations and supports approv
       view="Borrow"
     />,
   );
-  await screen.findByText(/Blocked from repaying because USDC is paused/);
-  expect(
-    screen.getAllByText(/no USDC approval required/i).length,
-  ).toBeGreaterThanOrEqual(2);
+  const paused = await screen.findByText(
+    /Blocked from repaying because USDC is paused/,
+  );
+  fireEvent.click(paused);
+  expect(paused.closest("details")?.open).toBe(true);
+  expect(screen.getByText(/no USDC approval required/i).textContent).toContain(
+    "14 days past due",
+  );
   expect(
     screen.getByRole("button", { name: "Extend grace (USDC restricted)" }),
   ).toBeTruthy();
@@ -380,7 +386,7 @@ it("binds held USDC withdrawal to safe personal destinations and supports approv
       view="Borrow"
     />,
   );
-  await screen.findByText(/Default finality applies/);
+  await screen.findByText(/Repayment closed. Grace can no longer be extended/);
   expect(
     screen.queryByText(/Blocked from repaying because USDC is paused/),
   ).toBeNull();

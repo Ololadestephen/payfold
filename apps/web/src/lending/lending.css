@@ -212,3 +212,28 @@
 .fixedLoans .loanForm input {
   width: 100%;
 }
+.fixedLoans .loanForm {
+  grid-row: auto;
+}
+.fixedLoans .loanMarket dl {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.fixedLoans .loanMarket dl > div {
+  gap: 2px 12px;
+}
+.fixedLoans details {
+  font-size: var(--small);
+  margin-top: 10px;
+}
+.fixedLoans summary {
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+  padding-block: 8px;
+}
+.fixedLoans details p {
+  margin: 8px 0;
+  max-width: 68ch;
+}

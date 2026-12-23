@@ -118,9 +118,9 @@ function NewOffer(c: Controls & { app: Config["address"] }) {
           <span>Fixed interest if repaid</span>
         </div>
         <p>
-          Funds stay in your wallet until a borrower accepts. You earn nothing
-          while waiting. On default you receive up to 80% of the pledged
-          Compute, which may lose all its value.
+          USDC stays in your wallet and earns nothing until someone accepts. If
+          they default, you receive up to 80% of their pledged Compute. It could
+          be worth nothing.
         </p>
       </section>
       <section className="loanForm">
@@ -154,6 +154,12 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
   const { state: s } = c;
   const lender = isAddressEqual(l.lender, s.owner);
   const late = l.status === 1 && s.timestamp >= l.claimAt;
+  const canExtend =
+    l.status === 1 &&
+    isAddressEqual(l.borrower, s.owner) &&
+    s.timestamp >= l.dueAt &&
+    !late &&
+    l.claimAt < l.dueAt + 14n * day;
   const status = [
     "Open",
     "Active",
@@ -188,20 +194,6 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
         </strong>
       </div>
       <dl>
-        <div>
-          <dt>Lender</dt>
-          <dd>
-            <CopyValue full label="lender" value={l.lender} />
-          </dd>
-        </div>
-        {l.borrower !== zeroAddress && (
-          <div>
-            <dt>Borrower</dt>
-            <dd>
-              <CopyValue full label="borrower" value={l.borrower} />
-            </dd>
-          </div>
-        )}
         <div>
           <dt>Collateral</dt>
           <dd>{shares(l.collateral)}</dd>
@@ -248,6 +240,20 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
             </div>
           </>
         )}
+        <div>
+          <dt>Lender</dt>
+          <dd>
+            <CopyValue full label="lender" value={l.lender} />
+          </dd>
+        </div>
+        {l.borrower !== zeroAddress && (
+          <div>
+            <dt>Borrower</dt>
+            <dd>
+              <CopyValue full label="borrower" value={l.borrower} />
+            </dd>
+          </div>
+        )}
       </dl>
       {l.status === 0 && !l.funded && (
         <p>
@@ -255,36 +261,53 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
           accepted.
         </p>
       )}
-      {!lender && (l.status === 0 || l.status === 1) && (
+      {!lender && late && (
         <p>
-          {late
-            ? "Repayment closed. Default finality applies and grace can no longer be extended. Either party can settle the 80/20 collateral split unless USDC currently blocks zero-value transfers (before 14 days past due)."
-            : "Early repayment costs the full amount. Repayment requires USDC transfers to succeed before the grace deadline. If a direct transfer to the lender fails, Payfold tries to hold your USDC for lender withdrawal; if USDC blocks zero-value transfers and you hold the full USDC balance before the deadline passes, you may move the deadline to 48 hours from that call (capped at 14 days past due, with no USDC approval required). Extensions must be submitted before the current grace deadline—once it passes, repayment stays closed even if USDC pauses later. This does not protect against all token restrictions (such as borrower-specific or amount-specific blocks, or a pause ending after the deadline without a prior extension). After the deadline, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
+          Repayment closed. Grace can no longer be extended. Either party can
+          settle the 80/20 split. If USDC blocks zero-value transfers,
+          settlement must wait until transfers resume or 14 days past due,
+          whichever comes first.
         </p>
       )}
-      {request && <Next {...c} request={request} />}
-      {l.status === 1 &&
-        isAddressEqual(l.borrower, s.owner) &&
-        s.timestamp >= l.dueAt &&
-        s.timestamp < l.claimAt &&
-        l.claimAt < l.dueAt + 14n * day && (
+      {!lender && !late && (l.status === 0 || l.status === 1) && (
+        <>
+          <p>
+            Early repayment costs the full amount. If you don’t repay before the
+            end of the
+            {l.status === 0 ? " 48-hour grace period" : " grace period"}, you
+            lose up to 80% of your pledged Compute, even if it’s worth more than
+            your debt.
+          </p>
           <details>
-            <summary>Blocked from repaying because USDC is paused?</summary>
+            <summary>
+              {canExtend
+                ? "Blocked from repaying because USDC is paused?"
+                : "What if USDC transfers fail?"}
+            </summary>
             <p>
-              Available before the current grace deadline when USDC rejects
-              zero-value transfers and you hold the full USDC balance (no USDC
-              approval required). Sets the deadline to 48 hours from the call
-              (capped at 14 days past due; only succeeds if later than the
-              current deadline). Once the deadline passes, default finality
-              applies and grace can no longer be extended. Does not cover
-              borrower-specific or amount-specific blocks.
+              If the lender can’t receive USDC, Payfold tries to hold it for
+              them. Repayment must succeed before the deadline.
             </p>
-            <Next
-              {...c}
-              request={{ kind: "extendGraceOnUsdcPause", loan: l }}
-            />
+            <p>
+              During grace, if USDC rejects zero-value transfers and you have
+              the full balance, you can request an extension (no USDC approval
+              required). The new deadline is 48 hours from the call, capped at
+              14 days past due. It must be later than the current deadline.
+            </p>
+            <p>
+              Account or amount restrictions alone don’t qualify. Repayment
+              stays closed after the deadline, even if transfers resume.
+            </p>
+            {canExtend && (
+              <Next
+                {...c}
+                request={{ kind: "extendGraceOnUsdcPause", loan: l }}
+              />
+            )}
           </details>
-        )}
+        </>
+      )}
+      {request && <Next {...c} request={request} />}
     </section>
   );
 }
@@ -310,10 +333,9 @@ function HeldRepayment({
     <section className="loanMarket">
       <h2>Held USDC repayment · {cash(held)}</h2>
       <p>
-        A repayment could not transfer directly to your lender wallet, so
-        Payfold holds it until you withdraw. This transaction withdraws exactly{" "}
-        <strong>{cash(held)}</strong> to the destination wallet; any later held
-        repayment stays separate.
+        Payfold holds this repayment because your wallet couldn’t receive it.
+        Withdraw exactly <strong>{cash(held)}</strong> to another wallet. This
+        way, any later held repayment stays separate.
       </p>
       <label>
         Destination wallet
@@ -447,7 +469,9 @@ export function FixedLoans({
       {busy && <p role="status">Checking loan details…</p>}
       {!account && (
         <p>
-          Sign in to {earn ? "offer a loan." : "borrow against your Compute."}
+          {earn
+            ? "Sign in to offer USDC loans backed by Compute. You earn interest only if the borrower repays."
+            : "Sign in to borrow against your Compute at a fixed cost."}
         </p>
       )}
       {state && controls && (
