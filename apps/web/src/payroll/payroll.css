@@ -82,10 +82,19 @@
 .sendLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s4);
+  gap: var(--s1) var(--s5);
 }
-.sendHistory,
-.sendAlternatives {
+.sendPayment .sendLinks .textLink,
+.sendPayment .paymentOptions h2,
+.payrollForm label input,
+.gasGiftBox .includeUnassigned {
+  margin-top: 0;
+}
+.sendPayment .paymentOptions h2,
+.sendPayment .sendHistory h2 {
+  font-size: var(--lead);
+}
+.sendHistory {
   margin-top: var(--s6);
 }
 .gasGiftBox {
@@ -95,6 +104,10 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--tint);
+}
+.gasGiftBox .hint {
+  margin: 0;
+  color: var(--muted);
 }
 .gasGiftInput {
   display: grid;

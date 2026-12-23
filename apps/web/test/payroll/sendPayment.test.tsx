@@ -184,7 +184,7 @@ it("explains Privy requirement for email sends on a regular wallet while keeping
     target: { value: "friend@example.com" },
   });
   expect(
-    screen.getByText(/requires signing in with a verified Privy email/),
+    screen.getByText(/To pay by email, sign in with email or Google/),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Switch sign-in" }));
   expect(connect).toHaveBeenCalledOnce();
@@ -203,7 +203,13 @@ it("prepares an email payment, verifies transfer and separates email rejection f
   };
   const request = vi.fn(async (action: string) => {
     if (action === "list")
-      return { sent: [], received: [], payments: [], live: true, canInvite: true };
+      return {
+        sent: [],
+        received: [],
+        payments: [],
+        live: true,
+        canInvite: true,
+      };
     if (action === "preparePayment") return prepared;
     if (action === "confirmPayment")
       return { ...prepared, hash: txHash, mail: "Rejected" };
@@ -238,8 +244,12 @@ it("prepares an email payment, verifies transfer and separates email rejection f
   fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
 
   expect(await screen.findByText("Review email payment")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Review Compute transfer" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Confirm transfer" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Review Compute transfer" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Confirm transfer" }),
+  );
 
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith("confirmPayment", {
@@ -248,16 +258,26 @@ it("prepares an email payment, verifies transfer and separates email rejection f
     }),
   );
   expect(
-    await screen.findByText(/Payment confirmed on-chain, but the email notification wasn’t delivered/),
+    await screen.findByText(
+      /Payment confirmed on-chain, but the email notification wasn’t delivered/,
+    ),
   ).toBeTruthy();
-  expect(screen.getByText(/Email rejected\. Share the receipt link privately/)).toBeTruthy();
+  expect(
+    screen.getByText(/Email rejected\. Share the receipt link privately/),
+  ).toBeTruthy();
   expect(screen.getByText(/Don’t send again/)).toBeTruthy();
 });
 
 it("surfaces duplicate email payment protection and pending transfer recovery", async () => {
   const request = vi.fn(async (action: string) => {
     if (action === "list")
-      return { sent: [], received: [], payments: [], live: true, canInvite: true };
+      return {
+        sent: [],
+        received: [],
+        payments: [],
+        live: true,
+        canInvite: true,
+      };
     if (action === "preparePayment")
       throw new TeamFailure(
         "A matching payment was prepared recently. Check Activity before preparing another.",
@@ -290,9 +310,9 @@ it("surfaces duplicate email payment protection and pending transfer recovery", 
     target: { value: "0.05" },
   });
   fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
-  expect(
-    (await screen.findByRole("alert")).textContent,
-  ).toMatch(/A matching payment was prepared recently/);
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /A matching payment was prepared recently/,
+  );
   unmount();
 
   vi.mocked(pendingTransfer).mockReturnValue({

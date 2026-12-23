@@ -78,8 +78,12 @@ export function SendPayment({ config, account, connect }: Props) {
     giftText,
   } = form;
   const { balance, pending, review } = walletState;
-  const { directory, directoryError, draft: emailDraft, notice: emailNotice } =
-    emailState;
+  const {
+    directory,
+    directoryError,
+    draft: emailDraft,
+    notice: emailNotice,
+  } = emailState;
   const { busy, error } = status;
   const clearError = () => setStatus((s) => ({ ...s, error: "" }));
   const setError = (msg: string) => setStatus((s) => ({ ...s, error: msg }));
@@ -130,7 +134,8 @@ export function SendPayment({ config, account, connect }: Props) {
         if (active)
           setStatus((s) => ({
             ...s,
-            error: "Check your network and saved wallet activity before sending.",
+            error:
+              "Check your network and saved wallet activity before sending.",
           }));
       }
     }
@@ -198,8 +203,7 @@ export function SendPayment({ config, account, connect }: Props) {
     try {
       await action();
     } catch (e) {
-      const message =
-        e instanceof TeamFailure ? e.message : explain(e);
+      const message = e instanceof TeamFailure ? e.message : explain(e);
       setStatus({ busy: false, error: message });
       notify(message, "attention");
     } finally {
@@ -362,7 +366,9 @@ export function SendPayment({ config, account, connect }: Props) {
         row.shares !== display(amount(resolved.text)) ||
         row.hash
       )
-        throw Error("We couldn’t confirm the recipient wallet. No transfer was requested.");
+        throw Error(
+          "We couldn’t confirm the recipient wallet. No transfer was requested.",
+        );
       saveEmailRow(row);
       setEmailDraft(row);
     });
@@ -383,10 +389,7 @@ export function SendPayment({ config, account, connect }: Props) {
       <h1>
         Send <em>payment</em>
       </h1>
-      <p>
-        Send Compute to any email or wallet address — for individuals or teams.
-        No team setup or invoice required.
-      </p>
+      <p>Send Compute to an email or Elysium wallet. No invoice needed.</p>
 
       {!available ? (
         <section className="paymentOptions">
@@ -406,8 +409,8 @@ export function SendPayment({ config, account, connect }: Props) {
             {!account ? (
               <div className="stack">
                 <p>
-                  Sign in with a Wallet, Email, or Google to send Compute. Use
-                  Email or Google to send directly to someone’s email address.
+                  Sign in with email or Google to pay by email. You can also
+                  connect a wallet to pay another wallet.
                 </p>
                 <button className="primary" onClick={connect}>
                   <Send size={18} aria-hidden />
@@ -427,7 +430,7 @@ export function SendPayment({ config, account, connect }: Props) {
                   Paying <strong>{emailDraft.email}</strong>.{" "}
                   {directory?.live
                     ? "We’ll email them after the transfer is verified."
-                    : "Preview mode · No email will be sent; share the receipt link after payment."}
+                    : "Preview only. Share the receipt link after payment. No email will be sent."}
                 </p>
                 {directory?.testSender && (
                   <p className="hint">
@@ -473,6 +476,8 @@ export function SendPayment({ config, account, connect }: Props) {
                   <input
                     id="send-recipient"
                     autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     spellCheck={false}
                     required
                     maxLength={254}
@@ -488,16 +493,10 @@ export function SendPayment({ config, account, connect }: Props) {
                 {isEmail && !account.team && (
                   <div className="notice">
                     <p>
-                      Sending to an email requires signing in with a verified
-                      Privy email or Google account so Payfold can find or
-                      create the recipient’s wallet. You can switch sign-in or
-                      enter a wallet address instead.
+                      To pay by email, sign in with email or Google. To keep
+                      using this wallet, enter the recipient’s wallet address.
                     </p>
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={connect}
-                    >
+                    <button type="button" className="outline" onClick={connect}>
                       Switch sign-in
                     </button>
                   </div>
@@ -506,14 +505,14 @@ export function SendPayment({ config, account, connect }: Props) {
                 {isEmail && account.team && !directory?.payments && (
                   <p className="hint">
                     {directoryError ||
-                      "Email sending requires an authorized Privy sender. You can still send directly to a wallet address."}
+                      "Email payments are unavailable for this account. You can still pay a wallet."}
                   </p>
                 )}
 
                 {isEmail && account.team && directory?.payments && (
                   <p className="hint">
                     {MAINNET
-                      ? "Privy finds or creates an Elysium wallet for this email. Recipients need no existing wallet to receive."
+                      ? "Privy finds or creates a wallet for this email. Check the address before you send."
                       : "Privy finds or creates a wallet for this email. Only the Compute is simulated on this local fork."}
                   </p>
                 )}
@@ -580,7 +579,6 @@ export function SendPayment({ config, account, connect }: Props) {
                       <>
                         Exact payment ·{" "}
                         <strong>{display(previewShares)} Compute</strong>{" "}
-                        (converted from current USD estimate)
                       </>
                     ) : (
                       <UsdEstimate shares={previewShares} />
@@ -644,21 +642,14 @@ export function SendPayment({ config, account, connect }: Props) {
             </section>
           )}
 
-          <section className="sendAlternatives">
-            <h2>Other ways to pay</h2>
-            <p>
-              Paying several people together or want recipient-defined delivery
-              minimums?
-            </p>
-            <div className="sendLinks">
-              <a className="textLink" href="#/team">
-                Team payroll &amp; batches
-              </a>
-              <a className="textLink" href="#/create">
-                Create an invoice
-              </a>
-            </div>
-          </section>
+          <nav className="sendLinks" aria-label="Related payments">
+            <a className="textLink" href="#/team">
+              Pay a team
+            </a>
+            <a className="textLink" href="#/create">
+              Create an invoice
+            </a>
+          </nav>
         </>
       )}
 

@@ -89,10 +89,6 @@ export function TransferReviewModal({
         <dd className="wallet-address">From {from}</dd>
         <dt>Recipient</dt>
         <dd className="wallet-address">To {review.order.to}</dd>
-        <dt>Intended payout</dt>
-        <dd>
-          {format(review.order.value)} {currency}
-        </dd>
         {currency === "Compute" && (
           <>
             <dt>Extra HYPE gift</dt>
@@ -120,12 +116,12 @@ export function TransferReviewModal({
       </dl>
       <p>
         {step === "approve"
-          ? "Step 1 of 2 · Approve Payfold to transfer this exact Compute amount, then sign the atomic Compute + HYPE delivery in step 2."
+          ? "Approve the exact Compute amount first. You’ll sign the transfer separately."
           : step === "revoke"
             ? "Clear the previous Payfold Compute approval before approving this exact amount."
             : gift > 0n
-              ? "Compute and HYPE are delivered atomically in one transaction. If either transfer fails, the entire transaction reverts. Network fees may still be spent and a prior approval may remain."
-              : "Check the full address. This sends tokens directly, independently of any invoices."}
+              ? "Compute and HYPE arrive together or neither is sent. If the transfer fails, you may still pay a network fee and your approval may remain."
+              : "Check the full address. This transfer won’t settle any open invoices."}
       </p>
       <button className="primary" disabled={busy} onClick={onConfirm}>
         {confirmLabel}
@@ -250,7 +246,8 @@ function Payment({
         if (active)
           setStatus((s) => ({
             ...s,
-            error: "Check your network and saved wallet activity before sending.",
+            error:
+              "Check your network and saved wallet activity before sending.",
           }));
       }
     }
@@ -391,6 +388,9 @@ function Payment({
             Receiving wallet
             <input
               autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               readOnly={!!destination}
               value={to}

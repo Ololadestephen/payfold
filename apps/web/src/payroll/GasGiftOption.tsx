@@ -61,13 +61,13 @@ export function GasGiftOption({
           checked={enabled}
           onChange={(e) => onToggle(e.target.checked, suggested)}
         />
-        <span>Include gas for recipient (optional HYPE gift)</span>
+        <span>Include gas for recipient (optional HYPE)</span>
       </label>
       {info?.low && (
         <p className="hint">
           {info.balance === 0n
-            ? "This wallet has 0 HYPE on this network. You can optionally include a little HYPE to help cover future network fees."
-            : `This wallet has ${display(info.balance)} HYPE. You can optionally include extra HYPE for future network fees.`}
+            ? "This wallet has 0 HYPE. A little HYPE helps cover the recipient’s first transaction."
+            : `This wallet has ${display(info.balance)} HYPE for network fees.`}
         </p>
       )}
       {enabled && (
@@ -85,10 +85,10 @@ export function GasGiftOption({
             />
           </label>
           <p className="hint">
-            Sent atomically in the same transaction. Never deducted from the
-            promised Compute. Your own network fees are paid separately.
+            HYPE goes with the full Compute amount. You pay your own network fee
+            separately.
             {suggested
-              ? ` Current fee-based suggestion: ${suggested} HYPE.`
+              ? ` Suggested for current fees · ${suggested} HYPE.`
               : ""}
           </p>
         </div>
