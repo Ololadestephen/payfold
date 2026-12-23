@@ -1,4 +1,9 @@
-import { MAINNET, receiptWait } from "../network/release";
+import {
+  MAINNET,
+  boundedGas,
+  feeLimits,
+  receiptWait,
+} from "../network/release";
 import {
   decodeFunctionResult,
   encodeFunctionData,
@@ -166,6 +171,137 @@ export async function walletFunds(
   return { head, balance, recipientBalance, gasPrice };
 }
 
+async function evaluateTransfer(
+  config: Config,
+  order: Transfer,
+  head: { number: bigint; hash: Hex },
+) {
+  requireCheck(
+    isHash(head.hash) && head.hash !== zeroHash,
+    "Invalid block. Review again.",
+  );
+  await verifyFork(config, config.lendingOracle, head.number);
+  const { currency, from, to, value } = order;
+  const gift = order.nativeGift ?? 0n;
+  const [balance, allowance, code, gasPrice, nativeBalance, nonce] =
+    await Promise.all([
+      client.readContract({
+        address: tokenFor[currency],
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [from],
+        blockNumber: head.number,
+      }),
+      currency === "Compute" && gift > 0n
+        ? client.readContract({
+            address: compute,
+            abi: erc20Abi,
+            functionName: "allowance",
+            args: [from, config.address],
+            blockNumber: head.number,
+          })
+        : Promise.resolve(0n),
+      client.getCode({ address: to, blockNumber: head.number }),
+      client.getGasPrice().catch(() => undefined),
+      client
+        .getBalance({ address: from, blockNumber: head.number })
+        .catch(() => undefined),
+      client.getTransactionCount({ address: from, blockNumber: head.number }),
+    ]);
+  requireCheck(
+    value <= balance,
+    "Enter an amount within your available " + currency + " balance.",
+  );
+  const step: TransferStep =
+    currency === "Compute" && gift > 0n
+      ? allowance === value
+        ? "send"
+        : allowance === 0n
+          ? "approve"
+          : "revoke"
+      : "send";
+  const txCall = transferCall(config, order, step);
+  requireCheck(
+    !code || code === "0x",
+    "Use a personal receiving address. Contract destinations are unsupported in this pilot.",
+  );
+  if (step === "send" && gift > 0n) {
+    requireCheck(
+      nativeBalance === undefined || nativeBalance >= gift,
+      `You need at least ${display(gift)} HYPE plus network fees to include this gas gift.`,
+    );
+  }
+  const simRequest = {
+    account: from,
+    to: txCall.to,
+    data: txCall.data,
+    ...(txCall.value > 0n ? { value: txCall.value } : {}),
+    blockNumber: head.number,
+  };
+  const { data: simData } = await client.call(simRequest);
+  if (step === "approve" || step === "revoke") {
+    requireCheck(
+      simData &&
+        decodeFunctionResult({
+          abi: erc20Abi,
+          functionName: "approve",
+          data: simData,
+        }),
+      "Compute approval simulation failed.",
+    );
+  } else if (gift === 0n) {
+    requireCheck(
+      simData &&
+        decodeFunctionResult({
+          abi: erc20Abi,
+          functionName: "transfer",
+          data: simData,
+        }),
+      "The token refused this transfer.",
+    );
+  }
+  const gas = await client.estimateGas(simRequest);
+  const gasLimit = gas + gas / 5n;
+  const estimatedFee =
+    gasPrice !== undefined ? gasLimit * gasPrice : undefined;
+  const totalNativeNeeded =
+    estimatedFee !== undefined ? gift + estimatedFee : undefined;
+  if (
+    nativeBalance !== undefined &&
+    estimatedFee !== undefined &&
+    nativeBalance < (step === "send" ? gift + estimatedFee : estimatedFee)
+  ) {
+    throw Error(
+      nativeBalance === 0n
+        ? "You need HYPE on Elysium to cover network fees for this transaction."
+        : `Your wallet has ${display(nativeBalance)} HYPE, which is below the estimated ${display(step === "send" ? gift + estimatedFee : estimatedFee)} HYPE needed.`,
+    );
+  }
+  if (
+    step !== "send" &&
+    gift > 0n &&
+    nativeBalance !== undefined &&
+    totalNativeNeeded !== undefined &&
+    nativeBalance < totalNativeNeeded
+  ) {
+    throw Error(
+      `Your wallet has ${display(nativeBalance)} HYPE, which won’t cover the ${display(gift)} HYPE gift plus network fees. Lower or remove the gift before approving.`,
+    );
+  }
+  if (MAINNET && gasPrice !== undefined) {
+    boundedGas(gas, gasPrice, feeLimits());
+  }
+  return {
+    step,
+    allowance,
+    gas,
+    gasPrice,
+    estimatedFee,
+    nativeBalance,
+    nonce,
+  };
+}
+
 export async function reviewTransfer(
   config: Config,
   from: Address,
@@ -192,114 +328,17 @@ export async function reviewTransfer(
     ...(nativeGift > 0n ? { nativeGift } : {}),
   };
   requireIdleWallet(config, from);
-  const { head, balance } = await walletFunds(config, from, currency);
   requireCheck(
-    value <= balance,
-    "Enter an amount within your available " + currency + " balance.",
+    !SANDBOX && (config.fixedTerm || config.lendingOracle),
+    MAINNET
+      ? "Direct transfers are unavailable on this deployment."
+      : "Open the local lending fork to make a payment.",
   );
-  const allowance =
-    currency === "Compute" && nativeGift > 0n
-      ? await client.readContract({
-          address: compute,
-          abi: erc20Abi,
-          functionName: "allowance",
-          args: [from, config.address],
-          blockNumber: head.number,
-        })
-      : 0n;
-  const step: TransferStep =
-    currency === "Compute" && nativeGift > 0n
-      ? allowance === value
-        ? "send"
-        : allowance === 0n
-          ? "approve"
-          : "revoke"
-      : "send";
-  const txCall = transferCall(config, order, step);
-  const [code, gasPrice, nativeBalance, nonce] = await Promise.all([
-    client.getCode({ address: to, blockNumber: head.number }),
-    client.getGasPrice().catch(() => undefined),
-    client
-      .getBalance({ address: from, blockNumber: head.number })
-      .catch(() => undefined),
-    client.getTransactionCount({ address: from, blockNumber: head.number }),
-  ]);
-  requireCheck(
-    !code || code === "0x",
-    "Use a personal receiving address. Contract destinations are unsupported in this pilot.",
-  );
-  if (step === "send" && nativeGift > 0n) {
-    requireCheck(
-      nativeBalance === undefined || nativeBalance >= nativeGift,
-      `You need at least ${display(nativeGift)} HYPE plus network fees to include this gas gift.`,
-    );
-  }
-  const simRequest = {
-    account: from,
-    to: txCall.to,
-    data: txCall.data,
-    ...(txCall.value > 0n ? { value: txCall.value } : {}),
-    blockNumber: head.number,
-  };
-  const { data: simData } = await client.call(simRequest);
-  if (step === "approve" || step === "revoke") {
-    requireCheck(
-      simData &&
-        decodeFunctionResult({
-          abi: erc20Abi,
-          functionName: "approve",
-          data: simData,
-        }),
-      "Compute approval simulation failed.",
-    );
-  } else if (nativeGift === 0n) {
-    requireCheck(
-      simData &&
-        decodeFunctionResult({
-          abi: erc20Abi,
-          functionName: "transfer",
-          data: simData,
-        }),
-      "The token refused this transfer.",
-    );
-  }
-  const gas = await client.estimateGas(simRequest);
-  const gasLimit = gas + gas / 5n;
-  const estimatedFee =
-    gasPrice !== undefined ? gasLimit * gasPrice : undefined;
-  const totalNativeNeeded =
-    estimatedFee !== undefined ? nativeGift + estimatedFee : undefined;
-  if (
-    nativeBalance !== undefined &&
-    estimatedFee !== undefined &&
-    nativeBalance < (step === "send" ? nativeGift + estimatedFee : estimatedFee)
-  ) {
-    throw Error(
-      nativeBalance === 0n
-        ? "You need HYPE on Elysium to cover network fees for this transaction."
-        : `Your wallet has ${display(nativeBalance)} HYPE, which is below the estimated ${display(step === "send" ? nativeGift + estimatedFee : estimatedFee)} HYPE needed.`,
-    );
-  }
-  if (
-    step !== "send" &&
-    nativeGift > 0n &&
-    nativeBalance !== undefined &&
-    totalNativeNeeded !== undefined &&
-    nativeBalance < totalNativeNeeded
-  ) {
-    throw Error(
-      `Your wallet has ${display(nativeBalance)} HYPE, which won’t cover the ${display(nativeGift)} HYPE gift plus network fees. Lower or remove the gift before approving.`,
-    );
-  }
+  const head = await client.getBlock();
+  const checked = await evaluateTransfer(config, order, head);
   return {
     order,
-    step,
-    allowance,
-    gas,
-    gasPrice,
-    estimatedFee,
-    nativeBalance,
-    nonce,
+    ...checked,
     block: head.number.toString(),
     anchor: head.hash,
   };
@@ -370,7 +409,7 @@ export async function submitTransfer(
   account: Account,
   review: Review,
 ) {
-  const { order, step, gas, ...context } = review;
+  const { order, step, ...context } = review;
   const from = account.address;
   const key = transferKey(config, from);
   const txCall = transferCall(config, order, step);
@@ -383,17 +422,42 @@ export async function submitTransfer(
       "Check your wallet and network.",
     );
     await checkWallet(config, account.provider, from);
-    const [head, nonce] = await Promise.all([
+    const [head, pendingNonce] = await Promise.all([
       client.getBlock(),
       client.getTransactionCount({ address: from, blockTag: "pending" }),
     ]);
     requireCheck(
-      head.hash === context.anchor && nonce === context.nonce,
+      isHash(head.hash) &&
+        head.hash !== zeroHash &&
+        head.number >= BigInt(context.block) &&
+        pendingNonce === context.nonce,
       "The block or account changed. Review again.",
     );
+    let activeGas = context.gas;
+    let activeBlock = context.block;
+    let activeAnchor = context.anchor;
+    if (head.hash !== context.anchor) {
+      const latest = await evaluateTransfer(config, order, head);
+      requireCheck(
+        latest.nonce === context.nonce &&
+          latest.step === step &&
+          latest.allowance === context.allowance,
+        "Your balance, approval, or account activity changed. Review again.",
+      );
+      if (
+        context.estimatedFee !== undefined &&
+        latest.estimatedFee !== undefined &&
+        latest.estimatedFee > (context.estimatedFee * 3n) / 2n
+      ) {
+        throw Error("Estimated network fees increased. Review again.");
+      }
+      activeGas = latest.gas;
+      activeBlock = head.number.toString();
+      activeAnchor = head.hash;
+    }
     const saved: Saved = {
-      block: context.block,
-      anchor: context.anchor,
+      block: activeBlock,
+      anchor: activeAnchor,
       nonce: context.nonce,
       step,
       order: {
@@ -417,8 +481,8 @@ export async function submitTransfer(
             to: txCall.to,
             data: txCall.data,
             ...(txCall.value > 0n ? { value: numberToHex(txCall.value) } : {}),
-            nonce: numberToHex(nonce),
-            gas: numberToHex(gas + gas / 5n),
+            nonce: numberToHex(pendingNonce),
+            gas: numberToHex(activeGas + activeGas / 5n),
           },
         ],
       });
