@@ -118,3 +118,22 @@
   box-shadow: inset 0 -2px currentColor;
   text-decoration: none;
 }
+.chainLink {
+  display: inline-flex;
+  gap: var(--s1);
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--caption);
+}
+@media (max-width: 720px) {
+  .workspace nav:has(.chainLink) {
+    position: relative;
+    margin-bottom: 36px;
+  }
+  .workspace .chainLink {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    min-height: 36px;
+  }
+}

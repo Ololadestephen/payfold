@@ -7,7 +7,7 @@ import { continuePayout } from "../invoice/payoutDraft";
 import { display } from "../amounts";
 import { invoiceLink } from "../links";
 import { PriceSource, UsdEstimate } from "../MarketPrice";
-import { short } from "../ui";
+import { Modal, short } from "../ui";
 import { InvoiceLookup } from "../site/OpenInvoice";
 import { loadLedger, type Ledger } from "./loadLedger";
 
@@ -32,8 +32,8 @@ function Invoices({ config, data }: { config: Config; data: Ledger }) {
           onChange={(e) => setFilter(e.target.value)}
         >
           <option>All</option>
-          <option>Outstanding</option>
-          <option>Verified payment</option>
+          <option value="Outstanding">Pending</option>
+          <option value="Verified payment">Paid</option>
           <option>Receipt unverified</option>
           <option>Expired</option>
           <option>Replaced</option>
@@ -89,6 +89,7 @@ export function Records({
   wallet?: Address;
 }) {
   const [data, setData] = useState<Ledger | null>();
+  const [lookup, setLookup] = useState(false);
   const [showPublic, setShowPublic] = useState(false);
   const showHistory = !MAINNET || !!wallet || showPublic;
   const [page, setPage] = useState(0);
@@ -119,6 +120,13 @@ export function Records({
       <div className="recordHead">
         <h1>{view}</h1>
         <div className="recordActions">
+          <button
+            className="outline"
+            aria-haspopup="dialog"
+            onClick={() => setLookup(true)}
+          >
+            Find invoice
+          </button>
           {history.state?.payout && location.hash === "#/invoices" ? (
             <button className="action" onClick={continuePayout}>
               <Plus />
@@ -132,7 +140,11 @@ export function Records({
           )}
         </div>
       </div>
-      <InvoiceLookup />
+      {lookup && (
+        <Modal title="Open invoice" onClose={() => setLookup(false)}>
+          <InvoiceLookup />
+        </Modal>
+      )}
       {!showHistory ? (
         <button className="textLink" onClick={() => setShowPublic(true)}>
           Browse public invoices

@@ -95,6 +95,12 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         <nav aria-label={view ? "Wallet and network" : "Invoice navigation"}>
           <Brand />
           <div className="actions">
+            {MAINNET && view && (
+              <a className="chainLink" href="#/settings/network">
+                <Server size={16} />
+                Elysium mainnet
+              </a>
+            )}
             {view && (
               <a
                 className="icon"
@@ -138,14 +144,16 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         </nav>
       </header>
       <main className={view ? "deskMain" : undefined}>
-        <a className="network" href="#/settings/network">
-          <Server size={16} />
-          {MAINNET
-            ? "Elysium mainnet"
-            : SANDBOX
-              ? "Payfold sandbox, test funds only"
-              : "Local Elysium fork, test funds only"}
-        </a>
+        {(!MAINNET || !view) && (
+          <a className="network" href="#/settings/network">
+            <Server size={16} />
+            {MAINNET
+              ? "Elysium mainnet"
+              : SANDBOX
+                ? "Payfold sandbox, test funds only"
+                : "Local Elysium fork, test funds only"}
+          </a>
+        )}
         {appId && (intent || connected) && (
           <Access
             config={config}
@@ -264,6 +272,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
 function Loading() {
   return (
     <div className="loading" role="status">
+      <title>Checking network | Payfold</title>
       <LoaderCircle />
       Checking network…
     </div>
