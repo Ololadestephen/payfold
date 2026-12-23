@@ -74,7 +74,11 @@ export function InvoiceControls({
           ? (simGas + simGas / 5n) * gasPrice
           : undefined;
       const needed = (fee ?? 0n) + giftWei;
-      if (nativeBalance !== undefined && needed > 0n && nativeBalance < needed) {
+      if (
+        nativeBalance !== undefined &&
+        needed > 0n &&
+        nativeBalance < needed
+      ) {
         throw Error(
           nativeBalance === 0n
             ? "You need HYPE on Elysium to cover network fees for this payment."
@@ -196,14 +200,14 @@ export function InvoiceControls({
           {confirm !== "cancel" && <UsdEstimate shares={terms.shares} />}
           <p>
             {confirm === "approve"
-              ? `Allow Payfold to spend exactly ${quantity}. Approval is separate from payment and can remain after a failed payment.`
+              ? `Allow Payfold to spend exactly ${quantity}. You’ll sign the payment separately. If it fails, the approval may remain.`
               : confirm === "revoke"
                 ? `Clear your existing ${wallet ? display(wallet.allowance) + " " : ""}Compute approval to Payfold before approving exactly ${quantity}.`
                 : confirm === "pay"
                   ? reviewedGift > 0n
-                    ? `Spend ${quantity} plus ${display(reviewedGift)} HYPE gift on invoice #${id}. If either transfer fails, the entire payment reverts while network fees may still be spent.`
-                    : `Spend ${quantity} on invoice #${id}. Payment can still revert if conditions change.`
-                  : `Retire invoice #${id}? This cannot be undone.`}
+                    ? `Spend ${quantity} plus ${display(reviewedGift)} HYPE for the recipient on invoice #${id}. If either transfer fails, neither is sent. You may still pay a network fee.`
+                    : `Spend ${quantity} on invoice #${id}. Payment can fail if conditions change.`
+                  : `Cancel invoice #${id}? This cannot be undone.`}
           </p>
           <div className="detailList">
             <span>

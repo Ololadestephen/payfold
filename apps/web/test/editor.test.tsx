@@ -160,6 +160,14 @@ it("explains an invalid payer before wallet review and clears the error on edit"
   const props = editorProps();
   render(<Editor {...props} />);
   const field = screen.getByLabelText("Assigned payer (optional)");
+  expect(field.getAttribute("aria-describedby")).toBe("payer-hint");
+  expect(
+    screen.getByText(/Leave blank so anyone except the recipient can pay/),
+  ).toBeTruthy();
+  fireEvent.change(field, { target: { value: payer.address } });
+  expect(
+    screen.getByText("Only this wallet can pay the invoice."),
+  ).toBeTruthy();
   fireEvent.change(field, { target: { value: props.account.address } });
   fireEvent.blur(field);
   expect(field.getAttribute("aria-invalid")).toBe("true");

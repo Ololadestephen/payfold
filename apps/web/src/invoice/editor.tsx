@@ -127,7 +127,7 @@ function Review({
         </>
       )}
       <p className="hint">
-        Registration requires an estimated {gas.toLocaleString("en-US")} gas.
+        Estimated gas · {gas.toLocaleString("en-US")} units
       </p>
     </>
   );
@@ -269,7 +269,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
         <p className="notice">
           {SANDBOX
             ? "This invoice pays Compute. USDC swaps are available as quotes in the sandbox."
-            : "This invoice pays Compute. After settlement, review a separate USDC swap in Portfolio."}
+            : "You’ll receive Compute. You can swap it for USDC in Portfolio after payment."}
         </p>
       )}
       {account && (
@@ -422,8 +422,8 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                   ) : quote ? (
                     <p className="hint">
                       Estimated at block {quote.at.toLocaleString("en-US")}.
-                      Review each minimum before signing. Protection applies to
-                      quantities only.
+                      Check each minimum before signing. It protects the token
+                      amount only.
                     </p>
                   ) : (
                     <small className="hint" role="status">
@@ -433,27 +433,35 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
                 </>
               )}
             </div>
-            <label>
-              Assigned payer (optional)
-              <input
-                autoComplete="off"
-                spellCheck={false}
-                autoCapitalize="none"
-                value={payer}
-                aria-invalid={checkPayer && !!payerError}
-                aria-describedby={
-                  checkPayer && payerError ? "payer-error" : undefined
-                }
-                onBlur={() => setCheckPayer(true)}
-                onChange={(e) => edit({ payer: e.target.value })}
-                placeholder="Any wallet except the recipient"
-              />
-            </label>
-            {checkPayer && payerError && (
-              <p role="alert" id="payer-error">
-                {payerError}
-              </p>
-            )}
+            <div className="payerField">
+              <label>
+                Assigned payer (optional)
+                <input
+                  autoComplete="off"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  value={payer}
+                  aria-invalid={checkPayer && !!payerError}
+                  aria-describedby={
+                    checkPayer && payerError ? "payer-error" : "payer-hint"
+                  }
+                  onBlur={() => setCheckPayer(true)}
+                  onChange={(e) => edit({ payer: e.target.value })}
+                  placeholder="Elysium wallet address"
+                />
+              </label>
+              {checkPayer && payerError ? (
+                <p role="alert" id="payer-error">
+                  {payerError}
+                </p>
+              ) : (
+                <p id="payer-hint" className="hint">
+                  {payer.trim() && !payerError
+                    ? "Only this wallet can pay the invoice."
+                    : "Leave blank so anyone except the recipient can pay."}
+                </p>
+              )}
+            </div>
             {error && <p role="alert">{error}</p>}
             <button className="primary" disabled={busy || !!(mode && !quote)}>
               {!account ? (

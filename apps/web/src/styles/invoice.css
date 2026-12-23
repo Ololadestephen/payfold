@@ -256,6 +256,10 @@ td small {
   gap: var(--s4);
   align-items: start;
 }
+.payerField > p {
+  margin-top: var(--s2);
+}
+.terms > label:only-child,
 .terms .hint,
 .terms [role="alert"],
 .terms .custom {

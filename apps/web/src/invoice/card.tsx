@@ -53,8 +53,8 @@ export function InvoiceCard(props: InvoiceProps) {
           terms.mode === 1 && (
             <div className="hint inline">
               <Info size={16} />
-              Estimates can change. Minimums protect token quantities, not
-              market value.
+              Estimates can change. Minimums protect token quantities only. The
+              market value can fall.
             </div>
           )
         )}
