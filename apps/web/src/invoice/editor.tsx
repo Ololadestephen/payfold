@@ -269,7 +269,7 @@ export function Editor({ config, old, id, account, session, connect }: Props) {
         <p className="notice">
           {SANDBOX
             ? "This invoice pays Compute. USDC swaps are available as quotes in the sandbox."
-            : "You’ll receive Compute. You can swap it for USDC in Portfolio after payment."}
+            : "You’ll receive Compute. You can swap it for USDC in Overview after payment."}
         </p>
       )}
       {account && (

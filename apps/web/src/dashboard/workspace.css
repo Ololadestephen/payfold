@@ -104,3 +104,17 @@
     transform: scale(1.12);
   }
 }
+.lendingViews {
+  display: flex;
+  gap: var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+.lendingViews a {
+  color: var(--muted);
+  padding-inline: var(--s2);
+}
+.lendingViews a[aria-current] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px currentColor;
+  text-decoration: none;
+}

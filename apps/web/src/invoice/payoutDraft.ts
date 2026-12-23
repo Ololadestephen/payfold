@@ -11,8 +11,14 @@ export function openPayout(shares: bigint, choice: Choice) {
   history.pushState(
     { payout: { shares: display(shares), choice } },
     "",
-    "/#/create",
+    "/#/invoices",
   );
+  window.dispatchEvent(new Event("hashchange"));
+}
+
+export function continuePayout() {
+  if (location.hash !== "#/invoices" || !history.state?.payout) return;
+  history.pushState({ payout: history.state.payout }, "", "/#/create");
   window.dispatchEvent(new Event("hashchange"));
 }
 

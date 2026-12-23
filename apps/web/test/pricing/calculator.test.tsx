@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MarketPrice } from "../../src/MarketPrice";
 import { amount } from "../../src/amounts";
-import { payoutDraft } from "../../src/invoice/payoutDraft";
+import { continuePayout, payoutDraft } from "../../src/invoice/payoutDraft";
 import { readQuote, type Quote } from "../../src/invoice/quote";
 import { openConversionMarket } from "../../src/network/conversionQuote";
 import { loadConfig } from "../../src/network/local";
@@ -42,7 +42,7 @@ function click(name: string) {
 }
 
 function enter(value: string) {
-  fireEvent.change(screen.getByLabelText("Invoice target"), {
+  fireEvent.change(screen.getByLabelText("Payment amount"), {
     target: { value },
   });
 }
@@ -87,7 +87,8 @@ it("allows exact share entry during a pricing outage and never requests an unsel
   await tick();
   expect(openConversionMarket).not.toHaveBeenCalled();
   expect(readQuote).toHaveBeenCalledWith(config, "1");
-  click("Use these terms");
+  click("Use in Invoices");
+  continuePayout();
   expect(payoutDraft()).toEqual({ shares: "1", mode: 0, convert: false });
 });
 
@@ -127,12 +128,14 @@ it("removes stale asset minimums on refresh and blocks the draft until a success
   expect(screen.queryByText(/^Minimum /)).toBeNull();
   await tick();
   expect(screen.getByText(/Local estimate unavailable/)).toBeTruthy();
-  click("Use these terms");
+  click("Use in Invoices");
+  continuePayout();
   expect(payoutDraft()).toBeUndefined();
   click("Refresh quote");
   await tick();
   expect(screen.getAllByText(/^Minimum /)).toHaveLength(4);
-  click("Use these terms");
+  click("Use in Invoices");
+  continuePayout();
   expect(payoutDraft()?.mode).toBe(1);
   expect(openConversionMarket).not.toHaveBeenCalled();
 });
@@ -168,7 +171,8 @@ it("expires dollar-based terms when the price inputs age out before the next fee
   });
   expect(screen.queryByText("1 Compute")).toBeNull();
   expect(screen.getByText("USD estimate unavailable")).toBeTruthy();
-  click("Use these terms");
+  click("Use in Invoices");
+  continuePayout();
   expect(payoutDraft()).toBeUndefined();
 });
 

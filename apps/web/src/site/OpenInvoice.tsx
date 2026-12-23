@@ -104,23 +104,3 @@ export function OpenInvoice() {
     </article>
   );
 }
-
-export function ReceiptSearch() {
-  return (
-    <section className="lookupSection">
-      <div className="wrap split">
-        <div>
-          <h2>
-            Check a <em>receipt</em>
-          </h2>
-          <p>
-            Reopen an invoice to check the recipient, the shares spent and every
-            amount delivered. Anyone on the same network can verify the receipt
-            without a wallet.
-          </p>
-        </div>
-        <InvoiceLookup />
-      </div>
-    </section>
-  );
-}

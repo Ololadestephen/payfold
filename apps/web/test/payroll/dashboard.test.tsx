@@ -34,32 +34,31 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("keeps the account across workspace pages and hides its balance on disconnect", async () => {
+it("keeps the account across workspace pages and clears the portfolio address on disconnect", async () => {
   vi.stubEnv("MODE", "e2e");
   installDialogShim();
   const { rerender } = render(<LocalApp hash="#/dashboard" />);
-  await screen.findByText(/All wallets on this local fork at block 23/);
+  await screen.findByLabelText("Wallet address");
+  expect(loadLedger).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  vi.mocked(loadLedger).mockResolvedValueOnce({
-    ...ledger,
-    balance: 10n ** 18n,
-  });
   fireEvent.click(screen.getByRole("button", { name: /Test payer/ }));
-  await screen.findByText("1 Compute");
-  expect(loadLedger).toHaveBeenLastCalledWith(config, config.payer, 0);
+  expect(screen.getByLabelText<HTMLInputElement>("Wallet address").value).toBe(
+    config.payer,
+  );
   rerender(<LocalApp hash="#/settings" />);
   expect(screen.getByText(config.payer)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Test payer" }));
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
   rerender(<LocalApp hash="#/dashboard" />);
-  await screen.findByText(/All wallets on this local fork at block 23/);
-  expect(screen.queryByText("1 Compute")).toBeNull();
-  expect(loadLedger).toHaveBeenLastCalledWith(config, undefined, 0);
+  expect(screen.getByLabelText<HTMLInputElement>("Wallet address").value).toBe(
+    "",
+  );
+  expect(loadLedger).not.toHaveBeenCalled();
 });
 
 it("uses the portfolio section for deep links and persists the density preference", () => {
   expect(dashboardView("#/send")).toBe("Send");
-  expect(dashboardView("#/portfolio/" + config.payer)).toBe("Portfolio");
+  expect(dashboardView("#/portfolio/" + config.payer)).toBe("Overview");
   expect(dashboardView("#/portfolio/bad")).toBeUndefined();
   const settings = (
     <Dashboard
@@ -75,9 +74,8 @@ it("uses the portfolio section for deep links and persists the density preferenc
   unmount();
   render(settings);
   expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
-  expect(screen.getByRole("link", { current: "page" }).textContent).toBe(
-    "Settings",
-  );
+  expect(dashboardView("#/settings")).toBe("Settings");
+  expect(dashboardView("#/earn")).toBe("Lending");
 });
 
 it("filters the reviewed records and removes old data on a failed refresh", async () => {
@@ -90,7 +88,7 @@ it("filters the reviewed records and removes old data on a failed refresh", asyn
   expect(screen.getByText(/No matching/)).toBeTruthy();
   vi.mocked(loadLedger).mockRejectedValueOnce(Error("Offline"));
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-  await screen.findByText(/Couldn’t verify this session/);
+  await screen.findByText(/Couldn’t load invoices/);
   expect(screen.queryByLabelText("Filter this page")).toBeNull();
 });
 

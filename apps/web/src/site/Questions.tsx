@@ -11,7 +11,7 @@ const topics: { title: string; items: Question[] }[] = [
     items: [
       [
         "What is Compute?",
-        "Compute is a Montra composite on Elysium. One share holds four tokens together — wNVDAx, EQANT, EQSPCX and EQMU. The value of a share can change.",
+        "Compute is a Montra composite on Elysium. Each share contains wNVDAx, EQANT, EQSPCX and EQMU. The value of a share can change.",
         true,
       ],
       [
@@ -62,11 +62,11 @@ const topics: { title: string; items: Question[] }[] = [
     items: [
       [
         "How do I access a payment sent by email?",
-        "Sign in to Payfold with the exact email the sender used, then open Portfolio. The transfer goes to your wallet before the notification arrives. You don’t need HYPE to receive it.",
+        "Sign in to Payfold with the exact email the sender used, then open Overview. The transfer goes to your wallet before the notification arrives. You don’t need HYPE to receive it.",
       ],
       [
         "Can I convert my payment to USDC?",
-        "Keep the Compute shares and open Portfolio. Choose Convert to USDC, check the quote and minimum, then sign the swap. The amount depends on available liquidity and prices.",
+        "Keep the Compute shares and open Overview. Choose Convert to USDC, check the quote and minimum, then sign the swap. The amount depends on available liquidity and prices.",
         true,
       ],
       [
@@ -75,7 +75,7 @@ const topics: { title: string; items: Question[] }[] = [
       ],
       [
         "Can I send USDC to another wallet?",
-        "After conversion, choose Send USDC in Portfolio. Confirm the destination supports USDC on Elysium, especially if it’s an exchange. Sending to another network requires a separate bridge.",
+        "After conversion, choose Send USDC in Overview. Confirm the destination supports USDC on Elysium, especially if it’s an exchange. Sending to another network requires a separate bridge.",
       ],
       [
         "Why do I need HYPE after getting paid?",

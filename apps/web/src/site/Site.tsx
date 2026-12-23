@@ -7,7 +7,7 @@ import { Calculator } from "./Calculator";
 import { usePayout } from "./usePayout";
 import { Audience, Confidence, ForTeams } from "./Confidence";
 import { InvoiceFolder } from "./InvoiceFolder";
-import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
+import { OpenInvoice } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
 import { portfolioLink } from "../contributor/portfolio/routes";
 import { Basket, Network } from "./Network";
@@ -25,7 +25,6 @@ const networkLabel = MAINNET
 
 const navigation = [
   ["#/guide", "How it works"],
-  ["#/for-teams", "For teams"],
   ["#/faq", "FAQ"],
 ] as const;
 
@@ -135,20 +134,26 @@ function Home() {
         <div className="intro wrap">
           <div className="introText">
             <h1>
-              Send Compute to any <em>email or wallet</em> — for individuals or
-              teams.
+              Send Compute by <em>email or wallet.</em>
             </h1>
-            <p>
-              Pay a friend or run payroll. Recipients can sign in by email, keep
-              their shares or convert them to USDC.
-            </p>
+            <ul className="heroFeatures">
+              <li>
+                <strong>Pay</strong> anyone or run team payroll. Share invoices,
+                pay in batches and include HYPE for gas if needed.
+              </li>
+              <li>
+                <strong>Receive</strong> Compute, keep your shares, redeem the
+                four assets or convert to USDC and send it to another wallet.
+              </li>
+              <li>
+                <strong>Borrow</strong> USDC against Compute or lend USDC to
+                earn interest when borrowers repay.
+              </li>
+            </ul>
             <div className="heroActions">
               <a className="action" href="/#/send">
                 <Send />
                 Send payment
-              </a>
-              <a className="textLink" href="/#/create">
-                Create invoice
               </a>
             </div>
             <a className="networkNote" href="/#/network">
@@ -161,10 +166,8 @@ function Home() {
       </section>
       <Audience />
       <Calculator payout={payout} />
-      <ForTeams />
       <Basket />
       <Confidence />
-      <ReceiptSearch />
       <section className="common wrap">
         <div>
           <h2>
@@ -195,33 +198,36 @@ function Guide() {
       <h1>
         How <em>Payfold</em> works
       </h1>
-      <h2>Send Compute</h2>
+      <h2>1. Choose who to pay</h2>
       <p>
-        Sign in and enter an email or Elysium wallet address. For email
-        payments, use a verified email or Google account. Choose the amount and
-        add HYPE if you want to cover the recipient’s first network fee.
+        Open <strong>Send</strong> and enter an email or Elysium wallet address.
+        To pay by email, sign in with email or Google. Payfold creates a wallet
+        for the recipient if they need one.
       </p>
+      <h2>2. Review and send</h2>
       <p>
-        Check the full address and amount. If prompted, approve the exact number
-        of shares, then sign the payment. Check Activity for confirmation before
-        trying again.
+        Enter the amount in Compute or USD. Check the recipient and exact
+        shares. You can include HYPE for their network fees. Approve the shares
+        if prompted, then sign the payment.
       </p>
-      <h2>Receive a payment</h2>
+      <h2>3. Check the receipt</h2>
       <p>
-        Sign in with the email or wallet the sender used. Open Portfolio to keep
-        your Compute, redeem the four assets or check a USDC quote. You need
-        HYPE to move funds, but receiving them is free.
+        Open <strong>Activity</strong> to check the transaction before sending
+        again. If you’re paying an invoice, use its link. A direct payment
+        leaves the invoice unpaid.
       </p>
-      <h2>Request a payment by invoice</h2>
+      <h2>Receiving Compute?</h2>
       <p>
-        Choose the number of shares, expiry and delivery method. For the
-        underlying assets, review the minimum for each token. Sign and share the
-        link with the payer.
+        Sign in with the email or wallet that received the payment. In{" "}
+        <strong>Overview</strong>, keep your shares, redeem the four assets or
+        convert to USDC. Receiving is free. Moving funds requires HYPE.
       </p>
+      <h2>Teams, invoices and loans</h2>
       <p>
-        The payer opens the link to settle the invoice. A separate direct
-        transfer leaves it unpaid. Once it settles, anyone with the link can
-        check the receipt.
+        Use <strong>Team</strong> for payroll and batch payments. Request
+        payment in <strong>Invoices</strong>. Under <strong>Lending</strong>,
+        borrow against Compute or offer USDC at a fixed term. Review the
+        repayment deadline and collateral risk before signing.
       </p>
       <a href="/#/send" className="action">
         Send payment
@@ -231,7 +237,7 @@ function Guide() {
 }
 
 const titles: Record<string, string> = {
-  "#/": "Send Compute to any email or wallet",
+  "#/": "Send Compute by email or wallet",
   "#/guide": "How it works",
   "#/open": "Open invoice",
   "#/for-teams": "For teams",
@@ -302,10 +308,10 @@ export function Site({ hash }: { hash: string }) {
           </div>
           <div>
             <a href="/#/send">Send payment</a>
-            <a href="/#/create">Create invoice</a>
+            <a href="/#/invoices">Invoices</a>
 
-            <a href="/#/team">Team payroll</a>
-            <a href={"/" + portfolioLink()}>Wallet portfolio</a>
+            <a href="/#/for-teams">Team guide</a>
+            <a href={"/" + portfolioLink()}>Overview</a>
             <a href="/#/open">Open invoice</a>
           </div>
           <div>

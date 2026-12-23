@@ -7,14 +7,11 @@ import { useState } from "react";
 import {
   Ellipsis,
   HandCoins,
-  PiggyBank,
   Send,
   LayoutDashboard,
   FileText,
   Users,
-  Layers,
   History,
-  Settings,
   Server,
 } from "lucide-react";
 import type { Account } from "../account";
@@ -36,17 +33,14 @@ const pages = [
   ["#/dashboard", "Overview", LayoutDashboard],
   ["#/team", "Team", Users],
   ["#/invoices", "Invoices", FileText],
-  ["#/portfolio", "Portfolio", Layers],
-  ["#/borrow", "Borrow", HandCoins],
-  ["#/earn", "Earn", PiggyBank],
+  ["#/borrow", "Lending", HandCoins],
   ["#/activity", "Activity", History],
-  ["#/settings", "Settings", Settings],
 ] as const;
 export function dashboardView(hash: string) {
-  if (hash === "#/settings/network") return "Settings";
-  return pages.find(
-    ([href]) => href === (isPortfolioRoute(hash) ? "#/portfolio" : hash),
-  )?.[1];
+  if (hash === "#/settings" || hash === "#/settings/network") return "Settings";
+  if (isPortfolioRoute(hash)) return "Overview";
+  if (hash === "#/earn") return "Lending";
+  return pages.find(([href]) => href === hash)?.[1];
 }
 type View = NonNullable<ReturnType<typeof dashboardView>>;
 const densityKey = "payfold-dashboard-density";
@@ -227,13 +221,29 @@ export function Dashboard({
           <Network />
         ) : view === "Send" ? (
           <SendPayment config={config} account={account} connect={connect} />
-        ) : view === "Borrow" || view === "Earn" ? (
-          <Lending
-            key={view + account?.address}
-            view={view}
-            config={config}
-            account={account}
-          />
+        ) : view === "Lending" ? (
+          <div className="stack">
+            <div className="lendingViews">
+              <a
+                href="#/borrow"
+                aria-current={hash !== "#/earn" ? "page" : undefined}
+              >
+                Borrow
+              </a>
+              <a
+                href="#/earn"
+                aria-current={hash === "#/earn" ? "page" : undefined}
+              >
+                Earn
+              </a>
+            </div>
+            <Lending
+              key={hash + account?.address}
+              view={hash === "#/earn" ? "Earn" : "Borrow"}
+              config={config}
+              account={account}
+            />
+          </div>
         ) : view === "Activity" ? (
           <Activity
             key={String(account?.address) + revision}
@@ -242,7 +252,7 @@ export function Dashboard({
           />
         ) : view === "Team" ? (
           <TeamReview />
-        ) : view === "Portfolio" ? (
+        ) : view === "Overview" ? (
           <Portfolio
             initialAddress={portfolioAddress(hash) || account?.address}
           />

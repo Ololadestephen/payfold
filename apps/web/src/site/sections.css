@@ -94,21 +94,6 @@
 .site .lookup p:empty {
   margin: 0;
 }
-.lookupSection {
-  background: var(--text);
-  color: var(--surface);
-}
-.site .lookupSection .split > div > p {
-  color: var(--tint);
-}
-.lookupSection .lookup {
-  width: 100%;
-  margin-top: 0;
-  color: var(--text);
-}
-.lookupSection .action {
-  width: 100%;
-}
 .common {
   align-items: start;
 }

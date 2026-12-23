@@ -280,7 +280,7 @@ export function SendPayment({ config, account, connect }: Props) {
       }
     } catch {
       setError(
-        "Your transfer succeeded, but we couldn’t record or send the email notification. Don’t pay again — verify the original transaction hash under Recent email payments below.",
+        "Your transfer succeeded, but we couldn’t record or send the email notification. Don’t pay again. Verify the original transaction hash under Recent email payments below.",
       );
     } finally {
       setStatus((s) => ({ ...s, busy: false }));
@@ -389,18 +389,17 @@ export function SendPayment({ config, account, connect }: Props) {
       <h1>
         Send <em>payment</em>
       </h1>
-      <p>Send Compute to an email or Elysium wallet. No invoice needed.</p>
 
       {!available ? (
         <section className="paymentOptions">
           <h2>Direct transfers unavailable here</h2>
           <p>
             {SANDBOX
-              ? "This sandbox supports invoice settlement. Create an invoice to pay with Compute."
+              ? "Use Invoices to pay with Compute."
               : "Direct Compute transfers aren’t enabled on this session."}
           </p>
-          <a className="action" href="#/create">
-            Create invoice
+          <a className="action" href="#/invoices">
+            Invoices
           </a>
         </section>
       ) : (
@@ -408,10 +407,7 @@ export function SendPayment({ config, account, connect }: Props) {
           <section className="paymentOptions">
             {!account ? (
               <div className="stack">
-                <p>
-                  Sign in with email or Google to pay by email. You can also
-                  connect a wallet to pay another wallet.
-                </p>
+                <p>Send Compute to an email address or wallet. </p>
                 <button className="primary" onClick={connect}>
                   <Send size={18} aria-hidden />
                   Sign in to send
@@ -641,15 +637,6 @@ export function SendPayment({ config, account, connect }: Props) {
               />
             </section>
           )}
-
-          <nav className="sendLinks" aria-label="Related payments">
-            <a className="textLink" href="#/team">
-              Pay a team
-            </a>
-            <a className="textLink" href="#/create">
-              Create an invoice
-            </a>
-          </nav>
         </>
       )}
 

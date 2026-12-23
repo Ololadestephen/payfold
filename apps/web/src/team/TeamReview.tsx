@@ -120,9 +120,6 @@ function ReviewList({ config }: { config: Config }) {
     <>
       <div className="teamActions teamInvoiceHeader">
         <h2>Team invoices</h2>
-        <a className="textLink" href="#/create">
-          Create an invoice
-        </a>
       </div>
       {!ids.length && !note && (
         <p className="hint">

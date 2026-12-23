@@ -41,10 +41,10 @@
   padding-block: var(--s8) var(--s9);
 }
 .intro h1 {
-  font-size: calc(var(--display) * 0.92);
+  font-size: calc(var(--display) * 0.82);
   line-height: 1.06;
   letter-spacing: -0.034em;
-  text-wrap: initial;
+  text-wrap: balance;
 }
 .site em {
   font:
@@ -63,10 +63,18 @@
   margin-top: var(--s4);
   font-size: var(--copy);
 }
-.site .intro p {
-  font-size: var(--lead);
-  max-width: 42ch;
-  margin-top: var(--s5);
+.heroFeatures {
+  display: grid;
+  gap: var(--s3);
+  margin: var(--s5) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--copy);
+  color: var(--muted);
+  max-width: 50ch;
+}
+.heroFeatures strong {
+  color: var(--text);
 }
 .heroActions {
   display: flex;
@@ -107,7 +115,6 @@
   align-items: center;
 }
 .choiceArea,
-.lookupSection,
 .common {
   padding-block: var(--s9);
 }

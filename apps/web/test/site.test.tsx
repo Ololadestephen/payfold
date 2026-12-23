@@ -10,7 +10,7 @@ import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { CommonQuestions, FAQ } from "../src/site/Questions";
 import { Confidence, ForTeams } from "../src/site/Confidence";
 import { MarketPrice } from "../src/MarketPrice";
-import { payoutDraft } from "../src/invoice/payoutDraft";
+import { continuePayout, payoutDraft } from "../src/invoice/payoutDraft";
 import { openConversionMarket } from "../src/network/conversionQuote";
 import { InvoiceRow } from "../src/team/ReviewSummary";
 import { TeamReview } from "../src/team/TeamReview";
@@ -158,9 +158,12 @@ it("reveals the portfolio inside the example invoice without starting a payment"
   await screen.findByText("Local block 123");
   expect(
     screen.getByRole("heading", {
-      name: "Send Compute to any email or wallet — for individuals or teams.",
+      name: "Send Compute by email or wallet.",
     }),
   ).toBeTruthy();
+  expect(screen.queryByText("For teams")).toBeNull();
+  expect(document.querySelector('a[href$="#/create"]')).toBeNull();
+  expect(screen.queryByText(/Check a receipt/)).toBeNull();
   expect(screen.getByRole("heading", { name: "For senders" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "For recipients" })).toBeTruthy();
   const folder = screen.getByRole("button", {
@@ -175,15 +178,15 @@ it("reveals the portfolio inside the example invoice without starting a payment"
   expect(location.hash).toBe("");
 });
 
-it("marks the team guide as current and returns focus when the menu closes", () => {
-  render(<Site hash="#/for-teams" />);
+it("marks the FAQ as current and returns focus when the menu closes", () => {
+  render(<Site hash="#/faq" />);
   const menu = screen.getByRole("button", { name: "Open menu" });
   fireEvent.click(menu);
   const current = screen.getByRole("link", {
-    name: "For teams",
+    name: "FAQ",
     current: "page",
   });
-  expect(current.getAttribute("href")).toBe("/#/for-teams");
+  expect(current.getAttribute("href")).toBe("/#/faq");
   current.focus();
   fireEvent.keyDown(current, { key: "Escape" });
   expect(document.activeElement).toBe(menu);
@@ -236,12 +239,14 @@ it("carries precise shares and asset delivery after clearing an obsolete estimat
   await screen.findByText("2 Compute");
   fireEvent.click(screen.getByRole("button", { name: "Receive assets" }));
   await screen.findByText("Minimum 0.000001");
-  const target = screen.getByLabelText("Invoice target");
+  const target = screen.getByLabelText("Payment amount");
   fireEvent.change(target, { target: { value: "0.001" } });
   expect(screen.queryByText("Minimum 0.000001")).toBeNull();
   fireEvent.change(target, { target: { value: "2.50" } });
   await screen.findByText("Minimum 0.000001");
-  fireEvent.click(screen.getByRole("button", { name: "Use these terms" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use in Invoices" }));
+  expect(location.hash).toBe("#/invoices");
+  continuePayout();
   expect(payoutDraft()).toEqual({ shares: "0.05", mode: 1, convert: false });
   expect(openConversionMarket).not.toHaveBeenCalled();
 });
@@ -259,7 +264,9 @@ it("only quotes a separate swap on request and starts a share invoice", async ()
   fireEvent.click(screen.getByRole("button", { name: "Convert to USDC" }));
   await screen.findByText("100.000001 USDC estimated");
   expect(confirmBlock).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button", { name: "Create share invoice" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use in Invoices" }));
+  expect(location.hash).toBe("#/invoices");
+  continuePayout();
   expect(payoutDraft()).toEqual({ shares: "2", mode: 0, convert: true });
   history.replaceState(
     { payout: { shares: "-5", choice: "Keep portfolio" } },

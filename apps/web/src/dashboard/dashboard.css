@@ -49,41 +49,6 @@
 .ledger > .recordHead + .recordHead {
   margin-top: var(--s2);
 }
-.ledgerTotals {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: var(--s5);
-  border-radius: var(--panel);
-  background: var(--tint);
-}
-.ledgerTotals > div {
-  display: flex;
-  align-items: flex-start;
-  flex-direction: column;
-  padding: var(--s5) var(--inset) var(--s3);
-  font-variant-numeric: tabular-nums;
-}
-.ledgerTotals > div + div {
-  border-left: 1px solid var(--line);
-}
-.ledgerTotals h2 {
-  font-size: var(--copy);
-  margin-bottom: var(--s3);
-}
-.ledgerTotals .recordCount,
-.ledgerTotals .usdEstimate {
-  font-size: var(--title);
-  letter-spacing: -0.03em;
-}
-.ledgerTotals p {
-  max-width: 35ch;
-}
-.ledgerTotals a {
-  margin-top: auto;
-}
-.ledgerTotals strong + p {
-  margin-block: var(--s1);
-}
 .recordList {
   margin-top: var(--s6);
 }
@@ -155,13 +120,6 @@
   padding-block: var(--s1);
 }
 @media (max-width: 610px) {
-  .ledgerTotals {
-    grid-template-columns: 1fr;
-  }
-  .ledgerTotals > div + div {
-    border-left: none;
-    border-top: 1px solid var(--line);
-  }
   .records li:not(.eventRow) > a,
   .eventRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -207,11 +165,5 @@
 @media (max-width: 610px) {
   .deskMain {
     padding-top: 0;
-  }
-  .desk .ledgerTotals {
-    margin-top: var(--s4);
-  }
-  .ledgerTotals > div {
-    padding-block: var(--s4) var(--s2);
   }
 }

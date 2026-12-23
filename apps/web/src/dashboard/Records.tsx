@@ -1,71 +1,19 @@
 import { MAINNET } from "../network/release";
 import { useEffect, useState } from "react";
 import { type Address } from "viem";
-import { RefreshCw, Plus, Send } from "lucide-react";
+import { RefreshCw, Plus } from "lucide-react";
 import { type Config } from "../network/protocol";
-import { summarizeRows } from "../team/review";
+import { continuePayout } from "../invoice/payoutDraft";
 import { display } from "../amounts";
 import { invoiceLink } from "../links";
 import { PriceSource, UsdEstimate } from "../MarketPrice";
 import { short } from "../ui";
 import { InvoiceLookup } from "../site/OpenInvoice";
 import { loadLedger, type Ledger } from "./loadLedger";
-import { CountUp } from "./Motion";
 
-type View = "Overview" | "Invoices";
+type View = "Invoices";
 
-function Totals({ data }: { data: Ledger }) {
-  const { openCount, incomplete } = summarizeRows(data.rows);
-  const verified = data.rows.filter(
-    (row) => row.status === "Verified payment",
-  ).length;
-  return (
-    <section className="ledgerTotals" aria-label="Overview of recent invoices">
-      <div>
-        <h2>Compute balance</h2>
-        {data.balance === undefined ? (
-          <p>Sign in to see your balance.</p>
-        ) : (
-          <>
-            <UsdEstimate shares={data.balance} />
-            <strong>{display(data.balance)} Compute</strong>
-          </>
-        )}
-        <a href="#/portfolio" className="textLink">
-          View portfolio
-        </a>
-      </div>
-      <div>
-        <h2>Invoice status</h2>
-        {incomplete ? (
-          <p>Some invoices could not be checked.</p>
-        ) : (
-          <>
-            <strong className="recordCount">
-              <CountUp count={openCount} /> open
-            </strong>
-            <p>
-              {verified} verified {verified === 1 ? "payment" : "payments"}
-            </p>
-          </>
-        )}
-        <a href="#/team" className="textLink">
-          Team payroll
-        </a>
-      </div>
-    </section>
-  );
-}
-
-function Invoices({
-  config,
-  data,
-  overview,
-}: {
-  config: Config;
-  data: Ledger;
-  overview: boolean;
-}) {
+function Invoices({ config, data }: { config: Config; data: Ledger }) {
   const [filter, setFilter] = useState("All");
   const rows = data.rows.filter(
     (row) =>
@@ -77,26 +25,20 @@ function Invoices({
   return (
     <>
       <div className="recordHead">
-        <h2>{overview ? "Recent invoices" : "Invoice status"}</h2>
-        {overview ? (
-          <a className="textLink" href="#/invoices">
-            All invoices
-          </a>
-        ) : (
-          <select
-            aria-label="Filter this page"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option>All</option>
-            <option>Outstanding</option>
-            <option>Verified payment</option>
-            <option>Receipt unverified</option>
-            <option>Expired</option>
-            <option>Replaced</option>
-            <option>Canceled</option>
-          </select>
-        )}
+        <h2>Invoice status</h2>
+        <select
+          aria-label="Filter this page"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option>All</option>
+          <option>Outstanding</option>
+          <option>Verified payment</option>
+          <option>Receipt unverified</option>
+          <option>Expired</option>
+          <option>Replaced</option>
+          <option>Canceled</option>
+        </select>
       </div>
       {rows.length === 0 ? (
         <p className="emptyRecords">
@@ -147,6 +89,8 @@ export function Records({
   wallet?: Address;
 }) {
   const [data, setData] = useState<Ledger | null>();
+  const [showPublic, setShowPublic] = useState(false);
+  const showHistory = !MAINNET || !!wallet || showPublic;
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   function refresh(next: number) {
@@ -155,6 +99,7 @@ export function Records({
     setRevision((value) => value + 1);
   }
   useEffect(() => {
+    if (!showHistory) return;
     let active = true;
     loadLedger(config, wallet, page).then(
       (result) => {
@@ -167,23 +112,18 @@ export function Records({
     return () => {
       active = false;
     };
-  }, [config, wallet, page, revision]);
-  const overview = view === "Overview";
+  }, [config, wallet, page, revision, showHistory]);
+
   return (
     <article className="ledger">
       <div className="recordHead">
         <h1>{view}</h1>
         <div className="recordActions">
-          {overview ? (
-            <>
-              <a className="action" href="#/send">
-                <Send />
-                Send payment
-              </a>
-              <a className="textLink" href="#/create">
-                Create invoice
-              </a>
-            </>
+          {history.state?.payout && location.hash === "#/invoices" ? (
+            <button className="action" onClick={continuePayout}>
+              <Plus />
+              Create invoice
+            </button>
           ) : (
             <a className="action" href="#/create">
               <Plus />
@@ -192,44 +132,45 @@ export function Records({
           )}
         </div>
       </div>
-      <div className="recordHead">
-        <p>
-          {wallet
-            ? "Received, assigned or paid by " + short(wallet)
-            : MAINNET
-              ? "All wallets on Elysium"
-              : "All wallets on this local fork"}
-          {data && " at block " + data.block.toLocaleString("en-US")}
-        </p>
-        <button
-          className="textLink"
-          disabled={data === undefined}
-          onClick={() => refresh(page)}
-        >
-          <RefreshCw />
-          Refresh
+      <InvoiceLookup />
+      {!showHistory ? (
+        <button className="textLink" onClick={() => setShowPublic(true)}>
+          Browse public invoices
         </button>
-      </div>
-      {view === "Invoices" && <InvoiceLookup />}
-      {data === undefined ? (
-        <p role="status">Checking invoice records…</p>
-      ) : data === null ? (
-        <p role="alert">
-          Couldn’t verify this session. Check the network and refresh.
-        </p>
       ) : (
         <>
-          {overview && <Totals data={data} />}
-          {(data.rows.length > 0 ||
-            (overview && data.balance !== undefined)) && <PriceSource />}
-          <section className="recordList">
-            <Invoices config={config} data={data} overview={overview} />
-            {(data.more || page > 0) && (
-              <div className="recordHead">
-                {overview ? (
-                  <p>Showing the 12 newest invoices.</p>
-                ) : (
-                  <>
+          <div className="recordHead">
+            <p>
+              {wallet
+                ? "Received, assigned or paid by " + short(wallet)
+                : MAINNET
+                  ? "All wallets on Elysium"
+                  : "All wallets on this local fork"}
+              {data && " at block " + data.block.toLocaleString("en-US")}
+            </p>
+            <button
+              className="textLink"
+              disabled={data === undefined}
+              onClick={() => refresh(page)}
+            >
+              <RefreshCw />
+              Refresh
+            </button>
+          </div>
+
+          {data === undefined ? (
+            <p role="status">Checking invoice records…</p>
+          ) : data === null ? (
+            <p role="alert">
+              Couldn’t load invoices. Wait a moment and refresh.
+            </p>
+          ) : (
+            <>
+              {data.rows.length > 0 && <PriceSource />}
+              <section className="recordList">
+                <Invoices config={config} data={data} />
+                {(data.more || page > 0) && (
+                  <div className="recordHead">
                     <button
                       className="textLink"
                       disabled={page === 0}
@@ -245,13 +186,13 @@ export function Records({
                     >
                       Older invoices
                     </button>
-                  </>
+                  </div>
                 )}
-              </div>
-            )}
-          </section>
+              </section>
+            </>
+          )}
         </>
-      )}
+      )}{" "}
     </article>
   );
 }

@@ -122,10 +122,9 @@ export function Calculator({ payout }: { payout: Payout }) {
             What will you <em>receive?</em>
           </h2>
           <p>
-            Start with a target. Your invoice fixes the number of Compute
-            shares. Their market value can change.
+            Compare the current value of Compute with its assets or a USDC swap.
           </p>
-          <label htmlFor="target">Invoice target</label>
+          <label htmlFor="target">Payment amount</label>
           <div className="field">
             <input
               id="target"
@@ -213,9 +212,7 @@ export function Calculator({ payout }: { payout: Payout }) {
                   openPayout(shares, choice);
               }}
             >
-              {choice === "Convert to USDC"
-                ? "Create share invoice"
-                : "Use these terms"}
+              Use in Invoices
             </button>
             {shares && (
               <button className="textLink" onClick={refresh}>

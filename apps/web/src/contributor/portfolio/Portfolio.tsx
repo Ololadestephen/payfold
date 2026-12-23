@@ -162,10 +162,8 @@ export function Portfolio({
 
   return (
     <article className="reading portfolio">
-      <h1>
-        Wallet <em>portfolio</em>
-      </h1>
-      <p>Check any wallet’s Compute and underlying assets.</p>
+      <h1>Overview</h1>
+      <p>View your portfolio or look up another wallet.</p>
       <form className="lookup quickLookup" onSubmit={submit}>
         <label htmlFor="portfolio-address">Wallet address</label>
         <input

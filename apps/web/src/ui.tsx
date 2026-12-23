@@ -221,13 +221,17 @@ export function Delivery(props: DeliveryProps) {
                   <span className="mobileColumn" aria-hidden="true">
                     {minimumLabel}
                   </span>
-                  {floor === undefined ? "—" : display(floor, decimals)}
+                  {floor === undefined
+                    ? "Unavailable"
+                    : display(floor, decimals)}
                 </td>
                 <td role="cell" className={shortfall ? "danger" : ""}>
                   <span className="mobileColumn" aria-hidden="true">
                     {outputLabel}
                   </span>
-                  {value === undefined ? "—" : display(value, decimals)}
+                  {value === undefined
+                    ? "Unavailable"
+                    : display(value, decimals)}
                   {shortfall !== undefined && (
                     <small>Short by {display(shortfall, decimals)}</small>
                   )}

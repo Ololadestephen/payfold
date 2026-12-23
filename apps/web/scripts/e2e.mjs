@@ -205,6 +205,7 @@ async function wallet(p, role) {
     .click();
 }
 async function create(p, mode, qty) {
+  await p.evaluate(() => (location.hash = "#/invoices"));
   await p.getByRole("link", { name: "Create invoice" }).click();
   await p.getByLabel("Share amount").fill(qty);
   if (mode === "shares") await button(p, "Keep shares").click();
@@ -693,6 +694,7 @@ async function verifySharedRecovery() {
       await route.continue();
     });
 
+    await origin.evaluate(() => (location.hash = "#/invoices"));
     await origin.getByRole("link", { name: "Create invoice" }).click();
     await origin.getByLabel("Share amount").fill("0.04");
     await button(origin, "Keep shares").click();
@@ -786,7 +788,7 @@ async function checkSite() {
     );
     await visitor.keyboard.press("Escape");
     assert(await menu.evaluate((el) => el === document.activeElement));
-    for (const name of ["How it works", "For teams", "FAQ"]) {
+    for (const name of ["How it works", "FAQ"]) {
       await menu.click();
       await visitor
         .locator("nav")
@@ -821,9 +823,10 @@ async function checkSite() {
     await text(visitor, "Open");
     await visitor.locator("nav .brand").click();
     await visitor
-      .locator(".intro")
-      .getByRole("link", { name: "Create invoice" })
+      .locator("footer")
+      .getByRole("link", { name: "Invoices", exact: true })
       .click();
+    await visitor.getByRole("link", { name: "Create invoice" }).click();
     await visitor.getByLabel("Share amount").waitFor();
     await audit(visitor);
     console.log(
@@ -886,14 +889,15 @@ async function checkUsdDisplay() {
     await button(viewer.locator(".folderDetails"), "Receive assets").click();
     const assetsChoice = button(calc, "Receive assets");
     assert(await assetsChoice.evaluate((el) => el === document.activeElement));
-    await calc.getByLabel("Invoice target").fill("2.50");
+    await calc.getByLabel("Payment amount").fill("2.50");
     await text(calc, "0.05 Compute");
     await calc
       .getByText(/^Minimum /)
       .first()
       .waitFor();
     assert.equal(await calc.getByText(/^Minimum /).count(), 4);
-    await button(calc, "Use these terms").click();
+    await button(calc, "Use in Invoices").click();
+    await button(viewer, "Create invoice").click();
     assert.equal(await viewer.getByLabel("Share amount").inputValue(), "0.05");
     assert.equal(
       await button(viewer, "Underlying assets").getAttribute("aria-pressed"),
@@ -927,8 +931,16 @@ async function checkDashboard(paidLink) {
     await user.goto(base);
     await user.getByRole("link", { name: "Launch app" }).click();
     const nav = user.getByRole("navigation", { name: "Workspace" });
-    const tab = (name) => nav.getByRole("link", { name, exact: true }).click();
-    await user.getByText(/All wallets on this local fork at block/).waitFor();
+    const tab = async (name) => {
+      const link = nav.getByRole("link", { name, exact: true });
+      if (await link.isVisible()) return link.click();
+      await button(user, "More").click();
+      await user
+        .getByRole("dialog")
+        .getByRole("link", { name, exact: true })
+        .click();
+    };
+    await user.getByLabel("Wallet address").waitFor();
     await auditWidths(user);
     await tab("Invoices");
     const filter = user.getByLabel("Filter this page");
@@ -945,12 +957,12 @@ async function checkDashboard(paidLink) {
     await wallet(user, "payer");
     await tab("Overview");
     await text(
-      user.locator(".ledgerTotals"),
+      user.locator(".portfolioHoldings"),
       formatUnits(await balance(compute, payer), 18) + " Compute",
     );
-    await tab("Portfolio");
+
     assert.equal(await user.getByLabel("Wallet address").inputValue(), payer);
-    await tab("Settings");
+    await user.getByRole("link", { name: "Settings" }).click();
     await text(user, payer);
     await user.getByLabel("Use compact rows").check();
     await auditWidths(user);

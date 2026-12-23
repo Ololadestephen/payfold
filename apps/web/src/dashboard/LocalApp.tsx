@@ -18,8 +18,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  Plus,
-  Send,
+  Settings,
   Wallet,
   ChevronDown,
   FileText,
@@ -96,25 +95,28 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         <nav aria-label={view ? "Wallet and network" : "Invoice navigation"}>
           <Brand />
           <div className="actions">
-            {invitation || view === "Overview" ? null : view === "Send" ? (
-              <a href="#/open" className="new">
+            {view && (
+              <a
+                className="icon"
+                href="#/settings"
+                title="Settings"
+                aria-label="Settings"
+                aria-current={view === "Settings" ? "page" : undefined}
+              >
+                <Settings size={20} />
+              </a>
+            )}
+            {!view && !invitation && (
+              <a
+                className="new"
+                href={
+                  id && page !== "invoice"
+                    ? invoiceLink(config, id)
+                    : "#/invoices"
+                }
+              >
                 <FileText />
-                Open invoice
-              </a>
-            ) : view ? (
-              <a href="#/send" className="new">
-                <Send />
-                Send payment
-              </a>
-            ) : page === "invoice" ? (
-              <a href="#/create" className="new">
-                <Plus />
-                Create invoice
-              </a>
-            ) : (
-              <a className="new" href={id ? invoiceLink(config, id) : "#/open"}>
-                <FileText />
-                {id ? "View invoice" : "Open invoice"}
+                {id && page !== "invoice" ? "View invoice" : "Invoices"}
               </a>
             )}
             <button
@@ -251,7 +253,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
             <a href="#/send">Send payment</a>
             <a href="#/dashboard">Overview</a>
             <a href="#/team">Team payroll</a>
-            <a href="#/portfolio">Portfolio</a>
+
             <a href="#/network">Network</a>
           </footer>
         )}

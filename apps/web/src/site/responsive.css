@@ -27,7 +27,7 @@
   .go {
     margin-left: auto;
   }
-  .site .intro p {
+  .heroFeatures {
     font-size: var(--copy);
   }
   .split {
@@ -58,9 +58,7 @@
     max-width: 560px;
   }
   .incoming {
-    top: calc(var(--s5) + 13vw);
-    left: 73%;
-    width: min(72%, 320px);
+    display: none;
   }
   .outgoing {
     width: 180px;
@@ -83,11 +81,10 @@
     min-height: 52px;
     font-size: var(--body);
   }
-  .site .intro p {
+  .heroFeatures {
     margin-top: var(--s4);
   }
   .choiceArea,
-  .lookupSection,
   .common,
   .site .inner {
     padding-block: var(--s7);
