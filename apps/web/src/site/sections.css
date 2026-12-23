@@ -138,6 +138,7 @@
   transform: rotate(45deg);
 }
 .questions summary {
+  width: 100%;
   padding: var(--s4) 0;
   font-size: var(--lead);
   letter-spacing: -0.025em;
@@ -248,4 +249,21 @@
 }
 .lendingIntro h3 a {
   font-size: inherit;
+}
+
+.faq label {
+  display: block;
+  margin-top: var(--s6);
+}
+.faq [role="status"]:empty {
+  margin: 0;
+}
+.faq h2 {
+  margin-bottom: var(--s4);
+}
+.questions details + details {
+  border-top: 1px solid var(--line);
+}
+.questions details[open] summary {
+  color: var(--accent);
 }

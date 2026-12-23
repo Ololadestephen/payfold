@@ -1,15 +1,6 @@
 import { MAINNET } from "../network/release";
 import { useRef, useState } from "react";
-import {
-  Plus,
-  Send,
-  Menu,
-  X,
-  Layers,
-  Link2,
-  BadgeCheck,
-  Server,
-} from "lucide-react";
+import { Send, Menu, X, Layers, Link2, BadgeCheck, Server } from "lucide-react";
 import { MONTRA_SECURITY_DOCS } from "../ui";
 import { Brand } from "./Brand";
 import { Calculator } from "./Calculator";
@@ -20,7 +11,8 @@ import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
 import { portfolioLink } from "../contributor/portfolio/routes";
 import { Basket, Network } from "./Network";
-import { LOCAL_CHAIN_ID, SANDBOX } from "../network/local";
+import { CommonQuestions, FAQ } from "./Questions";
+import { SANDBOX } from "../network/local";
 import "./site.css";
 import "./sections.css";
 import "./responsive.css";
@@ -219,7 +211,7 @@ function Home() {
             Read all questions
           </a>
         </div>
-        <Questions limit={4} />
+        <CommonQuestions />
       </section>
       <section className="wrap closing">
         <h2>
@@ -231,63 +223,6 @@ function Home() {
         </a>
       </section>
     </>
-  );
-}
-
-const questions = [
-  [
-    "Can I convert my payment to USDC?",
-    "Choose to keep Compute shares. After payment, open your wallet portfolio to review a separate USDC swap on Elysium. Each approval and swap requires its own signature.",
-  ],
-  [
-    "What is Compute?",
-    "Compute is a Montra composite. Each share represents a basket of wNVDAx, EQANT, EQSPCX and EQMU. The payer needs Compute shares before paying an invoice.",
-  ],
-  [
-    "What does a minimum protect?",
-    "It sets the smallest quantity of each asset the recipient accepts. A 1% tolerance on a quote of 101 base units sets a minimum of 100 units after rounding up. Market prices can still change.",
-  ],
-  [
-    "Why are there two wallet requests?",
-    "When the current allowance is too small, the payer first authorizes Payfold to spend the exact share amount. A separate payment sends the assets. An approval can remain after a failed payment.",
-  ],
-  [
-    "What if a payment falls short?",
-    "Payfold blocks the payment if the estimate is below any minimum. If a shortfall occurs during execution, the contract reverses the transfers. Network fees can still apply.",
-  ],
-  [
-    "Can I change an invoice?",
-    "The recipient can replace an open invoice in one transaction. Its old link shows the replacement and the payer reviews the new terms before paying.",
-  ],
-  [
-    "Do I need a wallet to check a receipt?",
-    "Anyone with the invoice link and access to the same network can check the receipt. Payfold checks the contract, payment event and transaction against the chain.",
-  ],
-  [
-    "Where can I find my transactions?",
-    "Open Activity in the app. Connect a wallet to filter the list to that account. Select a lending transaction or the block number beside an invoice to see its receipt.",
-  ],
-  [
-    "Can I send real funds here?",
-    MAINNET
-      ? "Yes. Transactions on Elysium mainnet use real funds. Check amounts and addresses before signing."
-      : `No. Payfold runs on an isolated fork of Elysium. Your wallet signs transactions on chain ${LOCAL_CHAIN_ID} using test balances. Both parties need access to the same fork.`,
-  ],
-];
-
-function Questions({ limit = questions.length }: { limit?: number }) {
-  return (
-    <div className="questions">
-      {questions.slice(0, limit).map(([question, answer]) => (
-        <details key={question}>
-          <summary>
-            {question}
-            <Plus aria-hidden="true" />
-          </summary>
-          <p>{answer}</p>
-        </details>
-      ))}
-    </div>
   );
 }
 
@@ -351,14 +286,7 @@ function Page({ page }: { page: string }) {
     case "#/network":
       return <Network />;
     case "#/faq":
-      return (
-        <article className="reading">
-          <h1>
-            Common <em>questions</em>
-          </h1>
-          <Questions />
-        </article>
-      );
+      return <FAQ />;
     default:
       return (
         <article className="reading">

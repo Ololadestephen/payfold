@@ -299,3 +299,25 @@ it("shows lending links only while a verified local session has a market", async
   await screen.findByText("Local block 123");
   expect(screen.queryByRole("link", { name: "Borrow USDC" })).toBeNull();
 });
+
+it("searches the FAQ across topics and answers without loading a wallet", () => {
+  render(<Site hash="#/faq" />);
+  const search = screen.getByRole("searchbox", {
+    name: "Search questions and answers",
+  });
+  const topics = screen.getAllByRole("heading", { level: 2 });
+  expect(topics).toHaveLength(6);
+  fireEvent.change(search, { target: { value: "USDC deadline 14" } });
+  expect(screen.getByRole("status").textContent).toBe("1 question found");
+  const question = screen.getByText("What if USDC transfers are paused?");
+  fireEvent.click(question);
+  expect(question.closest("details")?.open).toBe(true);
+  expect(screen.getByText(/Some transfer restrictions/)).toBeTruthy();
+  fireEvent.change(search, { target: { value: "unknownsearchterm" } });
+  expect(screen.getByRole("status").textContent).toContain("No matches");
+  fireEvent.change(search, { target: { value: "" } });
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(
+    topics.length,
+  );
+  expect(rpc.loadConfig).not.toHaveBeenCalled();
+});
