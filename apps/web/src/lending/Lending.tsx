@@ -161,6 +161,7 @@ function lendingMessage(
 }
 export function Lending(props: Props) {
   const [legacy, setLegacy] = useState(false);
+  if (import.meta.env.MODE === "mainnet") return <FixedLoans {...props} />;
   if (SANDBOX) return <p>Local loans are unavailable in this sandbox.</p>;
   return (
     <>

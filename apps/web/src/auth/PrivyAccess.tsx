@@ -11,7 +11,12 @@ import {
 } from "@privy-io/react-auth";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { defineChain, isAddressEqual, type EIP1193Provider } from "viem";
-import { LOCAL_CHAIN_ID, LOCAL_RPC_URL, NETWORK_NAME } from "../network/local";
+import {
+  MAINNET,
+  LOCAL_CHAIN_ID,
+  LOCAL_RPC_URL,
+  NETWORK_NAME,
+} from "../network/local";
 import { Modal, CopyValue } from "../ui";
 import { type AccessProps, appId, LoadingAccess } from "./access";
 import { embeddedAccount, isPrivyClient, receivingWallet } from "./embedded";
@@ -19,9 +24,13 @@ import { embeddedAccount, isPrivyClient, receivingWallet } from "./embedded";
 const chain = defineChain({
   id: LOCAL_CHAIN_ID,
   name: NETWORK_NAME,
-  nativeCurrency: { name: "Test HYPE", symbol: "HYPE", decimals: 18 },
+  nativeCurrency: {
+    name: MAINNET ? "HYPE" : "Test HYPE",
+    symbol: "HYPE",
+    decimals: 18,
+  },
   rpcUrls: { default: { http: [LOCAL_RPC_URL] } },
-  testnet: true,
+  testnet: !MAINNET,
 });
 const options: PrivyClientConfig = {
   defaultChain: chain,
@@ -175,7 +184,7 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
         provider: provider as EIP1193Provider,
         config,
         current,
-        send: async ({ gas, from, to, data, value, nonce }) => {
+        send: async ({ gas, gasPrice, from, to, data, value, nonce }) => {
           const result = await sendTransaction(
             {
               from,
@@ -184,6 +193,7 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
               value,
               nonce,
               gasLimit: gas,
+              ...(gasPrice ? { gasPrice } : {}),
               chainId: LOCAL_CHAIN_ID,
             },
             { address, uiOptions: { showWalletUIs: true }, sponsor: false },
@@ -271,8 +281,10 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
             Return with the same sign-in method.
           </p>
           <p>
-            Test funds only. You’ll need test HYPE for gas. Review each
-            transaction before signing.
+            {MAINNET
+              ? "You’ll need HYPE for gas."
+              : "Test funds only. You’ll need test HYPE for gas."}{" "}
+            Review each transaction before signing.
           </p>
           {!connected &&
             (wallet ? (
@@ -294,8 +306,11 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
             method when you return.
           </p>
           <p>
-            Only use test funds on {NETWORK_NAME}. You can also close this
-            window and connect an existing browser wallet.
+            {MAINNET
+              ? "Use Elysium for transfers."
+              : "Only use test funds on " + NETWORK_NAME + "."}{" "}
+            You can also close this window and connect an existing browser
+            wallet.
           </p>
           {created ? (
             <p role="status">

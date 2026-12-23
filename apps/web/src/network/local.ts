@@ -1,4 +1,12 @@
 import {
+  MAINNET,
+  confirmPublicBlock,
+  feeLimits,
+  releaseTransport,
+} from "./release";
+export { MAINNET };
+import endpoints from "./montra-endpoints.json";
+import {
   createPublicClient,
   getAddress,
   http,
@@ -14,7 +22,7 @@ import {
 } from "viem";
 import { foundry } from "viem/chains";
 import { settlementHash } from "./settlement";
-import development from "./development.json";
+import { sandbox, localRpc } from "./development.json";
 
 export type Config = {
   address: Address;
@@ -29,32 +37,46 @@ export type Config = {
   deploymentBlock: string;
 };
 export const SANDBOX = import.meta.env.MODE === "sandbox";
-const { sandbox } = development;
 const sandboxBase = sandbox.gatewayOrigin;
-export const LOCAL_CHAIN_ID = SANDBOX ? sandbox.chainId : foundry.id;
-export const LOCAL_RPC_URL = SANDBOX
-  ? `${sandboxBase}/rpc`
-  : development.localRpc;
-export const NETWORK_NAME = SANDBOX
-  ? `Payfold sandbox (${LOCAL_CHAIN_ID})`
-  : "local Anvil (31337)";
-const chain = SANDBOX
-  ? defineChain({
-      id: sandbox.chainId,
-      name: "Payfold sandbox",
-      nativeCurrency: { name: "Test HYPE", symbol: "HYPE", decimals: 18 },
-      rpcUrls: { default: { http: [LOCAL_RPC_URL] } },
-    })
-  : foundry;
+export const LOCAL_CHAIN_ID = MAINNET
+  ? 99901
+  : SANDBOX
+    ? sandbox.chainId
+    : foundry.id;
+export const LOCAL_RPC_URL = MAINNET
+  ? endpoints.marketRpc
+  : SANDBOX
+    ? `${sandboxBase}/rpc`
+    : localRpc;
+export const NETWORK_NAME = MAINNET
+  ? "Elysium"
+  : SANDBOX
+    ? `Payfold sandbox (${LOCAL_CHAIN_ID})`
+    : "local Anvil (31337)";
+const chain =
+  MAINNET || SANDBOX
+    ? defineChain({
+        id: LOCAL_CHAIN_ID,
+        name: NETWORK_NAME,
+        nativeCurrency: {
+          name: MAINNET ? "HYPE" : "Test HYPE",
+          symbol: "HYPE",
+          decimals: 18,
+        },
+        rpcUrls: { default: { http: [LOCAL_RPC_URL] } },
+      })
+    : foundry;
 
 export const client = createPublicClient({
   chain,
   cacheTime: 0,
-  transport: http(LOCAL_RPC_URL, {
-    batch: SANDBOX ? { batchSize: 16 } : true,
-    retryCount: 0,
-    fetchOptions: { redirect: "error" },
-  }),
+  transport: MAINNET
+    ? releaseTransport()
+    : http(LOCAL_RPC_URL, {
+        batch: SANDBOX ? { batchSize: 16 } : true,
+        retryCount: 0,
+        fetchOptions: { redirect: "error" },
+      }),
 });
 
 export function requireCheck(
@@ -81,6 +103,22 @@ function localAddress(value: unknown): Address {
 }
 
 export async function loadConfig(): Promise<Config> {
+  if (MAINNET) {
+    feeLimits();
+    const config = parseConfig({
+      address: import.meta.env.VITE_PAYFOLD_ADDRESS,
+      deploymentBlock: import.meta.env.VITE_PAYFOLD_BLOCK,
+      deploymentBlockHash: import.meta.env.VITE_PAYFOLD_BLOCK_HASH,
+      invoiceId: "1",
+      codeHash: settlementHash,
+    });
+    const number = BigInt(config.deploymentBlock);
+    await Promise.all([
+      confirmPublicBlock(number, config.deploymentBlockHash),
+      checkLocalDeployment(config, number),
+    ]);
+    return config;
+  }
   const response = await fetch(
     SANDBOX ? `${sandboxBase}/sandbox.json` : "/local.json",
     { cache: "no-store" },
@@ -117,6 +155,7 @@ function parseConfig(data: Record<string, unknown>): Config {
     deploymentBlockHash,
     deploymentBlock: data.deploymentBlock,
   };
+  if (MAINNET) return { ...config, fixedTerm: true, computePurchases: true };
   if (SANDBOX)
     return { ...config, computePurchases: data.computePurchases === true };
   const recipient = localAddress(data.recipient);

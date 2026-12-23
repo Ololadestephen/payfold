@@ -5,7 +5,7 @@ import development from "./src/network/development.json" with { type: "json" };
 const { sandbox } = development;
 
 export default defineConfig(({ mode }) => {
-  if (mode !== "sandbox") {
+  if (mode !== "sandbox" && mode !== "mainnet") {
     const proxy = {
       "/api/team": {
         target: "http://127.0.0.1:8552",
@@ -17,8 +17,9 @@ export default defineConfig(({ mode }) => {
     return { server: { proxy }, preview: { proxy } };
   }
   return {
+    envDir: mode === "mainnet" ? false : undefined,
     publicDir: false,
-    build: { outDir: "node_modules/.payfold-sandbox", emptyOutDir: true },
+    build: { outDir: "node_modules/.payfold-" + mode, emptyOutDir: true },
     preview: { host: "127.0.0.1", port: sandbox.webPort, strictPort: true },
     plugins: [
       {

@@ -1,4 +1,4 @@
-import development from "../network/development.json";
+import { privyApps } from "../network/development.json";
 import { useEffect, useState } from "react";
 import { Mail, LogIn } from "lucide-react";
 import { appId, type LoginMethod } from "./access";
@@ -8,16 +8,13 @@ type Methods = { email: boolean; google: boolean; merge: boolean };
 // Read only public flags from the same app configuration as the React SDK.
 // Overriding loginMethods in Privy's modal can display a disabled method.
 async function availableMethods(signal: AbortSignal): Promise<Methods> {
-  const result = await fetch(
-    development.privyApps + encodeURIComponent(appId),
-    {
-      headers: { "privy-app-id": appId },
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      cache: "no-store",
-      signal,
-    },
-  );
+  const result = await fetch(privyApps + encodeURIComponent(appId), {
+    headers: { "privy-app-id": appId },
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    cache: "no-store",
+    signal,
+  });
   if (!result.ok) throw Error("Unavailable");
   const data = await result.json();
   return {

@@ -5,6 +5,7 @@ import {
   checkLocalDeployment,
   client,
   requireCheck,
+  MAINNET,
   SANDBOX,
   type Config,
 } from "../network/local";
@@ -88,6 +89,12 @@ export async function verifyFork(
     oracle || (config.fixedTerm && !config.lendingOracle && !SANDBOX),
     "Unrecognized local payment profile.",
   );
+  if (MAINNET) {
+    requireCheck(!oracle && config.fixedTerm, "Select the fixed-term market.");
+    await checkLocalChain(config, blockNumber);
+    await checkLocalDeployment(config, blockNumber);
+    return;
+  }
   const [origin, version] = await Promise.all([
     client.getBlock({ blockNumber: pin }),
     client.request({ method: "web3_clientVersion" }),

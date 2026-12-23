@@ -9,6 +9,7 @@ import {
   type EIP1193Provider,
   type Hex,
 } from "viem";
+import { MAINNET, capTransaction } from "../network/release";
 import type { Account } from "../account";
 import { LOCAL_CHAIN_ID, type Config } from "../network/local";
 
@@ -41,6 +42,7 @@ type Transaction = {
   data: Hex;
   nonce?: Hex;
   gas?: Hex;
+  gasPrice?: Hex;
   value?: Hex;
   chainId?: Hex;
 };
@@ -103,7 +105,9 @@ export async function embeddedAccount(session: Session): Promise<Account> {
     if (input.method === "eth_sendTransaction") {
       const tx = reviewedTransaction(input, address);
       await verify();
-      const hash = await send(tx);
+      const bounded = MAINNET ? await capTransaction(tx) : tx;
+      checkSession();
+      const hash = await send(bounded);
       if (!isHash(hash))
         throw Error(
           "Check your wallet for the transaction before trying again.",

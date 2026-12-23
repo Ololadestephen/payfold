@@ -1,3 +1,4 @@
+import { MAINNET, capTransaction } from "./network/release";
 import { core, usdc } from "./lending/market";
 import {
   decodeFunctionData,
@@ -92,7 +93,7 @@ export function localAccount(
   role: "payer" | "recipient",
 ): Account {
   const address = config[role];
-  if (SANDBOX || !address)
+  if (MAINNET || SANDBOX || !address)
     throw Error("Test roles are disabled in this session.");
   // No signing keys. Anvil impersonates these two throwaway accounts on loopback.
   return {
@@ -163,6 +164,38 @@ export async function connectBrowser(
     address: getAddress(account),
     name,
     local: false,
-    provider,
+    provider: MAINNET
+      ? {
+          on: provider.on.bind(provider),
+          removeListener: provider.removeListener.bind(provider),
+          request: (async (input: {
+            method: string;
+            params?: readonly unknown[];
+          }) => {
+            if (input.method !== "eth_sendTransaction")
+              return provider.request(
+                input as Parameters<EIP1193Provider["request"]>[0],
+              );
+            const tx = input.params?.[0] as
+              Parameters<typeof capTransaction>[0] | undefined;
+            if (!tx?.to || !tx.data || !isAddressEqual(tx.from, account))
+              throw Error("Check the sending wallet.");
+            const bounded = await capTransaction({
+              ...tx,
+              to: tx.to,
+              data: tx.data,
+            });
+            if (
+              Number(await provider.request({ method: "eth_chainId" })) !==
+              99901
+            )
+              throw Error("Select Elysium.");
+            return provider.request({
+              method: "eth_sendTransaction",
+              params: [bounded],
+            });
+          }) as EIP1193Provider["request"],
+        }
+      : provider,
   };
 }

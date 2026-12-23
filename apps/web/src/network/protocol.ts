@@ -176,7 +176,7 @@ export async function verifyReceipt(
     "No confirmed payment.",
   );
   return await verifyAtConfirmationHead(
-    "local",
+    import.meta.env.MODE === "mainnet" ? "finalized" : "local",
     blockNumber,
     (reference) => client.getBlock(reference),
     (head) => verifyReceiptEvidence(config, id, invoice, head),

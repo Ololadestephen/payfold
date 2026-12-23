@@ -367,7 +367,7 @@ export function ConversionAction({
                 ? "Conversion request submitted. Verify it before signing again."
                 : "Wallet response unknown. Check wallet activity for the transaction hash."}
           </p>
-          {queued && (
+          {import.meta.env.MODE !== "mainnet" && queued && (
             <button className="outline" disabled={busy} onClick={discard}>
               Discard queued local request
             </button>
