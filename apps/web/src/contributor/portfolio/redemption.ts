@@ -1,11 +1,14 @@
 import { receiptWait } from "../../network/release";
 import {
+  decodeFunctionResult,
   encodeFunctionData,
   erc20Abi,
   isAddressEqual,
+  isHash,
   parseAbi,
   parseEventLogs,
   zeroAddress,
+  zeroHash,
   type Address,
   type Hex,
   type Log,
@@ -53,12 +56,26 @@ export function redemptionCall({ holder, shares, floors }: RedemptionTerms) {
 export async function prepareRedemption(
   config: Config,
   terms: RedemptionTerms,
+  atBlock?: { number: bigint; hash: Hex },
 ) {
-  const block = await client.getBlock();
+  const block = atBlock ?? (await client.getBlock());
+  if (!isHash(block.hash) || block.hash === zeroHash)
+    throw Error("Invalid block. Review again.");
   await checkChain(config, block.number);
   const call = redemptionCall(terms);
   const request = { ...call, account: terms.holder, blockNumber: block.number };
-  await client.call(request);
+  const { data } = await client.call(request);
+  if (!data) throw Error("Redemption simulation returned no output.");
+  const amounts = decodeFunctionResult({
+    abi: redemptionAbi,
+    functionName: "redeem",
+    data,
+  });
+  if (
+    amounts.length !== terms.floors.length ||
+    amounts.some((amount, index) => amount < terms.floors[index])
+  )
+    throw Error("Redemption output is below the reviewed minimum.");
   const gas = await client.estimateGas(request);
   const feeCheck = await checkNativeFeeFunds(
     terms.holder,

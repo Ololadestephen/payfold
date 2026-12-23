@@ -97,25 +97,70 @@ export async function submitRedemption(
   const key = redemptionKey(config, terms.holder);
   async function send() {
     requireIdleWallet(config, terms.holder);
-    const { call, gas, blockHash, blockNumber } = await prepareRedemption(
-      config,
-      terms,
-    );
     await checkWallet(config, account.provider, terms.holder);
-    const [head, nonce, pendingNonce] = await Promise.all([
+    const prepared = await prepareRedemption(config, terms);
+    const [canonical, head, nonce, pendingNonce] = await Promise.all([
+      client.getBlock({ blockNumber: prepared.blockNumber }),
       client.getBlock(),
-      client.getTransactionCount({ address: terms.holder, blockNumber }),
+      client.getTransactionCount({
+        address: terms.holder,
+        blockNumber: prepared.blockNumber,
+      }),
       client.getTransactionCount({
         address: terms.holder,
         blockTag: "pending",
       }),
     ]);
-    if (pendingNonce !== nonce)
+    if (
+      !isHash(prepared.blockHash) ||
+      prepared.blockHash === zeroHash ||
+      canonical.number !== prepared.blockNumber ||
+      canonical.hash !== prepared.blockHash ||
+      !isHash(head.hash) ||
+      head.hash === zeroHash ||
+      head.number < prepared.blockNumber ||
+      (head.number === prepared.blockNumber &&
+        head.hash !== prepared.blockHash)
+    )
+      throw Error("The chain changed during simulation. Review again.");
+    if (!Number.isSafeInteger(nonce) || nonce < 0 || pendingNonce !== nonce)
       throw Error("This wallet already has a pending transaction.");
-    if (head.hash !== blockHash)
-      throw Error("The fork advanced during simulation. Review again.");
-    const origin = { block: blockNumber.toString(), hash: blockHash, nonce };
-    localStorage.setItem(key, JSON.stringify({ data: call.data, origin }));
+    let active = prepared;
+    if (head.number > prepared.blockNumber) {
+      const fresh = await prepareRedemption(config, terms, head);
+      const [freshCanonical, freshNonce, freshPendingNonce] = await Promise.all(
+        [
+          client.getBlock({ blockNumber: fresh.blockNumber }),
+          client.getTransactionCount({
+            address: terms.holder,
+            blockNumber: fresh.blockNumber,
+          }),
+          client.getTransactionCount({
+            address: terms.holder,
+            blockTag: "pending",
+          }),
+        ],
+      );
+      if (
+        freshCanonical.number !== fresh.blockNumber ||
+        freshCanonical.hash !== fresh.blockHash ||
+        fresh.call.to !== prepared.call.to ||
+        fresh.call.data !== prepared.call.data
+      )
+        throw Error("The chain changed during simulation. Review again.");
+      if (freshNonce !== nonce || freshPendingNonce !== freshNonce)
+        throw Error("This wallet already has a pending transaction.");
+      active = fresh;
+    }
+    const origin = {
+      block: active.blockNumber.toString(),
+      hash: active.blockHash,
+      nonce,
+    };
+    localStorage.setItem(
+      key,
+      JSON.stringify({ data: active.call.data, origin }),
+    );
     let hash: Hex;
     try {
       hash = await account.provider.request({
@@ -123,9 +168,9 @@ export async function submitRedemption(
         params: [
           {
             from: terms.holder,
-            ...call,
+            ...active.call,
             nonce: numberToHex(nonce),
-            gas: numberToHex(gas + gas / 5n),
+            gas: numberToHex(active.gas + active.gas / 5n),
           },
         ],
       });
@@ -143,7 +188,7 @@ export async function submitRedemption(
     if (!isHash(hash) || hash === zeroHash) return;
     localStorage.setItem(
       key,
-      JSON.stringify({ data: call.data, hash, origin }),
+      JSON.stringify({ data: active.call.data, hash, origin }),
     );
   }
   if (!navigator.locks) return send();
