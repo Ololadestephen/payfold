@@ -92,7 +92,10 @@ contract FixedLoansTest is SettlementFixture {
         app.claimCollateral(id);
         VM.prank(LENDER);
         app.claimCollateral(id);
-        require(basket.balanceOf(LENDER) == 1 ether && app.lockedCompute() == 1 ether);
+        require(
+            basket.balanceOf(LENDER) == 0.8 ether && basket.balanceOf(PAYER) == 1e24 - 1.8 ether
+                && app.lockedCompute() == 1 ether
+        );
         require(app.activeDebts(PAYER) == 1 && app.getLoan(id).status == S.LoanStatus.Claimed);
         VM.expectRevert(S.LoanUnavailable.selector);
         VM.prank(LENDER);
@@ -155,10 +158,10 @@ contract FixedLoansTest is SettlementFixture {
         uint64 end = uint64(block.timestamp + 1 hours);
         VM.expectRevert(S.ConflictingOfferOrDebt.selector);
         VM.prank(LENDER);
-        app.createOffer(20e6, 1, 20e6, end, 1 days, PAYER);
+        app.createOffer(20e6, 5, 20e6, end, 1 days, PAYER);
         approveUsd(PAYER, 1e6);
         VM.prank(PAYER);
-        uint256 own = app.createOffer(1e6, 1, 1e6, end, 1 days, OTHER);
+        uint256 own = app.createOffer(1e6, 5, 1e6, end, 1 days, OTHER);
         VM.expectRevert(S.ConflictingOfferOrDebt.selector);
         VM.prank(PAYER);
         app.acceptOffer(id);
@@ -167,22 +170,45 @@ contract FixedLoansTest is SettlementFixture {
         take(id);
         VM.expectRevert(S.ConflictingOfferOrDebt.selector);
         VM.prank(PAYER);
-        app.createOffer(1e6, 1, 1e6, end, 1 days, OTHER);
+        app.createOffer(1e6, 5, 1e6, end, 1 days, OTHER);
         VM.expectRevert(S.UnauthorizedLoanParty.selector);
         VM.prank(OTHER);
         app.repayLoan(id);
     }
 
-    function testBoundsAndLocalOnly() public {
+    function testBoundsAndUnsupportedNetwork() public {
         uint64 end = uint64(block.timestamp + 1 days);
         VM.expectRevert(S.InvalidLoanTerms.selector);
-        app.createOffer(100, 1, 111, end, 1 days, PAYER);
+        app.createOffer(100, 5, 111, end, 1 days, PAYER);
         VM.expectRevert(S.InvalidLoanTerms.selector);
-        app.createOffer(100, 1, 100, end, 91 days, PAYER);
+        app.createOffer(100, 5, 100, end, 91 days, PAYER);
         VM.expectRevert(S.InvalidLoanTerms.selector);
-        app.createOffer(100, 1, 100, end + 7 days, 1 days, PAYER);
+        app.createOffer(100, 5, 100, end + 7 days, 1 days, PAYER);
+        VM.expectRevert(S.InvalidLoanTerms.selector);
+        app.createOffer(100, 4, 100, end, 1 days, PAYER);
+        FORK.chainId(1);
+        VM.expectRevert(S.UnsupportedLoanNetwork.selector);
+        app.createOffer(100, 5, 100, end, 1 days, PAYER);
+    }
+
+    function testFuzzElysiumDefaultSplit(uint64 seed, bool borrowerSettles) public {
         FORK.chainId(99901);
-        VM.expectRevert(S.LocalLoansOnly.selector);
-        app.createOffer(100, 1, 100, end, 1 days, PAYER);
+        uint256 pledge = uint256(seed) + 5;
+        approveUsd(LENDER, 20e6);
+        VM.prank(LENDER);
+        uint256 id = app.createOffer(20e6, pledge, 20200000, uint64(block.timestamp + 1 days), 30 days, PAYER);
+        VM.prank(PAYER);
+        require(basket.approve(address(app), pledge));
+        VM.prank(PAYER);
+        app.acceptOffer(id);
+        VM.warp(app.getLoan(id).claimAt);
+        VM.prank(borrowerSettles ? PAYER : LENDER);
+        app.claimCollateral(id);
+        uint256 lenderShare = pledge * 4 / 5;
+        require(basket.balanceOf(LENDER) == lenderShare && basket.balanceOf(PAYER) == 1e24 - lenderShare);
+        require(app.lockedCompute() == 0 && basket.balanceOf(address(app)) == 0 && app.activeDebts(PAYER) == 0);
+        VM.expectRevert(S.LoanUnavailable.selector);
+        VM.prank(borrowerSettles ? LENDER : PAYER);
+        app.claimCollateral(id);
     }
 }

@@ -19,7 +19,7 @@ interface IComposite {
     function assets() external view returns (address[] memory);
 }
 
-/// @notice Compute invoice settlement and a development-only fixed-term loan prototype.
+/// @notice Compute invoice settlement and fixed-term USDC lending.
 /// @dev No owner or upgrade path. USDC moves directly between counterparties.
 contract Payfold is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
@@ -63,7 +63,7 @@ contract Payfold is ReentrancyGuardTransient {
     event LoanRepaid(uint256 indexed id, address indexed lender, address indexed borrower);
     event CollateralClaimed(uint256 indexed id, address indexed lender, address indexed borrower);
 
-    error LocalLoansOnly();
+    error UnsupportedLoanNetwork();
     error InvalidLoanTerms();
     error LoanUnavailable();
     error UnauthorizedLoanParty();
@@ -206,9 +206,9 @@ contract Payfold is ReentrancyGuardTransient {
         uint64 duration,
         address borrower
     ) external nonReentrant returns (uint256 id) {
-        if (block.chainid != 31337) revert LocalLoansOnly();
+        if (block.chainid != 31337 && block.chainid != 99901) revert UnsupportedLoanNetwork();
         if (
-            principal == 0 || collateral == 0 || repayment < principal || repayment - principal > principal / 10
+            principal == 0 || collateral < 5 || repayment < principal || repayment - principal > principal / 10
                 || offerExpiry <= block.timestamp || offerExpiry > block.timestamp + 7 days || duration < 1 days
                 || duration > 90 days || borrower == msg.sender || borrower == address(this)
         ) {
@@ -276,25 +276,28 @@ contract Payfold is ReentrancyGuardTransient {
         if (block.timestamp >= loan.claimAt) revert RepaymentClosed();
         loan.status = LoanStatus.Repaid;
         _moveExact(IERC20(USDC), msg.sender, loan.lender, loan.repayment);
-        _release(loan, msg.sender);
+        _release(loan, 0);
         emit LoanRepaid(id, loan.lender, msg.sender);
     }
 
-    /// @notice At the end of grace the lender can take the entire pledge, including any excess value.
+    /// @notice Either party can settle after grace. The lender receives at most 80% of shares, without a price oracle.
     function claimCollateral(uint256 id) external nonReentrant {
         Loan storage loan = loans[id];
         if (loan.status != LoanStatus.Active) revert LoanUnavailable();
-        if (msg.sender != loan.lender) revert UnauthorizedLoanParty();
+        if (msg.sender != loan.lender && msg.sender != loan.borrower) revert UnauthorizedLoanParty();
         if (block.timestamp < loan.claimAt) revert GracePeriodActive();
         loan.status = LoanStatus.Claimed;
-        _release(loan, msg.sender);
-        emit CollateralClaimed(id, msg.sender, loan.borrower);
+        // Subtract the rounded-up fifth to avoid overflow and favor the borrower on dust.
+        uint256 refund = (loan.collateral - 1) / 5 + 1;
+        _release(loan, loan.collateral - refund);
+        emit CollateralClaimed(id, loan.lender, loan.borrower);
     }
 
-    function _release(Loan storage loan, address recipient) private {
+    function _release(Loan storage loan, uint256 lenderShare) private {
         --activeDebts[loan.borrower];
         lockedCompute -= loan.collateral;
-        _moveExact(IERC20(SUPPORTED), address(this), recipient, loan.collateral);
+        if (lenderShare > 0) _moveExact(IERC20(SUPPORTED), address(this), loan.lender, lenderShare);
+        _moveExact(IERC20(SUPPORTED), address(this), loan.borrower, loan.collateral - lenderShare);
     }
 
     function _moveExact(IERC20 token, address from, address to, uint256 amount) private {
