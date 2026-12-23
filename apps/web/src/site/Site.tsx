@@ -138,8 +138,8 @@ function Home() {
               Send Compute by <em>email or wallet.</em>
             </h1>
             <p className="heroSummary">
-              Pay one person or your whole team. They can keep Compute or
-              convert it to USDC.
+              Pay one person or a whole team. Keep Compute, swap it for USDC or
+              borrow against it. You can also lend USDC.
             </p>
             <div className="heroActions">
               <a className="action" href="/#/send">
@@ -228,12 +228,29 @@ function Guide() {
         <strong>Overview</strong>, keep your shares, redeem the four assets or
         convert to USDC. Receiving is free. Moving funds requires HYPE.
       </p>
-      <h2>Teams, invoices and loans</h2>
+      <h2>Teams and invoices</h2>
       <p>
         Use <strong>Team</strong> for payroll and batch payments. Request
-        payment in <strong>Invoices</strong>. Under <strong>Lending</strong>,
-        borrow against Compute or offer USDC at a fixed term. Review the
-        repayment deadline and collateral risk before signing.
+        payment in <strong>Invoices</strong>.
+      </p>
+      <h2>Borrow or lend USDC</h2>
+      <p>
+        In{" "}
+        <a className="textLink" href="/#/borrow">
+          Borrow
+        </a>
+        , choose an available offer. Check how much Compute you’ll lock, the
+        total USDC due and the deadline. Repay on time to get your Compute back.
+        If you default, the lender can claim up to 80% of your collateral.
+      </p>
+      <p>
+        In{" "}
+        <a className="textLink" href="/#/earn">
+          Earn
+        </a>
+        , set the USDC amount, interest, term and required Compute collateral.
+        You earn interest only if the borrower repays. On default, the Compute
+        you receive may be worth less than you lent.
       </p>
       <a href="/#/send" className="action">
         Send payment

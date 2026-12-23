@@ -99,13 +99,23 @@ export function Audience() {
           </p>
         </li>
       </ol>
+      <h3>Borrow or lend USDC</h3>
       <p>
-        Need USDC while keeping your shares? Pledge Compute for a fixed-term
-        loan, or lend USDC to earn interest if repaid. Missing the repayment
-        deadline puts collateral at risk.
+        <a className="textLink" href="/#/borrow">
+          Borrow USDC
+        </a>{" "}
+        by locking Compute as collateral. Repay on time to get it back, or you
+        could lose up to 80% of it.
+      </p>
+      <p>
+        <a className="textLink" href="/#/earn">
+          Lend USDC
+        </a>{" "}
+        on your own terms. You earn interest only if the borrower repays. If
+        they default, the Compute you receive may be worth less than you lent.
       </p>
       <a className="textLink" href="/#/guide">
-        Read the payment guide
+        Read the full guide
       </a>
     </section>
   );
