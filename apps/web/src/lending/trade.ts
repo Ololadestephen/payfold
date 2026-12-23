@@ -154,11 +154,11 @@ function storedCall(raw: string, settlement?: Address) {
     }
   } catch {
     throw Error(
-      "Unreadable pending transaction. Check local activity before retrying.",
+      "Unreadable pending transaction. Check wallet activity before retrying.",
     );
   }
   throw Error(
-    "Invalid pending transaction. Check local activity before retrying.",
+    "Invalid pending transaction. Check wallet activity before retrying.",
   );
 }
 export async function confirm(
@@ -171,7 +171,7 @@ export async function confirm(
   const { hash, to, data } = storedCall(raw, settlement);
   requireCheck(
     typeof hash === "string" && isHash(hash),
-    "Broadcast uncertain. Check the local node before retrying.",
+    "Broadcast uncertain. Check your transaction history before retrying.",
   );
   const receipt = await client.waitForTransactionReceipt({
     hash,
@@ -186,7 +186,7 @@ export async function confirm(
       tx.value === 0n &&
       receipt.blockHash === tx.blockHash &&
       receipt.transactionHash === hash,
-    "Transaction mismatch. Check the local node.",
+    "Transaction mismatch. Check your transaction history.",
   );
   localStorage.removeItem(key);
   if (receipt.status !== "success") throw new RevertedTransaction(hash);
@@ -206,7 +206,9 @@ export async function checkWallet(config: Config, account: Account) {
       block?.hash === config.deploymentBlockHash &&
       Number(await provider.request({ method: "eth_chainId" })) ===
         LOCAL_CHAIN_ID,
-    "Wallet or fork changed. Reconnect.",
+    import.meta.env.MODE === "mainnet"
+      ? "Wallet or network changed. Reconnect."
+      : "Wallet or fork changed. Reconnect.",
   );
 }
 export async function submit(
@@ -271,7 +273,9 @@ export async function sendLendingCall(
       localStorage.removeItem(key);
       throw Error("Request declined.");
     }
-    throw Error("Broadcast uncertain. Check the local node before retrying.");
+    throw Error(
+      "Broadcast uncertain. Check your transaction history before retrying.",
+    );
   }
   const hash = await confirm(key, owner, fixed ? config.address : undefined);
   requireCheck(hash, "Refresh to check your transaction.");

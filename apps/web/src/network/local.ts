@@ -97,7 +97,7 @@ function positiveId(value: unknown): value is string {
 function localAddress(value: unknown): Address {
   requireCheck(
     typeof value === "string" && isAddress(value) && value !== zeroAddress,
-    "Invalid local address.",
+    "Invalid wallet address.",
   );
   return getAddress(value);
 }
@@ -141,11 +141,11 @@ function parseConfig(data: Record<string, unknown>): Config {
       typeof deploymentBlockHash === "string" &&
       isHash(deploymentBlockHash) &&
       deploymentBlockHash !== zeroHash,
-    "Unrecognized local deployment.",
+    "Unrecognized deployment.",
   );
   requireCheck(
     positiveId(data.invoiceId) && positiveId(data.deploymentBlock),
-    "Invalid fork identifiers.",
+    "Invalid deployment identifiers.",
   );
   const address = localAddress(data.address);
   const config: Config = {
@@ -198,7 +198,7 @@ export async function checkLocalChain(config: Config, blockNumber: bigint) {
   );
   requireCheck(
     (await client.getChainId()) === LOCAL_CHAIN_ID,
-    "Wrong network. Select the local fork.",
+    "Wrong network. Select " + NETWORK_NAME + ".",
   );
 }
 
@@ -212,6 +212,8 @@ export async function checkLocalDeployment(
   ]);
   requireCheck(
     deployment.hash === config.deploymentBlockHash,
-    "Local fork changed. Reload the current invoice link.",
+    MAINNET
+      ? "Deployment changed. Check the current invoice link."
+      : "Local fork changed. Reload the current invoice link.",
   );
 }

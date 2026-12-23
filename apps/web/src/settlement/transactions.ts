@@ -129,7 +129,7 @@ async function payerCall(
 async function prepare(config: Config, account: Address, action: Action) {
   const { number: blockNumber, hash: blockHash } = await client.getBlock();
   if (!isHash(blockHash) || blockHash === zeroHash)
-    throw Error("Invalid local block. Check conditions again.");
+    throw Error("Invalid block. Check conditions again.");
   await checkChain(config, blockNumber);
   let call: Call;
   if (action.kind === "batch") {
@@ -185,7 +185,11 @@ export async function checkWallet(
     Number(chainId) !== LOCAL_CHAIN_ID ||
     deployment?.hash !== config.deploymentBlockHash
   )
-    throw Error("Select this local Anvil fork.");
+    throw Error(
+      import.meta.env.MODE === "mainnet"
+        ? "Select Elysium mainnet."
+        : "Select this local Anvil fork.",
+    );
   if (!accounts[0] || !isAddressEqual(accounts[0], account))
     throw Error("Wallet account changed. Review again.");
 }

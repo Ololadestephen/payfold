@@ -180,7 +180,9 @@ export function Calculator({ payout }: { payout: Payout }) {
                   ) : (
                     <small>
                       {quote === null
-                        ? "Estimate unavailable. Check the network."
+                        ? import.meta.env.MODE === "mainnet"
+                          ? "Estimate unavailable. Check the network."
+                          : "Local estimate unavailable. Check the fork."
                         : "Checking the network…"}
                     </small>
                   ))}
