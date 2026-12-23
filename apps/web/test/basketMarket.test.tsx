@@ -6,6 +6,7 @@ import { localAccount } from "../src/account";
 import { client } from "../src/network/local";
 import * as montra from "../src/network/montra";
 import { basketMarket, readBasket, type Basket } from "../src/lending/basket";
+import { BasketPanel } from "../src/lending/BasketPanel";
 import { Lending } from "../src/lending/Lending";
 import { position, maximum, ceiling, validate } from "../src/lending/position";
 import * as reads from "../src/lending/read";
@@ -99,4 +100,13 @@ it("blocks a changed basket quote before signing even if the amount still qualif
     submit(session, account, "Borrow", 1n, "Confirm", s),
   ).rejects.toThrow(/Position changed/);
   expect(request).not.toHaveBeenCalled();
+});
+
+it("removes the last basket price at expiry and explains recovery", () => {
+  const panel = render(<BasketPanel basket={basket} />);
+  expect(screen.getByText(/Expires 1970-01-01 01:01:40 UTC/)).toBeTruthy();
+  panel.rerender(<BasketPanel basket={{ ...basket, quote: null }} />);
+  expect(screen.getByText("Price unavailable")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("basket:refresh");
+  expect(screen.queryByText(/Expires/)).toBeNull();
 });

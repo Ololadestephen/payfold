@@ -3,6 +3,7 @@ import { client, requireCheck, type Config } from "../network/local";
 import { abi } from "../abi";
 import { preview } from "../network/montra";
 
+const lifetimeSeconds = 3600n;
 export function basketMarket(config: Config) {
   return (
     !!config.lendingOracle &&
@@ -24,7 +25,7 @@ export async function readBasket(
     observedAt <= timestamp,
     "The basket timestamp is ahead of this block.",
   );
-  const expiresAt = observedAt + 3600n;
+  const expiresAt = observedAt + lifetimeSeconds;
   const expired = !observedAt || timestamp >= expiresAt;
   // Never substitute the old fixed fixture for an expired basket.
   const quote = expired

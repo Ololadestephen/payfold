@@ -98,11 +98,7 @@ export function maximum(s: Snapshot, a: Action) {
   }
 }
 export function validate(s: Snapshot, a: Action, n: bigint) {
-  if (
-    s.basket?.quote === null &&
-    (a === "Borrow" || (a === "Release" && s.debt))
-  )
-    throw Error("Refresh the basket prices first.");
+  checkPriceAvailability(s, a);
   if (n <= 0n || n > maximum(s, a))
     throw Error("Amount exceeds the available limit.");
   if (a === "Borrow" && n + s.debt >= s.limit)
@@ -119,4 +115,11 @@ export function validate(s: Snapshot, a: Action, n: bigint) {
     ceiling(n, s.basket) === 0n
   )
     throw Error("Deposit enough Compute to back at least 0.000001 USDC.");
+}
+function checkPriceAvailability(s: Snapshot, a: Action) {
+  if (
+    s.basket?.quote === null &&
+    (a === "Borrow" || (a === "Release" && s.debt))
+  )
+    throw Error("Refresh the basket prices first.");
 }

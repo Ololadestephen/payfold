@@ -2,9 +2,10 @@ import { display } from "../amounts";
 import { assets } from "../network/montra";
 import type { Basket } from "./basket";
 
+const millisecondsPerSecond = 1000;
 function utc(timestamp: bigint) {
   return (
-    new Date(Number(timestamp) * 1000)
+    new Date(Number(timestamp) * millisecondsPerSecond)
       .toISOString()
       .slice(0, 19)
       .replace("T", " ") + " UTC"
