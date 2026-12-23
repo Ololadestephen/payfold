@@ -24,9 +24,14 @@ export async function readPortfolio(holder: Address) {
     });
   }
 
-  const [shares, holdings] = await Promise.all([
+  const [shares, holdings, nativeBalance] = await Promise.all([
     balance(compute),
     Promise.all(assets.map(({ address }) => balance(address))),
+    typeof client.getBalance === "function"
+      ? client
+          .getBalance({ address: holder, blockNumber })
+          .catch(() => undefined)
+      : Promise.resolve(undefined),
   ]);
   // Some dust balances round to zero for at least one constituent.
   const estimates = shares
@@ -38,6 +43,7 @@ export async function readPortfolio(holder: Address) {
     holder,
     shares,
     holdings,
+    ...(nativeBalance !== undefined ? { nativeBalance } : {}),
     estimates,
     block: blockNumber,
     blockHash: block.hash,

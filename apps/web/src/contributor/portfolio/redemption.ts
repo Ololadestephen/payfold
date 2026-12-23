@@ -18,6 +18,7 @@ import {
   type Config,
 } from "../../network/protocol";
 import { verifyAtConfirmationHead } from "../../network/confirmation";
+import { assertSufficientGas, checkNativeFeeFunds } from "../../network/gas";
 
 export const redemptionAbi = parseAbi([
   "function redeem(uint256 shares,address to,uint256 skipMask,uint256[] minOut) returns (uint256[] amounts)",
@@ -59,6 +60,13 @@ export async function prepareRedemption(
   const request = { ...call, account: terms.holder, blockNumber: block.number };
   await client.call(request);
   const gas = await client.estimateGas(request);
+  const feeCheck = await checkNativeFeeFunds(
+    terms.holder,
+    gas,
+    0n,
+    block.number,
+  );
+  assertSufficientGas(feeCheck.status);
   return { blockHash: block.hash, blockNumber: block.number, call, gas };
 }
 

@@ -28,6 +28,7 @@ import {
   requireCheck,
   type Config,
 } from "../../network/local";
+import { assertSufficientGas, checkNativeFeeFunds } from "../../network/gas";
 
 async function checkConversionAnchor() {
   const { hash } = await client.getBlock({ blockNumber: conversionPin });
@@ -99,7 +100,10 @@ async function simulateStep(
       "Compute approval simulation failed.",
     );
   }
-  return client.estimateGas(request);
+  const gas = await client.estimateGas(request);
+  const feeCheck = await checkNativeFeeFunds(holder, gas, 0n, state.block);
+  assertSufficientGas(feeCheck.status);
+  return gas;
 }
 
 export async function reviewConversion(

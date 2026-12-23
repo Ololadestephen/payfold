@@ -16,6 +16,7 @@ import {
   requireCheck,
   type Config,
 } from "../network/local";
+import { assertSufficientGas, checkNativeFeeFunds } from "../network/gas";
 import { core, usdc, compute, marketFor, blue } from "./market";
 import {
   inCompute,
@@ -243,6 +244,14 @@ export async function sendLendingCall(
   const { address: owner, provider } = account;
   const key = fixed ? fixedKey(config, owner) : pendingKey(config, owner);
   await client.call({ account: owner, ...call });
+  const estimatedGas =
+    typeof client.estimateGas === "function"
+      ? await client.estimateGas({ account: owner, ...call })
+      : undefined;
+  if (estimatedGas !== undefined) {
+    const feeCheck = await checkNativeFeeFunds(owner, estimatedGas, 0n);
+    assertSufficientGas(feeCheck.status);
+  }
   const fields = account.local
     ? {}
     : {
@@ -253,7 +262,10 @@ export async function sendLendingCall(
           }),
         ),
         gas: numberToHex(
-          ((await client.estimateGas({ account: owner, ...call })) * 12n) / 10n,
+          ((estimatedGas ??
+            (await client.estimateGas({ account: owner, ...call }))) *
+            12n) /
+            10n,
         ),
       };
   await checkWallet(config, account);

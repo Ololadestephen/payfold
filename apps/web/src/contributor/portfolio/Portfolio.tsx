@@ -1,7 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { getAddress, isAddress, zeroAddress, type Address } from "viem";
+import {
+  getAddress,
+  isAddress,
+  isAddressEqual,
+  zeroAddress,
+  type Address,
+} from "viem";
 import { display } from "../../amounts";
+import { HypeGasPrompt } from "../../HypeGasPrompt";
 import { AssetValue, PriceSource, UsdEstimate } from "../../MarketPrice";
+import { evaluateGas } from "../../network/gas";
 import { assets } from "../../network/montra";
 import { MAINNET, SANDBOX } from "../../network/local";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
@@ -9,6 +17,7 @@ import { ConversionPreview } from "./ConversionPreview";
 import { ConversionAction } from "./ConversionAction";
 import { RedemptionAction } from "./RedemptionAction";
 import { RedemptionPreview } from "./RedemptionPreview";
+import { usePortfolioWallet } from "./WalletContext";
 import { Coin } from "../../ui";
 import "./portfolio.css";
 
@@ -30,6 +39,11 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
           <p>
             <strong>{display(data.shares)} Compute</strong>
           </p>
+          {data.nativeBalance !== undefined && (
+            <p className="hint">
+              Native gas balance · {display(data.nativeBalance)} HYPE
+            </p>
+          )}
           <PriceSource />
         </div>
         <img alt="" src="/fold-art.svg" width="210" height="136" />
@@ -93,13 +107,16 @@ export function Portfolio({
 }: {
   initialAddress?: string;
 }) {
+  const { account } = usePortfolioWallet();
   const [input, setInput] = useState(initialAddress);
+  const [refreshCount, setRefreshCount] = useState(0);
   const [query, setQuery] = useState(() => {
     const holder = checkedAddress(initialAddress);
     return holder ? { holder } : undefined;
   });
   const [result, setResult] = useState<{
     query: { holder: Address };
+    refresh: number;
     data?: PortfolioSnapshot;
   }>();
   const [invalid, setInvalid] = useState(
@@ -117,23 +134,26 @@ export function Portfolio({
       setQuery(holder ? { holder } : undefined);
     }
   }
-  const current = result?.query === query ? result : undefined;
+  const current =
+    result && result.query === query && result.refresh === refreshCount
+      ? result
+      : undefined;
 
   useEffect(() => {
     if (!query) return;
     let active = true;
     readPortfolio(query.holder).then(
       (data) => {
-        if (active) setResult({ query, data });
+        if (active) setResult({ query, refresh: refreshCount, data });
       },
       () => {
-        if (active) setResult({ query });
+        if (active) setResult({ query, refresh: refreshCount });
       },
     );
     return () => {
       active = false;
     };
-  }, [query]);
+  }, [query, refreshCount]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,6 +205,15 @@ export function Portfolio({
       {current?.data && (
         <>
           <Holdings data={current.data} />
+          {account && isAddressEqual(account.address, current.data.holder) && (
+            <HypeGasPrompt
+              address={current.data.holder}
+              verifiedFunds={current.data.shares > 0n}
+              status={evaluateGas(current.data.nativeBalance)}
+              refreshing={!!query && !current}
+              onRefresh={() => setRefreshCount((n) => n + 1)}
+            />
+          )}
           {!SANDBOX && (
             <ConversionAction
               key={current.data.holder}

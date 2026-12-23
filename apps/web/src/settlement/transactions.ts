@@ -20,6 +20,7 @@ import {
 } from "viem";
 import { abi } from "../abi";
 import type { WalletRequests } from "../account";
+import { assertSufficientGas, checkNativeFeeFunds } from "../network/gas";
 import { LOCAL_CHAIN_ID } from "../network/local";
 import {
   checkChain,
@@ -165,6 +166,13 @@ async function prepare(config: Config, account: Address, action: Action) {
     throw Error("Approval simulation failed.");
   }
   const gas = await client.estimateGas(request);
+  const feeCheck = await checkNativeFeeFunds(
+    account,
+    gas,
+    call.value ?? 0n,
+    blockNumber,
+  );
+  assertSufficientGas(feeCheck.status);
   return { call, gas, blockNumber, blockHash };
 }
 
