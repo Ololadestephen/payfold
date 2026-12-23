@@ -49,9 +49,7 @@ async function readReceipt(hash: string) {
   const gifts = gasGiftEvents(receipt, config.address);
   const fixed = fixedEvent(receipt, config.address);
   const operation =
-    fixed ??
-    direct ??
-    lendingCall(tx, config.lendingOracle, config.address);
+    fixed ?? direct ?? lendingCall(tx, config.lendingOracle, config.address);
   return {
     receipt,
     fixed,
@@ -135,37 +133,27 @@ export default function ReceiptPage({ hash }: { hash: string }) {
         </p>
       ) : receipt ? (
         <>
-          <p>
-            {details.operation && details.operation.action + " · "}
-            {date(details.timestamp)}
-          </p>
           <strong>
             {receipt.status === "success" ? "Confirmed" : "Reverted"} · Block{" "}
             {receipt.blockNumber.toLocaleString("en-US")}
           </strong>
-          <div className="receiptHash">
-            <p>Transaction hash</p>
-            <CopyValue
-              full
-              value={receipt.transactionHash}
-              label="transaction hash"
-            />
-          </div>
-          <p>Sender · {receipt.from}</p>
-          <p>Contract · {receipt.to}</p>
+          <p>
+            {details.operation && details.operation.action + " · "}
+            {date(details.timestamp)}
+          </p>
           <TokenEvents receipt={receipt} />
           {details.fixed &&
             "heldAmount" in details.fixed &&
             details.fixed.heldAmount !== undefined && (
               <section>
                 <h2>
-                  Held USDC repayment ·{" "}
-                  {display(details.fixed.heldAmount, 6)} USDC
+                  Held USDC repayment · {display(details.fixed.heldAmount, 6)}{" "}
+                  USDC
                 </h2>
                 <p>
-                  Loan #{String(details.fixed.id)} discharged by borrower.
-                  Direct transfer to lender failed, so USDC is held in Payfold
-                  for lender {details.fixed.lender} to withdraw separately.
+                  The borrower repaid loan #{String(details.fixed.id)}. The
+                  direct transfer failed, so USDC is held in Payfold for lender{" "}
+                  {details.fixed.lender} to withdraw.
                 </p>
               </section>
             )}
@@ -180,7 +168,9 @@ export default function ReceiptPage({ hash }: { hash: string }) {
           )}
           {details.fixed?.name === "LoanGraceExtended" && (
             <section>
-              <h2>Grace deadline extended · Loan #{String(details.fixed.id)}</h2>
+              <h2>
+                Grace deadline extended · Loan #{String(details.fixed.id)}
+              </h2>
               <p>Borrower {details.fixed.borrower}</p>
               <p>New deadline {date(details.fixed.claimAt)}</p>
               <p>No funds transferred.</p>
@@ -188,9 +178,7 @@ export default function ReceiptPage({ hash }: { hash: string }) {
           )}
           {details.direct && details.direct.nativeGift > 0n && (
             <section>
-              <h2>
-                HYPE gas gift · {display(details.direct.nativeGift)} HYPE
-              </h2>
+              <h2>HYPE gas gift · {display(details.direct.nativeGift)} HYPE</h2>
               <p>From {details.direct.sender}</p>
               <p>To {details.direct.recipient}</p>
             </section>
@@ -205,6 +193,26 @@ export default function ReceiptPage({ hash }: { hash: string }) {
               <p>To {gift.recipient}</p>
             </section>
           ))}
+          <div className="receiptHash">
+            <p>Transaction hash</p>
+            <CopyValue
+              full
+              value={receipt.transactionHash}
+              label="transaction hash"
+            />
+            <p>Sender</p>
+            <CopyValue full value={receipt.from} label="sender address" />
+            {receipt.to && (
+              <>
+                <p>Transaction destination</p>
+                <CopyValue
+                  full
+                  value={receipt.to}
+                  label="transaction destination"
+                />
+              </>
+            )}
+          </div>
         </>
       ) : (
         <p role="status">Checking the receipt…</p>

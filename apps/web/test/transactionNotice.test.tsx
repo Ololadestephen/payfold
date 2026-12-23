@@ -176,6 +176,13 @@ it("renders dedicated transaction details for held repayment, held withdrawal an
     await screen.findByText(/Held USDC repayment · 20\.2 USDC/),
   ).toBeTruthy();
   expect(screen.getByText(/held in Payfold for lender/i)).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Copy sender address" }).textContent,
+  ).toBe(config.recipient);
+  expect(
+    screen.getByRole("button", { name: "Copy transaction destination" })
+      .textContent,
+  ).toBe(config.address);
   first.unmount();
 
   // 2) RepaymentWithdrawn
@@ -197,9 +204,7 @@ it("renders dedicated transaction details for held repayment, held withdrawal an
   expect(
     await screen.findByText(/Held USDC withdrawn · 20\.2 USDC/),
   ).toBeTruthy();
-  expect(
-    screen.getByText("Destination " + config.recipient),
-  ).toBeTruthy();
+  expect(screen.getByText("Destination " + config.recipient)).toBeTruthy();
   second.unmount();
 
   // 3) LoanGraceExtended
