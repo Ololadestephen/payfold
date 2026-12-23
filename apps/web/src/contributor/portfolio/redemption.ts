@@ -1,3 +1,4 @@
+import { receiptWait } from "../../network/release";
 import {
   encodeFunctionData,
   erc20Abi,
@@ -104,7 +105,8 @@ export async function verifyRedemption(
   const receipt = await client.waitForTransactionReceipt({
     hash,
     timeout: 8000,
-    pollingInterval: 500,
+    ...receiptWait(500),
+
     checkReplacement: false,
   });
   const tx = await client.getTransaction({ hash });

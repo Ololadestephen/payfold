@@ -1,3 +1,4 @@
+import { receiptWait } from "../network/release";
 import { RevertedTransaction } from "./feedback";
 import {
   encodeFunctionData,
@@ -175,7 +176,7 @@ export async function confirm(
   const receipt = await client.waitForTransactionReceipt({
     hash,
     timeout: 45000,
-    pollingInterval: 400,
+    ...receiptWait(400),
   });
   const tx = await client.getTransaction({ hash });
   requireCheck(

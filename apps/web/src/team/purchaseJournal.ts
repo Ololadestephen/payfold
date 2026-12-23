@@ -1,3 +1,4 @@
+import { receiptWait } from "../network/release";
 import {
   erc20Abi,
   isAddressEqual,
@@ -193,8 +194,8 @@ export async function verifyPurchase(
   const receipt = await client.waitForTransactionReceipt({
     hash,
     timeout: 12000,
+    ...receiptWait(500),
     checkReplacement: false,
-    pollingInterval: 500,
   });
   const [tx, origin, block] = await Promise.all([
     client.getTransaction({ hash }),

@@ -1,3 +1,4 @@
+import { receiptWait } from "../../network/release";
 import {
   createClient,
   http,
@@ -201,6 +202,7 @@ export async function verifyConversion(
     client.waitForTransactionReceipt({
       hash,
       timeout: 8000,
+      ...receiptWait(),
       checkReplacement: false,
     }),
     client.getBlock({ blockNumber: saved.block }),

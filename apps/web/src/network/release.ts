@@ -9,6 +9,13 @@ import {
 } from "viem";
 import endpoints from "./montra-endpoints.json";
 export const MAINNET = import.meta.env.MODE === "mainnet";
+export function receiptWait(interval?: number) {
+  return MAINNET
+    ? { timeout: 1200000, pollingInterval: 10000, checkReplacement: false }
+    : interval
+      ? { pollingInterval: interval }
+      : {};
+}
 const readers = [endpoints.marketRpc, "https://rpc.montramarkets.xyz"].map(
   (url) =>
     createPublicClient({
@@ -104,10 +111,15 @@ export function releaseTransport() {
       const response = await underlying.request(input, options);
       if (input.method === "eth_getTransactionReceipt" && response) {
         const receipt = response as { blockNumber: Hex; blockHash: Hex };
-        await confirmPublicBlock(
-          BigInt(receipt.blockNumber),
-          receipt.blockHash,
-        );
+        // Null preserves viem's pending-receipt polling until both RPCs agree.
+        try {
+          await confirmPublicBlock(
+            BigInt(receipt.blockNumber),
+            receipt.blockHash,
+          );
+        } catch {
+          return null;
+        }
       }
       return response;
     };

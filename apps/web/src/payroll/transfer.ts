@@ -1,3 +1,4 @@
+import { receiptWait } from "../network/release";
 import {
   encodeFunctionData,
   erc20Abi,
@@ -271,6 +272,7 @@ export async function verifyTransfer(
   const receipt = await client.waitForTransactionReceipt({
     hash,
     timeout: 12000,
+    ...receiptWait(),
     checkReplacement: false,
   });
   const [tx, block, start] = await Promise.all([

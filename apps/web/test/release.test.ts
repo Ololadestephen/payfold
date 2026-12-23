@@ -20,3 +20,13 @@ it("rejects missing or malformed release fees", () => {
   vi.stubEnv("VITE_PAYFOLD_MAX_FEE_WEI", "200");
   expect(feeLimits()).toEqual({ price: 1n, fee: 200n });
 });
+it("allows for slow Elysium finality without replacement scans", async () => {
+  vi.stubEnv("MODE", "mainnet");
+  vi.resetModules();
+  const { receiptWait } = await import("../src/network/release");
+  expect(receiptWait(400)).toEqual({
+    timeout: 1200000,
+    pollingInterval: 10000,
+    checkReplacement: false,
+  });
+});
