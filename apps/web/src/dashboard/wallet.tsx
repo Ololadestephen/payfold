@@ -14,7 +14,7 @@ import {
 import { Modal, short } from "../ui";
 import type { Config } from "../network/protocol";
 import { explain } from "../network/errors";
-import { NETWORK_NAME, SANDBOX } from "../network/local";
+import { SANDBOX } from "../network/local";
 export function WalletPicker({
   config,
   account,
@@ -33,9 +33,14 @@ export function WalletPicker({
   const [error, setError] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [wrongNetwork, setWrongNetwork] = useState<BrowserWallet>();
-  const wallets = browserWallets();
+  const [choosingWallet, setChoosingWallet] = useState(browserOnly);
+  const wallets = choosingWallet ? browserWallets() : [];
   const allowTestRoles =
-    !browserOnly && !SANDBOX && config.payer && config.recipient;
+    import.meta.env.MODE === "e2e" &&
+    !choosingWallet &&
+    !SANDBOX &&
+    config.payer &&
+    config.recipient;
   async function browser(wallet: BrowserWallet, switchNetwork = false) {
     setConnecting(true);
     setError("");
@@ -55,7 +60,7 @@ export function WalletPicker({
     return (
       <Modal title="Connected wallet" onClose={close}>
         <p>
-          <strong>{account.name}</strong> on {NETWORK_NAME}
+          <strong>{account.name}</strong>
         </p>
         <p className="wallet-address">{account.address}</p>
         <button className="outline" onClick={() => onChange()}>
@@ -64,41 +69,42 @@ export function WalletPicker({
       </Modal>
     );
   }
+  if (!choosingWallet)
+    return (
+      <Modal key="methods" title="Sign in" onClose={close}>
+        <button className="choice" onClick={() => setChoosingWallet(true)}>
+          <Wallet aria-hidden /> Continue with wallet
+        </button>
+        {signIn && <SignInMethods signIn={signIn} disabled={false} />}
+        {allowTestRoles &&
+          (["payer", "recipient"] as const).map((role) => (
+            <button
+              disabled={connecting}
+              className="choice"
+              key={role}
+              onClick={() => onChange(localAccount(config, role))}
+            >
+              {role === "payer" ? <Wallet /> : <UserRound />}
+              <span>
+                <b>Test {role}</b>
+                <small>
+                  {config[role] && short(config[role])}
+                  {" / "}
+                  {config.lendingOracle
+                    ? role === "payer"
+                      ? "Supply USDC"
+                      : "Borrow against Compute"
+                    : role === "payer"
+                      ? "Approve and pay"
+                      : "Create and manage"}
+                </small>
+              </span>
+            </button>
+          ))}
+      </Modal>
+    );
   return (
-    <Modal title="Sign in" onClose={close}>
-      <p>
-        {SANDBOX
-          ? "Connect a disposable browser wallet funded for this sandbox."
-          : browserOnly
-            ? "Connect the disposable browser wallet funded on this local fork."
-            : "Local Elysium fork · Test funds only. Never share your wallet key."}
-      </p>
-      {signIn && <SignInMethods signIn={signIn} disabled={connecting} />}
-      {allowTestRoles &&
-        (["payer", "recipient"] as const).map((role) => (
-          <button
-            disabled={connecting}
-            className="choice"
-            key={role}
-            onClick={() => onChange(localAccount(config, role))}
-          >
-            {role === "payer" ? <Wallet /> : <UserRound />}
-            <span>
-              <b>Test {role}</b>
-              <small>
-                {config[role] && short(config[role])}
-                {" / "}
-                {config.lendingOracle
-                  ? role === "payer"
-                    ? "Supply USDC"
-                    : "Borrow against Compute"
-                  : role === "payer"
-                    ? "Approve and pay"
-                    : "Create and manage"}
-              </small>
-            </span>
-          </button>
-        ))}
+    <Modal key="wallet" title="Choose a wallet" onClose={close}>
       {wallets.map((wallet) => (
         <button
           className="choice"
@@ -107,14 +113,10 @@ export function WalletPicker({
           onClick={() => void browser(wallet)}
         >
           <Wallet />
-          {connecting
-            ? "Connecting…"
-            : `${wallet.name} on ${SANDBOX ? "Payfold sandbox" : "Anvil 31337"}`}
+          {connecting ? "Connecting…" : wallet.name}
         </button>
       ))}
-      {!allowTestRoles && wallets.length === 0 && (
-        <p role="status">No browser wallet detected.</p>
-      )}
+      {wallets.length === 0 && <p role="status">No browser wallet detected.</p>}
       {error && <p role="alert">{error}</p>}
       {wrongNetwork && (
         <button
@@ -123,6 +125,19 @@ export function WalletPicker({
           onClick={() => void browser(wrongNetwork, true)}
         >
           Switch network in {wrongNetwork.name}
+        </button>
+      )}
+      {!browserOnly && (
+        <button
+          className="textLink"
+          disabled={connecting}
+          onClick={() => {
+            setError("");
+            setWrongNetwork(undefined);
+            setChoosingWallet(false);
+          }}
+        >
+          Back to sign in
         </button>
       )}
     </Modal>

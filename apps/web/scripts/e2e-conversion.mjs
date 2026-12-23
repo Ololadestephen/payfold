@@ -121,9 +121,7 @@ try {
   await panel
     .getByRole("button", { name: "Connect browser wallet", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Browser wallet on Anvil 31337" })
-    .click();
+  await page.getByRole("button", { name: "Browser wallet" }).click();
   const review = panel.getByRole("button", {
     name: "Review next conversion step",
   });

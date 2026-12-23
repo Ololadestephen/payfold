@@ -67,6 +67,7 @@ beforeEach(() => {
   vi.mocked(previewPortfolioRedemption).mockResolvedValue(snapshot.estimates);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.resetAllMocks();
   localStorage.clear();
@@ -83,6 +84,7 @@ function Workspace() {
 }
 
 it("keeps a pasted holder's redemption review visible after connecting from the portfolio", async () => {
+  vi.stubEnv("MODE", "e2e");
   render(<Workspace />);
   fireEvent.change(screen.getByLabelText("Wallet address"), {
     target: { value: config.recipient },

@@ -154,14 +154,15 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 
 async function connect(page) {
   await button(page, "Sign in").first().click();
-  const picker = page.getByRole("dialog", { name: "Sign in" });
+  await button(page, "Continue with wallet").click();
+  const picker = page.getByRole("dialog", { name: "Choose a wallet" });
   assert.equal(
     await picker
       .getByRole("button", { name: /Test payer|Test recipient/ })
       .count(),
     0,
   );
-  await button(picker, "Browser wallet on Payfold sandbox").click();
+  await button(picker, "Browser wallet").click();
   await picker.waitFor({ state: "hidden" });
 }
 
@@ -181,7 +182,7 @@ async function checkPurchase(browser) {
   assert.equal(await balance(address), 0n);
   await page.goto(site + "#/team");
   await button(page, "Buy now").click();
-  await button(page, "Browser wallet on Payfold sandbox").click();
+  await button(page, "Browser wallet").click();
   const modal = page.getByRole("dialog", { name: "Buy Compute" });
   try {
     const budget = modal.getByLabel("Budget in USD");
@@ -277,8 +278,11 @@ async function checkSettlement(browser, config, underlying) {
   if (!underlying) {
     creator.setWrongChain(true);
     await button(creator.page, "Sign in").first().click();
-    const picker = creator.page.getByRole("dialog", { name: "Sign in" });
-    await button(picker, "Browser wallet on Payfold sandbox").click();
+    await button(creator.page, "Continue with wallet").click();
+    const picker = creator.page.getByRole("dialog", {
+      name: "Choose a wallet",
+    });
+    await button(picker, "Browser wallet").click();
     await picker
       .getByText(
         "Wrong network. Browser wallet reported chain ID 31337. Select Payfold sandbox (420031337).",
@@ -286,7 +290,7 @@ async function checkSettlement(browser, config, underlying) {
       .waitFor();
     assert.equal(creator.sent.length, 0);
     creator.setWrongChain(false);
-    await button(picker, "Browser wallet on Payfold sandbox").click();
+    await button(picker, "Browser wallet").click();
     await picker.waitFor({ state: "hidden" });
   } else {
     await connect(creator.page);

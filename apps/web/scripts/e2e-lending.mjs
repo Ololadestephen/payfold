@@ -103,6 +103,7 @@ async function audit() {
 }
 try {
   await page.goto("http://127.0.0.1:5173/#/borrow");
+  await click("Morpho simulation");
   await page.getByText("Variable market rate").waitFor();
   assert.equal(await page.getByText("Outstanding debt").count(), 0);
   await switchTo("recipient");
@@ -140,6 +141,7 @@ try {
   await page.setViewportSize({ width: 360, height: 820 });
   await page.goto("http://127.0.0.1:5173/#/earn");
   await page.reload();
+  await click("Morpho simulation");
   await page.getByText("Variable market rate").waitFor();
   assert.equal(await page.getByText("Your supply").count(), 0);
   await switchTo("payer");
@@ -164,6 +166,7 @@ try {
   await action("Withdraw USDC");
   await page.goto("http://127.0.0.1:5173/#/borrow");
   await page.reload();
+  await click("Morpho simulation");
   await switchTo("recipient");
   await click("Repay");
   await click("Max");
@@ -177,6 +180,7 @@ try {
   assert.equal(await allowance(usdc, recipient), 0n);
   await page.goto("http://127.0.0.1:5173/#/earn");
   await page.reload();
+  await click("Morpho simulation");
   await switchTo("payer");
   await click("Withdraw");
   await click("Max");

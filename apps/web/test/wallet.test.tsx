@@ -18,10 +18,12 @@ beforeAll(installDialogShim);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("wallet picker", () => {
   it("selects or disconnects a local test account", () => {
+    vi.stubEnv("MODE", "e2e");
     const onChange = vi.fn();
     const close = vi.fn();
     const { rerender } = render(
@@ -58,6 +60,7 @@ describe("wallet picker", () => {
     render(
       <WalletPicker config={config} onChange={onChange} close={vi.fn()} />,
     );
+    fireEvent.click(screen.getByText("Continue with wallet"));
     fireEvent.click(screen.getByRole("button", { name: /Browser wallet/ }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Connection refused",
@@ -92,7 +95,8 @@ describe("wallet picker", () => {
       <WalletPicker config={config} onChange={onChange} close={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /OKX Wallet on/ }));
+    fireEvent.click(screen.getByText("Continue with wallet"));
+    fireEvent.click(screen.getByRole("button", { name: "OKX Wallet" }));
     expect((await screen.findByRole("alert")).textContent).toContain(
       "OKX Wallet reported chain ID 1",
     );
@@ -123,4 +127,46 @@ describe("wallet picker", () => {
     });
     expect(otherWallet).not.toHaveBeenCalled();
   });
+});
+
+it("shows only three sign-in choices and discovers providers inside wallet", async () => {
+  const signIn = vi.fn();
+  const okx = { request: vi.fn() };
+  vi.stubGlobal("okxwallet", okx);
+  vi.stubGlobal("ethereum", { request: vi.fn() });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ email_auth: true, google_oauth: true }),
+    }),
+  );
+  render(
+    <WalletPicker
+      config={config}
+      signIn={signIn}
+      onChange={vi.fn()}
+      close={vi.fn()}
+    />,
+  );
+  const email = await screen.findByText("Continue with email");
+  const google = screen.getByText("Continue with Google");
+  const wallet = screen.getByText("Continue with wallet");
+  expect(
+    screen
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-label") !== "Close"),
+  ).toHaveLength(3);
+  expect(screen.getByRole("dialog").textContent).not.toMatch(
+    /Anvil|Test payer|Test recipient|OKX/i,
+  );
+  fireEvent.click(email);
+  fireEvent.click(google);
+  expect(signIn.mock.calls).toEqual([["email"], ["google"]]);
+  fireEvent.click(wallet);
+  expect(screen.getByText("OKX Wallet")).toBeTruthy();
+  expect(screen.getByText("Browser wallet")).toBeTruthy();
+  expect(okx.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Back to sign in"));
+  expect(await screen.findByText("Continue with Google")).toBeTruthy();
 });

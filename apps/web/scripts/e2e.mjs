@@ -257,7 +257,8 @@ async function rejectedApproval(link) {
   await text(p, "Open");
   await audit(p);
   await p.locator("nav button").click();
-  const connect = button(p, "Browser wallet on Anvil 31337");
+  await button(p, "Continue with wallet").click();
+  const connect = button(p, "Browser wallet");
   await connect.click();
   await text(
     p,

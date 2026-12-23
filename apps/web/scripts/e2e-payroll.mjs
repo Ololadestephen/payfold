@@ -69,7 +69,8 @@ async function connect(account, route, width) {
   });
   await p.goto(base + route);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
-  await p.getByText("Browser wallet on Anvil 31337").click();
+  await p.getByRole("button", { name: "Continue with wallet" }).click();
+  await p.getByRole("button", { name: "Browser wallet", exact: true }).click();
   await p.getByRole("dialog").waitFor({ state: "hidden" });
   return p;
 }

@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.mocked(loadLedger).mockResolvedValue(ledger);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
@@ -34,6 +35,7 @@ afterEach(() => {
 });
 
 it("keeps the account across workspace pages and hides its balance on disconnect", async () => {
+  vi.stubEnv("MODE", "e2e");
   installDialogShim();
   const { rerender } = render(<LocalApp hash="#/dashboard" />);
   await screen.findByText(/All wallets on this local fork at block 23/);

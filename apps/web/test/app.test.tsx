@@ -26,6 +26,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -46,6 +47,7 @@ it("shows a recoverable startup error when the local deployment is unavailable",
 });
 
 it("keeps the invoice available walletless and passes the selected account to its view", async () => {
+  vi.stubEnv("MODE", "e2e");
   render(<App />);
   await screen.findByRole("heading", { name: "Invoice #0001" });
   expect(mocks.useInvoice).toHaveBeenLastCalledWith(config, 1n, undefined, 0);
