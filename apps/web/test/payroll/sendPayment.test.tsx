@@ -344,3 +344,33 @@ it("surfaces duplicate email payment protection and pending transfer recovery", 
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Review payment/ })).toBeNull();
 });
+
+it("lets visitors draft before sign-in without requesting a transfer", async () => {
+  const connect = vi.fn();
+  const view = render(<SendPayment config={fixedConfig} connect={connect} />);
+  fireEvent.change(screen.getByLabelText("Email or wallet address"), {
+    target: { value: config.recipient },
+  });
+  fireEvent.change(screen.getByLabelText("Amount (Compute)"), {
+    target: { value: "1.2" },
+  });
+  fireEvent.click(screen.getByLabelText(/Include gas/));
+  fireEvent.change(screen.getByLabelText("Extra HYPE for recipient"), {
+    target: { value: "0.001" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to review" }));
+  expect(connect).toHaveBeenCalledOnce();
+  expect(walletFunds).not.toHaveBeenCalled();
+  view.rerender(
+    <SendPayment
+      config={fixedConfig}
+      connect={connect}
+      account={walletAccount}
+    />,
+  );
+  await screen.findByText("2 Compute");
+  expect(screen.getByDisplayValue("1.2")).toBeTruthy();
+  expect(screen.getByDisplayValue("0.001")).toBeTruthy();
+  expect(reviewTransfer).not.toHaveBeenCalled();
+  expect(submitTransfer).not.toHaveBeenCalled();
+});

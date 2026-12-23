@@ -169,6 +169,7 @@ type Props = {
   currency: Currency;
   destination?: Address;
   initial?: string;
+  initialGift?: string;
   emailPayment?: {
     email: string;
     beforeSign?: (nativeGift?: string) => void;
@@ -198,14 +199,15 @@ function Payment({
   account,
   destination,
   initial,
+  initialGift,
   emailPayment,
 }: Props & { account: Account }) {
   const from = account.address;
   const [draft, setDraft] = useState({
     to: destination ?? "",
     text: initial ?? "",
-    giftEnabled: false,
-    giftText: "",
+    giftEnabled: initialGift !== undefined,
+    giftText: initialGift ?? "",
   });
   const [balance, setBalance] = useState<bigint>();
   const [recipientGas, setRecipientGas] = useState<RecipientGasInfo>();

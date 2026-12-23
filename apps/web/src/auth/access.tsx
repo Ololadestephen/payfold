@@ -1,3 +1,4 @@
+import { restoreDraft } from "../payroll/sendDraft";
 import { pendingInvite } from "../team/directory/link";
 import { Component, lazy, Suspense, type ReactNode } from "react";
 import type { Account } from "../account";
@@ -27,13 +28,19 @@ export function returningFromGoogle(id = appId) {
 
 export function resumeGoogleRoute(id = appId) {
   // Keep callback parameters intact until Privy validates them and cleans up the URL.
-  if (location.pathname === "/" && !location.hash && returningFromGoogle(id)) {
+  const google = returningFromGoogle(id);
+  const send = restoreDraft(
+    google &&
+      !pendingInvite() &&
+      (!location.hash || location.hash === "#/send"),
+  );
+  if (location.pathname === "/" && !location.hash && google) {
     history.replaceState(
       history.state,
       "",
       location.pathname +
         location.search +
-        (pendingInvite() ? "#/team" : "#/dashboard"),
+        (pendingInvite() ? "#/team" : send ? "#/send" : "#/dashboard"),
     );
   }
 }

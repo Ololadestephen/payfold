@@ -1,3 +1,4 @@
+import { googleRedirectEvent } from "../payroll/sendDraft";
 import {
   PrivyProvider,
   useLogin,
@@ -139,6 +140,8 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
     )
       return;
     started.current = true;
+    if (intent === "google")
+      window.dispatchEvent(new Event(googleRedirectEvent));
     login({ loginMethods: [intent] });
   }, [intent, ready, authenticated, login]);
 

@@ -1,3 +1,9 @@
+import {
+  googleRedirectEvent,
+  stashDraft,
+  takeDraft,
+  type SendDraft,
+} from "./sendDraft";
 import { useEffect, useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
 import type { Account } from "../account";
@@ -18,11 +24,7 @@ import {
   readReviewedEmailGift,
   saveReviewedEmailGift,
 } from "../team/directory/EmailPayroll";
-import {
-  classifyDestination,
-  resolveComputeAmount,
-  type AmountMode,
-} from "./destination";
+import { classifyDestination, resolveComputeAmount } from "./destination";
 import { GasGiftOption } from "./GasGiftOption";
 import { parseOptionalGift } from "./gasGift";
 import {
@@ -50,13 +52,22 @@ type Props = {
 export function SendPayment({ config, account, connect }: Props) {
   const price = useMarketPrice();
   const notify = useTransactionNotice();
-  const [form, setForm] = useState({
-    recipient: "",
-    amount: "",
-    mode: "Compute" as AmountMode,
-    giftEnabled: false,
-    giftText: "",
-  });
+  const [form, setForm] = useState<SendDraft>(
+    () =>
+      takeDraft(config.deploymentBlockHash) ?? {
+        recipient: "",
+        amount: "",
+        mode: "Compute",
+        giftEnabled: false,
+        giftText: "",
+      },
+  );
+  useEffect(() => {
+    if (account) return;
+    const stash = () => stashDraft(config.deploymentBlockHash, form);
+    window.addEventListener(googleRedirectEvent, stash);
+    return () => window.removeEventListener(googleRedirectEvent, stash);
+  }, [account, config.deploymentBlockHash, form]);
   const [walletState, setWalletState] = useState<{
     balance?: bigint;
     pending?: ReturnType<typeof pendingTransfer>;
@@ -289,10 +300,6 @@ export function SendPayment({ config, account, connect }: Props) {
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!account) {
-      connect();
-      return;
-    }
     if (destination.kind === "empty") {
       setError("Enter a recipient email or Elysium wallet address.");
       return;
@@ -309,14 +316,18 @@ export function SendPayment({ config, account, connect }: Props) {
       return;
     }
 
+    let giftWei = 0n;
+    try {
+      giftWei = giftEnabled ? parseOptionalGift(giftText) : 0n;
+    } catch (err) {
+      setError(explain(err));
+      return;
+    }
+    if (!account) {
+      connect();
+      return;
+    }
     if (destination.kind === "wallet") {
-      let giftWei = 0n;
-      try {
-        giftWei = giftEnabled ? parseOptionalGift(giftText) : 0n;
-      } catch (err) {
-        setError(explain(err));
-        return;
-      }
       void run(async () => {
         setReview(
           giftWei > 0n
@@ -405,15 +416,7 @@ export function SendPayment({ config, account, connect }: Props) {
       ) : (
         <>
           <section className="paymentOptions">
-            {!account ? (
-              <div className="stack">
-                <p>Send Compute to an email address or wallet. </p>
-                <button className="primary" onClick={connect}>
-                  <Send size={18} aria-hidden />
-                  Sign in to send
-                </button>
-              </div>
-            ) : pending ? (
+            {pending ? (
               <PendingTransferBox
                 pending={pending}
                 busy={busy}
@@ -438,6 +441,7 @@ export function SendPayment({ config, account, connect }: Props) {
                   config={config}
                   currency="Compute"
                   initial={emailDraft.shares}
+                  initialGift={giftEnabled ? giftText : undefined}
                   destination={emailDraft.recipient}
                   emailPayment={{
                     email: emailDraft.email,
@@ -486,7 +490,10 @@ export function SendPayment({ config, account, connect }: Props) {
                   />
                 </label>
 
-                {isEmail && !account.team && (
+                {isEmail && !account && (
+                  <p className="hint">Use email or Google to pay by email.</p>
+                )}
+                {isEmail && account && !account.team && (
                   <div className="notice">
                     <p>
                       To pay by email, sign in with email or Google. To keep
@@ -498,14 +505,14 @@ export function SendPayment({ config, account, connect }: Props) {
                   </div>
                 )}
 
-                {isEmail && account.team && !directory?.payments && (
+                {isEmail && account?.team && !directory?.payments && (
                   <p className="hint">
                     {directoryError ||
                       "Email payments are unavailable for this account. You can still pay a wallet."}
                   </p>
                 )}
 
-                {isEmail && account.team && directory?.payments && (
+                {isEmail && account?.team && directory?.payments && (
                   <p className="hint">
                     {MAINNET
                       ? "Privy finds or creates a wallet for this email. Check the address before you send."
@@ -561,7 +568,7 @@ export function SendPayment({ config, account, connect }: Props) {
                   inputMode="decimal"
                   autoComplete="off"
                   required
-                  placeholder={mode === "USD" ? "25.00" : "0.05"}
+                  placeholder="0.00"
                   value={amountInput}
                   onChange={(e) => {
                     setForm((f) => ({ ...f, amount: e.target.value }));
@@ -581,33 +588,32 @@ export function SendPayment({ config, account, connect }: Props) {
                     )}
                   </p>
                 )}
-                <PriceSource />
+                {previewShares !== undefined && <PriceSource />}
 
-                {!isEmail && (
-                  <GasGiftOption
-                    id="send-payment-gas"
-                    recipient={
-                      destination.kind === "wallet"
-                        ? destination.value
-                        : undefined
-                    }
-                    enabled={giftEnabled}
-                    value={giftText}
-                    disabled={busy}
-                    onToggle={(next, suggested) => {
-                      setForm((f) => ({
-                        ...f,
-                        giftEnabled: next,
-                        giftText: next ? f.giftText || suggested || "" : "",
-                      }));
-                      setReview(undefined);
-                    }}
-                    onChange={(value) => {
-                      setForm((f) => ({ ...f, giftText: value }));
-                      setReview(undefined);
-                    }}
-                  />
-                )}
+                <GasGiftOption
+                  skipLookup={!account}
+                  id="send-payment-gas"
+                  recipient={
+                    destination.kind === "wallet"
+                      ? destination.value
+                      : undefined
+                  }
+                  enabled={giftEnabled}
+                  value={giftText}
+                  disabled={busy}
+                  onToggle={(next, suggested) => {
+                    setForm((f) => ({
+                      ...f,
+                      giftEnabled: next,
+                      giftText: next ? f.giftText || suggested || "" : "",
+                    }));
+                    setReview(undefined);
+                  }}
+                  onChange={(value) => {
+                    setForm((f) => ({ ...f, giftText: value }));
+                    setReview(undefined);
+                  }}
+                />
 
                 <button
                   className="primary"
@@ -615,7 +621,11 @@ export function SendPayment({ config, account, connect }: Props) {
                   type="submit"
                 >
                   <Send size={18} aria-hidden />
-                  {isEmail ? "Continue with email" : "Review payment"}
+                  {!account
+                    ? "Sign in to review"
+                    : isEmail
+                      ? "Continue with email"
+                      : "Review payment"}
                 </button>
               </form>
             )}
