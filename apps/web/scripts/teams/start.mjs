@@ -60,7 +60,7 @@ const server = teamServer({
     origin,
     mailer,
     payroll,
-    localTeams: env.PAYFOLD_LOCAL_TEAMS,
+    localTeams: env.PAYFOLD_LOCAL_TEAMS ?? "links",
   }),
   deployment: () => {
     const config = JSON.parse(

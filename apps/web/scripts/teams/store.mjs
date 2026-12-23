@@ -1,3 +1,4 @@
+import { workspaceStore } from "./workspaces.mjs";
 import { paymentStore } from "./payments.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -218,6 +219,8 @@ export function teamStore(path, key, clock = Date.now) {
     }
   }
   return {
+    workspaceStore: () =>
+      workspaceStore({ db, userKey, digest, seal, open, clock }),
     payments: paymentStore({ db, seal, open, userKey, clock }),
     reserve,
     delivery,

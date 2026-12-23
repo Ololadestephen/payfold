@@ -40,6 +40,7 @@ export function teamService({
   clock = Date.now,
 }) {
   const selfService = origin === endpoints.appOrigin && localTeams === "links";
+  const workspace = selfService && store.workspaceStore();
   const pay = payrollService({ store, origin, mailer, ...payroll });
   const challenges = new Map();
   function prepare(user, scope, input, canEmail) {
@@ -131,6 +132,16 @@ export function teamService({
   }
   return async (user, scope, input) => {
     const { action, id, token } = input;
+    if (
+      workspace &&
+      typeof action === "string" &&
+      action.startsWith("workspace")
+    ) {
+      const { token: linkToken, ...result } = workspace(scope, user, input);
+      return linkToken
+        ? { ...result, link: origin + "/#/join/" + linkToken }
+        : result;
+    }
     const canEmail = mailer.live && user.wallet === mailer.treasury;
     const canInvite = !mailer.live || canEmail || selfService;
     switch (action) {
