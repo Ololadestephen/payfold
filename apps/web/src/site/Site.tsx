@@ -137,20 +137,10 @@ function Home() {
             <h1>
               Send Compute by <em>email or wallet.</em>
             </h1>
-            <ul className="heroFeatures">
-              <li>
-                <strong>Pay</strong> anyone or run team payroll. Share invoices,
-                pay in batches and include HYPE for gas if needed.
-              </li>
-              <li>
-                <strong>Receive</strong> Compute, keep your shares, redeem the
-                four assets or convert to USDC and send it to another wallet.
-              </li>
-              <li>
-                <strong>Borrow</strong> USDC against Compute or lend USDC to
-                earn interest when borrowers repay.
-              </li>
-            </ul>
+            <p className="heroSummary">
+              Pay one person or your whole team. They can keep Compute or
+              convert it to USDC.
+            </p>
             <div className="heroActions">
               <a className="action" href="/#/send">
                 <Send />
@@ -178,12 +168,12 @@ function Home() {
             About <em>Payfold</em>
           </h2>
           <p>
-            We built Payfold for people who work together but don’t all use the
-            same wallet.
+            We built Payfold so getting paid doesn’t start with setting up a
+            wallet.
           </p>
           <p>
-            Pay a teammate by email, even if they’ve never used a wallet. They
-            can keep their Compute shares, redeem the assets or convert to USDC.
+            Send Compute to an email address. The recipient can sign in later to
+            access their payment and choose what to keep.
           </p>
         </div>
         <div className="aboutArtwork" aria-hidden="true">
@@ -320,21 +310,29 @@ export function Site({ hash }: { hash: string }) {
         <div className="wrap">
           <div>
             <Brand />
-            <p>{networkLabel}</p>
+            <p>Powered by Montra · Built on Elysium</p>
+            {!MAINNET && <p>{networkLabel}</p>}
           </div>
           <div>
+            <strong>Product</strong>
             <a href="/#/send">Send payment</a>
             <a href="/#/invoices">Invoices</a>
+            <a href="/#/borrow">Lending</a>
 
-            <a href="/#/for-teams">Team guide</a>
+            <a href="/#/team">Team payroll</a>
             <a href={"/" + portfolioLink()}>Overview</a>
-            <a href="/#/open">Open invoice</a>
           </div>
           <div>
+            <strong>Resources</strong>
             <a href="/#/guide">How it works</a>
+            <a href="/#/for-teams">Team guide</a>
             <a href="/#/network">Network</a>
-            <a href="/#/faq">FAQ</a>
             <a href={MONTRA_SECURITY_DOCS}>Montra security</a>
+          </div>
+          <div>
+            <strong>Help</strong>
+            <a href="/#/faq">FAQ</a>
+            <a href="/#/open">Open invoice</a>
           </div>
         </div>
       </footer>

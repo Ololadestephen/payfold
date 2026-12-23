@@ -1,6 +1,6 @@
 import { MAINNET } from "../network/release";
 import { AssetValue, PriceSource } from "../MarketPrice";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Coin } from "../ui";
 import { display, minimum } from "../amounts";
 import { readQuote, type Quote } from "../invoice/quote";
@@ -29,10 +29,13 @@ function watchBasket(update: (state: BasketState) => void) {
   };
 }
 
-function useBasket() {
+function useBasket(enabled = true) {
   const [state, setState] = useState<BasketState>();
   const [revision, refresh] = useState(0);
-  useEffect(() => watchBasket(setState), [revision]);
+  useEffect(
+    () => (enabled ? watchBasket(setState) : undefined),
+    [enabled, revision],
+  );
   function recheck() {
     setState(undefined);
     refresh(revision + 1);
@@ -64,7 +67,22 @@ function Snapshot({
           <dt>Wallet RPC</dt>
           <dd>{LOCAL_RPC_URL}</dd>
           <dt>Payfold contract</dt>
-          <dd>{state.config.address}</dd>
+          <dd>
+            {MAINNET ? (
+              <a
+                href={
+                  "https://elysium.kinetiq.xyz/address/" + state.config.address
+                }
+                className="textLink"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {state.config.address}
+              </a>
+            ) : (
+              state.config.address
+            )}
+          </dd>
         </dl>
       ) : (
         <>
@@ -120,14 +138,33 @@ function Snapshot({
 }
 
 export function Basket() {
-  const basket = useBasket();
+  const section = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
+  useEffect(() => {
+    if (visible || !section.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setVisible(true);
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  const basket = useBasket(visible);
   const lending =
     basket.state &&
     basket.state !== "failed" &&
     (basket.state.config.fixedTerm || basket.state.config.lendingOracle);
   const [tolerance, setTolerance] = useState<bigint>();
   return (
-    <section className="choiceArea">
+    <section
+      className="choiceArea"
+      ref={section}
+      onFocus={() => setVisible(true)}
+    >
       <div className="wrap split">
         <div>
           <h2>

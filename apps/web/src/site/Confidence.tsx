@@ -1,5 +1,12 @@
 import { type ReactNode, useRef } from "react";
-import { FileCheck2, ShieldCheck, Wallet } from "lucide-react";
+import {
+  FileCheck2,
+  ShieldCheck,
+  Wallet,
+  Mail,
+  Send,
+  Layers,
+} from "lucide-react";
 
 // Adapted from React Bits SpotlightCard. A solid edge follows the pointer.
 // See /react-bits-license.txt.
@@ -62,28 +69,44 @@ export function Confidence() {
 
 export function Audience() {
   return (
-    <section className="wrap split audience">
-      <div>
-        <h2>
-          Paying in <em>Compute</em>
-        </h2>
-        <p>Each Compute share represents a basket of four assets on Elysium.</p>
-      </div>
-      <div>
-        <h3>For senders</h3>
-        <p>
-          Enter an email or wallet address. Set the amount in shares or use a
-          dollar estimate. You can include HYPE for network fees.
-        </p>
-        <h3>For recipients</h3>
-        <p>
-          Keep your shares, redeem the four assets or convert to USDC. You can
-          also borrow USDC against Compute if a lender offers terms you accept.
-        </p>
-        <a className="textLink" href="/#/guide">
-          Read the payment guide
-        </a>
-      </div>
+    <section className="wrap audience">
+      <h2>
+        How it <em>works</em>
+      </h2>
+      <ol>
+        <li>
+          <Mail aria-hidden="true" />
+          <h3>Choose a recipient</h3>
+          <p>
+            Enter an email or Elysium wallet. For payroll, invite teammates or
+            pay several invoices together.
+          </p>
+        </li>
+        <li>
+          <Send aria-hidden="true" />
+          <h3>Send Compute</h3>
+          <p>
+            Enter shares or a dollar amount. Include HYPE for gas if needed,
+            check the details and sign.
+          </p>
+        </li>
+        <li>
+          <Layers aria-hidden="true" />
+          <h3>Choose what to keep</h3>
+          <p>
+            Recipients can hold Compute, redeem its four assets or convert to
+            USDC and send it to another wallet.
+          </p>
+        </li>
+      </ol>
+      <p>
+        Need USDC while keeping your shares? Pledge Compute for a fixed-term
+        loan, or lend USDC to earn interest if repaid. Missing the repayment
+        deadline puts collateral at risk.
+      </p>
+      <a className="textLink" href="/#/guide">
+        Read the payment guide
+      </a>
     </section>
   );
 }

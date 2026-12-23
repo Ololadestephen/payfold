@@ -119,10 +119,11 @@ export function Calculator({ payout }: { payout: Payout }) {
       <div className="wrap split">
         <div>
           <h2 id="calculator-title">
-            What will you <em>receive?</em>
+            See what your payment is <em>worth</em>
           </h2>
           <p>
-            Compare the current value of Compute with its assets or a USDC swap.
+            Compare Compute shares, the underlying assets and a USDC swap
+            estimate.
           </p>
           <label htmlFor="target">Payment amount</label>
           <div className="field">

@@ -764,6 +764,9 @@ async function checkSite() {
   const visitor = await page(390);
   try {
     await visitor.goto(base);
+    await visitor
+      .getByRole("heading", { name: "Inside a Compute share" })
+      .scrollIntoViewIfNeeded();
     await visitor.getByText(/^Local block [0-9,]+$/).waitFor();
     await auditWidths(visitor);
     await button(visitor, "1%").click();
@@ -872,7 +875,9 @@ async function checkUsdDisplay() {
       });
     });
     await viewer.goto(base);
-    const calc = viewer.getByRole("region", { name: "What will you receive?" });
+    const calc = viewer.getByRole("region", {
+      name: "See what your payment is worth",
+    });
     await text(calc, "2 Compute");
     await button(viewer, "View assets in the example invoice").click();
     await viewer

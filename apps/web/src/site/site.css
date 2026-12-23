@@ -63,18 +63,10 @@
   margin-top: var(--s4);
   font-size: var(--copy);
 }
-.heroFeatures {
-  display: grid;
-  gap: var(--s3);
-  margin: var(--s5) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--copy);
-  color: var(--muted);
-  max-width: 50ch;
-}
-.heroFeatures strong {
-  color: var(--text);
+.site .intro .heroSummary {
+  max-width: 42ch;
+  font-size: var(--lead);
+  margin-top: var(--s5);
 }
 .heroActions {
   display: flex;
@@ -166,7 +158,7 @@
 }
 .site footer .wrap {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 2fr repeat(3, 1fr);
   align-items: start;
   gap: var(--s5);
   padding-block: var(--s7);
@@ -240,4 +232,9 @@
     .paperPlane {
     transform: translate(10px, -6px);
   }
+}
+.site footer strong {
+  margin: var(--s2) 0;
+  color: var(--muted);
+  font-size: var(--small);
 }

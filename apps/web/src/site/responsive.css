@@ -28,7 +28,7 @@
   .go {
     margin-left: auto;
   }
-  .heroFeatures {
+  .site .intro .heroSummary {
     font-size: var(--copy);
   }
   .split {
@@ -81,7 +81,7 @@
     min-height: 52px;
     font-size: var(--body);
   }
-  .heroFeatures {
+  .site .intro .heroSummary {
     margin-top: var(--s4);
   }
   .choiceArea,
@@ -93,6 +93,13 @@
     grid-template-columns: 1fr 1fr;
     gap: var(--s4);
     padding-block: var(--s6);
+  }
+  .site footer .wrap > div:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+    flex-wrap: wrap;
   }
   .site footer .wrap > div:first-child {
     grid-column: 1/-1;

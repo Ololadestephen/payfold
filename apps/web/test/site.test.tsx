@@ -170,8 +170,14 @@ it("reveals the portfolio inside the example invoice without starting a payment"
   expect(screen.queryByText("For teams")).toBeNull();
   expect(document.querySelector('a[href$="#/create"]')).toBeNull();
   expect(screen.queryByText(/Check a receipt/)).toBeNull();
-  expect(screen.getByRole("heading", { name: "For senders" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "For recipients" })).toBeTruthy();
+  for (const name of [
+    "Choose a recipient",
+    "Send Compute",
+    "Choose what to keep",
+    "See what your payment is worth",
+  ])
+    expect(screen.getByRole("heading", { name })).toBeTruthy();
+  expect(screen.getByText("Powered by Montra · Built on Elysium")).toBeTruthy();
   const folder = screen.getByRole("button", {
     name: "View assets in the example invoice",
   });
@@ -352,4 +358,21 @@ it("keeps the homepage answers consistent with the complete FAQ", () => {
   );
   expect(all).toEqual(expect.arrayContaining(answers));
   expect(new Set(all).size).toBe(all.length);
+});
+
+it("waits to request offscreen basket data and starts on keyboard focus", async () => {
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect = disconnect;
+    },
+  );
+  render(<Basket />);
+  expect(rpc.loadConfig).not.toHaveBeenCalled();
+  fireEvent.focus(screen.getByRole("button", { name: "Estimate" }));
+  await screen.findByText("Local block 123");
+  expect(rpc.loadConfig).toHaveBeenCalledTimes(1);
+  expect(disconnect).toHaveBeenCalled();
 });
