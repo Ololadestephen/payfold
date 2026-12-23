@@ -212,3 +212,22 @@
 .fixedLoans .loanForm input {
   width: 100%;
 }
+.loanBasket {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.loanBasket h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+.loanBasket dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  column-gap: 24px;
+  margin: 16px 0;
+}
+.loanBasket .loanPair {
+  margin-bottom: 6px;
+}
+.loanBasket code {
+  white-space: normal;
+}

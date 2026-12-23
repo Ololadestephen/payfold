@@ -1,4 +1,5 @@
-import { erc20Abi, keccak256, type Address } from "viem";
+import { basketMarket, readBasket } from "./basket";
+import { erc20Abi, keccak256, isAddressEqual, type Address } from "viem";
 import {
   checkCode,
   checkLocalChain,
@@ -68,9 +69,19 @@ export async function snapshot(config: Config, owner: Address) {
         args: [owner, core],
       }),
     ]);
-  const rate = await borrowRate(blockNumber, params, totals);
+  const [rate, basket] = await Promise.all([
+    borrowRate(blockNumber, params, totals),
+    basketMarket(config)
+      ? readBasket(config.address, blockNumber, block.timestamp)
+      : undefined,
+  ]);
+  if (basket)
+    requireCheck(
+      (await client.getBlock({ blockNumber })).hash === block.hash,
+      "Position changed. Refresh the market.",
+    );
   return {
-    ...position(totals, user, rate, block.timestamp),
+    ...position(totals, user, rate, block.timestamp, basket),
     cash,
     tokens,
     cashApproval,
@@ -103,7 +114,10 @@ export async function verifyFork(
     ...(oracle
       ? [
           checkCode(core, coreHash, blockNumber),
-          checkCode(oracle, keccak256(oracleCode), blockNumber),
+          // The deployment check already pins Payfold's runtime in basket mode.
+          ...(!isAddressEqual(config.address, oracle)
+            ? [checkCode(oracle, keccak256(oracleCode), blockNumber)]
+            : []),
         ]
       : []),
   ]);

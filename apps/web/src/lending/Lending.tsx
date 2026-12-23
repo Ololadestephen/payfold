@@ -1,3 +1,5 @@
+import { BasketPanel } from "./BasketPanel";
+import { basketMarket } from "./basket";
 import { FixedLoans } from "./FixedLoans";
 import { SANDBOX } from "../network/local";
 import { lendingError, RevertedTransaction } from "./feedback";
@@ -13,6 +15,7 @@ import { CopyValue } from "../ui";
 import {
   actions,
   ceiling,
+  collateralValue,
   inCompute,
   maximum,
   percent,
@@ -41,6 +44,13 @@ type Props = {
 const dollars = (n: bigint) => display(n, 6) + " USDC";
 const ratio = (a: bigint, b: bigint) =>
   b ? percent((a * 10n ** 18n) / b) : "0%";
+function health(s: Snapshot) {
+  if (!s.debt) return "No debt";
+  if (!s.basket?.quote) return "Price unavailable";
+  if (s.debt > s.limit) return "Liquidatable";
+  if (s.debt * 10n >= s.limit * 9n) return "Near liquidation";
+  return "Healthy";
+}
 function Market({
   s,
   borrow,
@@ -79,10 +89,16 @@ function Market({
         {(borrow && connected
           ? [
               ["Collateral", display(s.collateral) + " Compute"],
-              ["Liquidation threshold", dollars(s.limit)],
+              ...(s.basket ? [["Position health", health(s)]] : []),
+              [
+                "Liquidation threshold",
+                s.basket?.quote === null ? "Unavailable" : dollars(s.limit),
+              ],
               [
                 "Loan to value",
-                ratio(s.debt, (s.collateral * price) / 10n ** 12n),
+                s.basket?.quote === null
+                  ? "Unavailable"
+                  : ratio(s.debt, collateralValue(s.collateral, s.basket)),
               ],
             ]
           : [
@@ -118,14 +134,18 @@ function Market({
 function preview(a: Action, s: Snapshot, n: bigint) {
   switch (a) {
     case "Deposit":
+      if (s.basket?.quote === null)
+        return (
+          "Collateral after deposit · " + display(s.collateral + n) + " Compute"
+        );
       return (
         "Liquidation threshold after deposit · " +
-        dollars(ceiling(s.collateral + n))
+        dollars(ceiling(s.collateral + n, s.basket))
       );
     case "Borrow":
       return (
         "Loan to value after borrowing · " +
-        ratio(s.debt + n, (s.collateral * price) / 10n ** 12n)
+        ratio(s.debt + n, collateralValue(s.collateral, s.basket))
       );
     case "Release":
       return "Collateral remaining · " + display(s.collateral - n) + " Compute";
@@ -160,22 +180,22 @@ function lendingMessage(
   return messages[action];
 }
 export function Lending(props: Props) {
-  const [legacy, setLegacy] = useState(false);
+  const [pooled, setPooled] = useState(() => basketMarket(props.config));
   if (import.meta.env.MODE === "mainnet") return <FixedLoans {...props} />;
   if (SANDBOX) return <p>Local loans are unavailable in this sandbox.</p>;
   return (
     <>
       {props.config.lendingOracle && (
         <div className="loanTabs" role="group" aria-label="Lending market">
-          <button aria-pressed={!legacy} onClick={() => setLegacy(false)}>
+          <button aria-pressed={!pooled} onClick={() => setPooled(false)}>
             Fixed term
           </button>
-          <button aria-pressed={legacy} onClick={() => setLegacy(true)}>
+          <button aria-pressed={pooled} onClick={() => setPooled(true)}>
             Morpho simulation
           </button>
         </div>
       )}
-      {legacy && props.config.lendingOracle ? (
+      {pooled && props.config.lendingOracle ? (
         <Morpho {...props} />
       ) : (
         <FixedLoans {...props} />
@@ -318,12 +338,14 @@ function Morpho({ view, config, account }: Props) {
         </button>
       </div>
       <p>
-        Local simulation · Fixed price of {String(price)} USDC per Compute ·
-        Test funds only
+        {basketMarket(config)
+          ? "Local Morpho simulation · Test funds and simulated basket prices"
+          : `Local simulation · Fixed price of ${price} USDC per Compute · Test funds only`}
       </p>
       {error && <p role="alert">{error}</p>}
       {s && submitting && <p role="status">Checking your transaction…</p>}
       {refreshing && <p role="status">Checking the lending market…</p>}
+      {s?.basket && <BasketPanel basket={s.basket} />}
       {s && (
         <div className="loanGrid">
           <Market s={s} borrow={borrow} connected={!!account} />
@@ -402,7 +424,9 @@ function Morpho({ view, config, account }: Props) {
                     {((action === "Borrow" &&
                       s.debt + n > (s.limit * 9n) / 10n) ||
                       (action === "Release" &&
-                        s.debt > (ceiling(s.collateral - n) * 9n) / 10n)) && (
+                        s.debt >
+                          (ceiling(s.collateral - n, s.basket) * 9n) /
+                            10n)) && (
                       <p role="alert">
                         Close to liquidation. Interest alone could put this
                         position over the limit.
@@ -411,11 +435,14 @@ function Morpho({ view, config, account }: Props) {
                   </>
                 ) : !max ? (
                   <p>
-                    {action === "Borrow"
-                      ? "Deposit Compute and check available liquidity first."
-                      : action === "Release"
-                        ? "Check collateral and repay any outstanding debt."
-                        : "No amount available for this action."}
+                    {s.basket?.quote === null &&
+                    (action === "Borrow" || action === "Release")
+                      ? "Refresh the basket prices first."
+                      : action === "Borrow"
+                        ? "Deposit Compute and check available liquidity first."
+                        : action === "Release"
+                          ? "Check collateral and repay any outstanding debt."
+                          : "No amount available for this action."}
                   </p>
                 ) : null}
                 {approved > 0n && (
@@ -465,6 +492,7 @@ function Morpho({ view, config, account }: Props) {
           <p>
             Advance the entire local fork by 24 hours to see interest accrue.
             This can expire invoices for everyone on this fork.
+            {s.basket && " It also expires basket prices."}
           </p>
           <button
             className="outline"

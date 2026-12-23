@@ -222,6 +222,15 @@ export async function submit(
   const owner = account.address;
   requireCheck(config.lendingOracle, "Lending unavailable.");
   const s = await snapshot(config, owner);
+  if (
+    step !== "Revoke" &&
+    (a === "Borrow" || (a === "Release" && (s.debt || reviewed.debt)))
+  )
+    requireCheck(
+      s.basket?.quote === reviewed.basket?.quote &&
+        s.basket?.observedAt === reviewed.basket?.observedAt,
+      "Position changed. Refresh to review the basket.",
+    );
   const call = buildCall(config.lendingOracle, owner, s, a, n, step);
   const expected = buildCall(config.lendingOracle, owner, reviewed, a, n, step);
   requireCheck(
