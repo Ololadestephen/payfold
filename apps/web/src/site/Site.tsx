@@ -1,11 +1,20 @@
 import { MAINNET } from "../network/release";
 import { useRef, useState } from "react";
-import { Plus, Menu, X, Layers, Link2, BadgeCheck, Server } from "lucide-react";
+import {
+  Plus,
+  Send,
+  Menu,
+  X,
+  Layers,
+  Link2,
+  BadgeCheck,
+  Server,
+} from "lucide-react";
 import { MONTRA_SECURITY_DOCS } from "../ui";
 import { Brand } from "./Brand";
 import { Calculator } from "./Calculator";
 import { usePayout } from "./usePayout";
-import { Confidence, ForTeams } from "./Confidence";
+import { Audience, Confidence, ForTeams } from "./Confidence";
 import { InvoiceFolder } from "./InvoiceFolder";
 import { OpenInvoice, ReceiptSearch } from "./OpenInvoice";
 import { Invitation } from "../contributor/Invitation";
@@ -128,18 +137,24 @@ function Home() {
         <div className="intro wrap">
           <div className="introText">
             <h1>
-              Pay your team <br />
-              in <em>portfolios.</em>
+              Send Compute to any <em>email or wallet</em> — for individuals or
+              teams.
             </h1>
             <p>
-              Pay contributors with Montra Composites. They can keep Compute
-              shares, receive the four assets inside, or swap their shares for
-              USDC after payment.
+              No existing wallet required to receive. Recipients can keep
+              Compute shares, redeem the four underlying assets, convert to
+              USDC, send funds onward, or borrow against Compute when a lender
+              is available.
             </p>
-            <a className="action" href="/#/create">
-              <Plus />
-              Create invoice
-            </a>
+            <div className="heroActions">
+              <a className="action" href="/#/send">
+                <Send />
+                Send payment
+              </a>
+              <a className="textLink" href="/#/create">
+                Create invoice
+              </a>
+            </div>
             <a className="networkNote" href="/#/network">
               <Server />
               {MAINNET
@@ -190,6 +205,7 @@ function Home() {
           </a>
         </div>
       </section>
+      <Audience />
       <ForTeams />
       <Basket />
       <Confidence />
@@ -207,11 +223,11 @@ function Home() {
       </section>
       <section className="wrap closing">
         <h2>
-          Send your first <em>invoice</em>
+          Send your first <em>payment</em>
         </h2>
-        <a className="action" href="/#/create">
-          <Plus />
-          Create invoice
+        <a className="action" href="/#/send">
+          <Send />
+          Send payment
         </a>
       </section>
     </>
@@ -314,7 +330,7 @@ function Guide() {
 }
 
 const titles: Record<string, string> = {
-  "#/": "Pay your team in portfolios",
+  "#/": "Send Compute to any email or wallet",
   "#/guide": "How it works",
   "#/open": "Open invoice",
   "#/for-teams": "For teams",
@@ -392,9 +408,10 @@ export function Site({ hash }: { hash: string }) {
             </p>
           </div>
           <div>
+            <a href="/#/send">Send payment</a>
             <a href="/#/create">Create invoice</a>
 
-            <a href="/#/team">Team invoices</a>
+            <a href="/#/team">Team payroll</a>
             <a href={"/" + portfolioLink()}>Wallet portfolio</a>
             <a href="/#/open">Open invoice</a>
           </div>

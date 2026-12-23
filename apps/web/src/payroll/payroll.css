@@ -43,3 +43,37 @@
   background: var(--tint);
   color: var(--accent);
 }
+.sendBalance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.sendAmountHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.sendAmountHead label {
+  margin: 0;
+}
+.amountMode {
+  display: inline-flex;
+  gap: var(--s1);
+}
+.amountMode .choice {
+  padding: var(--s1) var(--s3);
+  min-height: 36px;
+  font-size: var(--small);
+}
+.sendLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+}
+.sendHistory,
+.sendAlternatives {
+  margin-top: var(--s6);
+}

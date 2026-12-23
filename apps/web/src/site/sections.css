@@ -170,24 +170,29 @@
   margin-top: var(--s5);
 }
 .teams p,
+.audience p,
 .confidence p {
   margin-top: var(--s2);
   color: var(--muted);
   font-size: var(--copy);
 }
-.teams .textLink {
+.teams .textLink,
+.audience .textLink {
   margin-top: var(--s3);
 }
 .teams.split,
+.audience.split,
 .closing {
   border-top: 1px solid var(--line);
 }
 .teams.split,
+.audience.split,
 .confidence,
 .closing {
   padding-block: clamp(var(--s7), 7vw, var(--s9));
 }
-.teams.split h3:first-child {
+.teams.split h3:first-child,
+.audience.split h3:first-child {
   margin: 0;
 }
 .closing {

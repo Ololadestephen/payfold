@@ -22,7 +22,7 @@ try {
           ? route.continue()
           : route.abort(),
       );
-      for (const hash of ["", "#/borrow", "#/earn", "#/team"]) {
+      for (const hash of ["", "#/send", "#/borrow", "#/earn", "#/team"]) {
         await page.goto(base + hash);
         if (hash)
           await page

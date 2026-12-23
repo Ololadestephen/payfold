@@ -19,6 +19,7 @@ import {
 } from "react";
 import {
   Plus,
+  Send,
   Wallet,
   ChevronDown,
   FileText,
@@ -52,12 +53,18 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
   const invitation = !SANDBOX && view === "Team" ? pending : undefined;
   const title = invitation
     ? "Team invitation"
-    : ((hash === "#/settings/network" ? "Network settings" : view) ??
-      (page === "create"
-        ? "Create invoice"
-        : page === "invalid"
-          ? "Invoice unavailable"
-          : (page === "replace" ? "Replace invoice" : "Invoice") + " #" + id));
+    : hash === "#/settings/network"
+      ? "Network settings"
+      : view === "Send"
+        ? "Send payment"
+        : (view ??
+          (page === "create"
+            ? "Create invoice"
+            : page === "invalid"
+              ? "Invoice unavailable"
+              : (page === "replace" ? "Replace invoice" : "Invoice") +
+                " #" +
+                id));
   const result = useInvoice(config, id, account?.address, session.revision);
   useLayoutEffect(() => {
     setPicker(false);
@@ -89,10 +96,15 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         <nav aria-label={view ? "Wallet and network" : "Invoice navigation"}>
           <Brand />
           <div className="actions">
-            {invitation ? null : view ? (
+            {invitation ? null : view === "Send" ? (
               <a href="#/invoices" className="new">
                 <FileText />
                 Open invoice
+              </a>
+            ) : view ? (
+              <a href="#/send" className="new">
+                <Send />
+                Send payment
               </a>
             ) : page === "invoice" ? (
               <a href="#/create" className="new">
@@ -215,6 +227,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
               account={account}
               config={config}
               revision={session.revision}
+              connect={connect}
             />
           </WalletContext.Provider>
         ) : page === "invalid" ? (
@@ -235,8 +248,9 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
         )}
         {!view && (
           <footer>
+            <a href="#/send">Send payment</a>
             <a href="#/dashboard">Overview</a>
-            <a href="#/team">Team invoices</a>
+            <a href="#/team">Team payroll</a>
             <a href="#/portfolio">Portfolio</a>
             <a href="#/network">Network</a>
           </footer>

@@ -1,4 +1,4 @@
-import { receiptWait } from "../network/release";
+import { MAINNET, receiptWait } from "../network/release";
 import {
   encodeFunctionData,
   erc20Abi,
@@ -77,7 +77,9 @@ export async function walletFunds(
   const head = await client.getBlock();
   requireCheck(
     !SANDBOX && (config.fixedTerm || config.lendingOracle),
-    "Open the local lending fork to make a payment.",
+    MAINNET
+      ? "Direct transfers are unavailable on this deployment."
+      : "Open the local lending fork to make a payment.",
   );
   await verifyFork(config, config.lendingOracle, head.number);
   const balance = await client.readContract({
@@ -105,34 +107,48 @@ export async function reviewTransfer(
     value <= balance,
     "Enter an amount within your available " + currency + " balance.",
   );
-  const [code, simulation, gas, nonce] = await Promise.all([
-    client.getCode({ address: to, blockNumber: head.number }),
-    client.simulateContract({
-      account: from,
-      address: tokenFor[currency],
-      abi: erc20Abi,
-      functionName: "transfer",
-      args: [to, value],
-      blockNumber: head.number,
-    }),
-    client.estimateGas({ account: from, ...call(order) }),
-    client.getTransactionCount({ address: from, blockNumber: head.number }),
-  ]);
+  const [code, simulation, gas, gasPrice, nativeBalance, nonce] =
+    await Promise.all([
+      client.getCode({ address: to, blockNumber: head.number }),
+      client.simulateContract({
+        account: from,
+        address: tokenFor[currency],
+        abi: erc20Abi,
+        functionName: "transfer",
+        args: [to, value],
+        blockNumber: head.number,
+      }),
+      client.estimateGas({ account: from, ...call(order) }),
+      client.getGasPrice().catch(() => undefined),
+      client
+        .getBalance({ address: from, blockNumber: head.number })
+        .catch(() => undefined),
+      client.getTransactionCount({ address: from, blockNumber: head.number }),
+    ]);
   requireCheck(
     !code || code === "0x",
     "Use a personal receiving address. Contract destinations are unsupported in this pilot.",
   );
   requireCheck(simulation.result, "The token refused this transfer.");
+  const gasLimit = gas + gas / 5n;
+  const estimatedFee =
+    gasPrice !== undefined ? gasLimit * gasPrice : undefined;
   return {
     order,
     gas,
+    gasPrice,
+    estimatedFee,
+    nativeBalance,
     nonce,
     block: head.number.toString(),
     anchor: head.hash,
   };
 }
 type Review = Awaited<ReturnType<typeof reviewTransfer>>;
-type Saved = Omit<Review, "gas" | "order"> & {
+type Saved = {
+  block: string;
+  anchor: Hex;
+  nonce: number;
   order: Omit<Transfer, "value"> & { value: string };
   hash?: Hex;
 };
@@ -198,10 +214,12 @@ export async function submitTransfer(
     ]);
     requireCheck(
       head.hash === context.anchor && nonce === context.nonce,
-      "The local block or account changed. Review again.",
+      "The block or account changed. Review again.",
     );
     const saved: Saved = {
-      ...context,
+      block: context.block,
+      anchor: context.anchor,
+      nonce: context.nonce,
       order: { ...order, value: order.value.toString() },
     };
     localStorage.setItem(key, JSON.stringify(saved));

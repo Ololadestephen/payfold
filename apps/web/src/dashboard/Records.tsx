@@ -1,7 +1,7 @@
 import { MAINNET } from "../network/release";
 import { useEffect, useState } from "react";
 import { type Address } from "viem";
-import { RefreshCw, Plus } from "lucide-react";
+import { RefreshCw, Plus, Send } from "lucide-react";
 import { type Config } from "../network/protocol";
 import { summarizeRows } from "../team/review";
 import { display } from "../amounts";
@@ -174,10 +174,24 @@ export function Records({
     <article className="ledger">
       <div className="recordHead">
         <h1>{view}</h1>
-        <a className="action" href="#/create">
-          <Plus />
-          Create invoice
-        </a>
+        <div className="recordActions">
+          {overview ? (
+            <>
+              <a className="action" href="#/send">
+                <Send />
+                Send payment
+              </a>
+              <a className="textLink" href="#/create">
+                Create invoice
+              </a>
+            </>
+          ) : (
+            <a className="action" href="#/create">
+              <Plus />
+              Create invoice
+            </a>
+          )}
+        </div>
       </div>
       <div className="recordHead">
         <p>

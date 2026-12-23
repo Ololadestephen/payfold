@@ -1,7 +1,8 @@
 import { MAINNET } from "../network/release";
 import { Activity } from "./Activity";
 import { Lending } from "../lending/Lending";
-import { HandCoins, PiggyBank } from "lucide-react";
+import { SendPayment } from "../payroll/SendPayment";
+import { HandCoins, PiggyBank, Send } from "lucide-react";
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -27,9 +28,10 @@ import { AnimatedContent } from "./Motion";
 import "./dashboard.css";
 
 const pages = [
+  ["#/send", "Send", Send],
   ["#/dashboard", "Overview", LayoutDashboard],
-  ["#/invoices", "Invoices", FileText],
   ["#/team", "Team", Users],
+  ["#/invoices", "Invoices", FileText],
   ["#/portfolio", "Portfolio", Layers],
   ["#/borrow", "Borrow", HandCoins],
   ["#/earn", "Earn", PiggyBank],
@@ -143,12 +145,14 @@ export function Dashboard({
   config,
   account,
   revision,
+  connect,
 }: {
   view: View;
   hash: string;
   config: Config;
   account?: Account;
   revision: number;
+  connect: () => void;
 }) {
   const [compact, setCompact] = useState(savedDensity);
   return (
@@ -173,6 +177,8 @@ export function Dashboard({
       <AnimatedContent key={hash}>
         {hash === "#/settings/network" ? (
           <Network />
+        ) : view === "Send" ? (
+          <SendPayment config={config} account={account} connect={connect} />
         ) : view === "Borrow" || view === "Earn" ? (
           <Lending
             key={view + account?.address}

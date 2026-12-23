@@ -3,6 +3,7 @@ import type { Account } from "../account";
 import { useEffect, useState } from "react";
 import { type Address } from "viem";
 import { display } from "../amounts";
+import { UsdEstimate } from "../MarketPrice";
 import { useTransactionNotice } from "../TransactionNotice";
 import { usePortfolioWallet } from "../contributor/portfolio/WalletContext";
 import { explain } from "../network/errors";
@@ -18,6 +19,98 @@ import {
   type Currency,
 } from "./transfer";
 import "./payroll.css";
+
+export type TransferReview = Awaited<ReturnType<typeof reviewTransfer>>;
+export type PendingSavedTransfer = NonNullable<
+  ReturnType<typeof pendingTransfer>
+>;
+
+export function TransferReviewModal({
+  currency,
+  from,
+  review,
+  email,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  currency: Currency;
+  from: Address;
+  review: TransferReview;
+  email?: string;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const format = (value: bigint) => display(value, decimals[currency]);
+  return (
+    <Modal title={"Send " + currency} onClose={onClose}>
+      <h3>
+        {format(review.order.value)} {currency}
+      </h3>
+      {currency === "Compute" && <UsdEstimate shares={review.order.value} />}
+      {email && (
+        <p className="wallet-address">
+          Check <strong>{email}</strong> carefully. This transfer is final even
+          if they never sign in.
+        </p>
+      )}
+      <p className="wallet-address">From {from}</p>
+      <p className="wallet-address">To {review.order.to}</p>
+      <p>
+        {MAINNET
+          ? "Network · Elysium mainnet."
+          : "Network · Local Elysium fork (test funds only)."}{" "}
+        Check the full address. This sends tokens directly, independently of any
+        invoices.
+      </p>
+      <p className="hint">
+        {review.estimatedFee !== undefined
+          ? `Estimated network fee · ${display(review.estimatedFee)} HYPE (${review.gas.toLocaleString("en-US")} gas)`
+          : review.gas !== undefined
+            ? `Estimated gas · ${review.gas.toLocaleString("en-US")} units (paid in HYPE)`
+            : "Network fees are paid separately in HYPE."}
+      </p>
+      <button className="primary" disabled={busy} onClick={onConfirm}>
+        Confirm transfer
+      </button>
+    </Modal>
+  );
+}
+
+export function PendingTransferBox({
+  pending,
+  busy,
+  onVerify,
+}: {
+  pending: PendingSavedTransfer;
+  busy: boolean;
+  onVerify: (hash?: string) => void;
+}) {
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const hash = String(new FormData(e.currentTarget).get("hash") ?? "");
+        onVerify(hash);
+      }}
+    >
+      <p>
+        Check the previous {pending.order.currency} transfer to{" "}
+        {pending.order.to} before sending again.
+      </p>
+      {!pending.hash && (
+        <label>
+          Transaction hash from your wallet
+          <input required name="hash" />
+        </label>
+      )}
+      <button className="outline" disabled={busy}>
+        Verify transfer
+      </button>
+    </form>
+  );
+}
 
 type Props = {
   config: Config;
@@ -149,29 +242,11 @@ function Payment({
         </p>
       )}
       {pending ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const hash = String(
-              new FormData(e.currentTarget).get("hash") ?? "",
-            );
-            void run(() => verify(hash));
-          }}
-        >
-          <p>
-            Check the previous {pending.order.currency} transfer to{" "}
-            {pending.order.to} before sending again.
-          </p>
-          {!pending.hash && (
-            <label>
-              Transaction hash from your wallet
-              <input required name="hash" />
-            </label>
-          )}
-          <button className="outline" disabled={busy}>
-            Verify transfer
-          </button>
-        </form>
+        <PendingTransferBox
+          pending={pending}
+          busy={busy}
+          onVerify={(hash) => void run(() => verify(hash))}
+        />
       ) : (
         <form
           onSubmit={(e) => {
@@ -221,29 +296,15 @@ function Payment({
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Checking transfer…</p>}
       {review && (
-        <Modal title={"Send " + currency} onClose={() => setReview(undefined)}>
-          <h3>
-            {format(review.order.value)} {currency}
-          </h3>
-          {emailPayment && (
-            <p className="wallet-address">
-              Check {emailPayment.email} carefully. This transfer is final even
-              if they never sign in.
-            </p>
-          )}
-          <p className="wallet-address">From {from}</p>
-          <p className="wallet-address">To {review.order.to}</p>
-          <p>
-            {MAINNET
-              ? "Elysium mainnet."
-              : "Local Elysium fork · Test funds only."}{" "}
-            Check the full address. This sends tokens directly, independently of
-            any invoices.
-          </p>
-          <button className="primary" disabled={busy} onClick={confirm}>
-            Confirm transfer
-          </button>
-        </Modal>
+        <TransferReviewModal
+          currency={currency}
+          from={from}
+          review={review}
+          email={emailPayment?.email}
+          busy={busy}
+          onClose={() => setReview(undefined)}
+          onConfirm={confirm}
+        />
       )}
     </div>
   );

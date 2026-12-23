@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { Account } from "../../account";
 import { amount, display } from "../../amounts";
-import type { Config } from "../../network/local";
+import { MAINNET, type Config } from "../../network/local";
 import { TransferForm } from "../../payroll/TransferForm";
 import { teamApi, TeamFailure, type Directory, type EmailPayment } from "./api";
 
-function delivery(mail: string | null) {
+export function emailDeliveryStatus(mail: string | null) {
   switch (mail) {
     case "Submitted":
       return "Email submitted to Resend. Delivery hasn’t been confirmed.";
@@ -16,6 +16,79 @@ function delivery(mail: string | null) {
     default:
       return "Email status unknown. Check Resend before contacting the recipient.";
   }
+}
+
+export function EmailPaymentList({
+  payments,
+  excludeId,
+  live,
+  busy,
+  onConfirm,
+}: {
+  payments: EmailPayment[];
+  excludeId?: string;
+  live: boolean;
+  busy: boolean;
+  onConfirm: (id: string, hash: string) => void;
+}) {
+  const rows = payments.filter((row) => row.id !== excludeId);
+  if (!rows.length) return null;
+  return (
+    <ul className="teamRows">
+      {rows.map((row) => (
+        <li key={row.id}>
+          <strong>
+            {row.shares} Compute · {row.email}
+          </strong>
+          <p>
+            {new Date(row.created).toLocaleString()} · {row.recipient}
+          </p>
+          {row.hash ? (
+            <>
+              <p role="status">
+                Paid · {emailDeliveryStatus(row.mail)} Don’t send again.
+              </p>
+              <a className="textLink" href={"#/transaction/" + row.hash}>
+                View transaction
+              </a>
+              <label>
+                Recipient receipt link
+                <input
+                  readOnly
+                  value={location.origin + "/#/paid/" + row.hash}
+                  onFocus={(e) => e.target.select()}
+                />
+              </label>
+            </>
+          ) : (
+            <details>
+              <summary>
+                Prepared · Check Activity if you already signed
+              </summary>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onConfirm(
+                    row.id,
+                    String(new FormData(e.currentTarget).get("hash")),
+                  );
+                }}
+              >
+                <label>
+                  Original transaction hash
+                  <input name="hash" required pattern="0x[a-fA-F0-9]{64}" />
+                </label>
+                <button disabled={busy} className="outline">
+                  Verify and record payment
+                  {live ? " and notify recipient" : ""}
+                </button>
+              </form>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 type Props = {
   config: Config;
@@ -82,8 +155,9 @@ export function EmailPayroll({
     <div className="emailPayroll">
       <h3>Pay directly by email</h3>
       <p>
-        Privy will find or create a real wallet for this email. Use an address
-        you have permission to test. Only the Compute is simulated.
+        {MAINNET
+          ? "Privy finds or creates an Elysium wallet for this email. Double-check the address before sending."
+          : "Privy will find or create a real wallet for this email. Use an address you have permission to test. Only the Compute is simulated."}
       </p>
       {list.testSender && (
         <p>
@@ -138,62 +212,13 @@ export function EmailPayroll({
           <button className="primary">Find or create wallet</button>
         </form>
       )}
-      <ul className="teamRows">
-        {payments
-          .filter((row) => row.id !== draft?.id)
-          .map((row) => (
-            <li key={row.id}>
-              <strong>
-                {row.shares} Compute · {row.email}
-              </strong>
-              <p>
-                {new Date(row.created).toLocaleString()} · {row.recipient}
-              </p>
-              {row.hash ? (
-                <>
-                  <p role="status">
-                    Paid · {delivery(row.mail)} Don’t send again.
-                  </p>
-                  <a className="textLink" href={"#/transaction/" + row.hash}>
-                    View transaction
-                  </a>
-                  <label>
-                    Recipient receipt link
-                    <input
-                      readOnly
-                      value={location.origin + "/#/paid/" + row.hash}
-                      onFocus={(e) => e.target.select()}
-                    />
-                  </label>
-                </>
-              ) : (
-                <details>
-                  <summary>
-                    Prepared · Check Activity if you already signed
-                  </summary>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void confirm(
-                        row.id,
-                        String(new FormData(e.currentTarget).get("hash")),
-                      );
-                    }}
-                  >
-                    <label>
-                      Original transaction hash
-                      <input name="hash" required pattern="0x[a-fA-F0-9]{64}" />
-                    </label>
-                    <button disabled={busy} className="outline">
-                      Verify and record payment
-                      {list.live ? " and notify recipient" : ""}
-                    </button>
-                  </form>
-                </details>
-              )}
-            </li>
-          ))}
-      </ul>
+      <EmailPaymentList
+        payments={payments}
+        excludeId={draft?.id}
+        live={list.live}
+        busy={busy}
+        onConfirm={(id, hash) => void confirm(id, hash)}
+      />
     </div>
   );
 }

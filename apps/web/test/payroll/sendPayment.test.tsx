@@ -1,0 +1,323 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { config } from "../localFixture";
+import { installDialogShim } from "../dom";
+import { WalletContext } from "../../src/contributor/portfolio/WalletContext";
+import { TransactionNotices } from "../../src/TransactionNotice";
+import { SendPayment } from "../../src/payroll/SendPayment";
+import {
+  classifyDestination,
+  resolveComputeAmount,
+} from "../../src/payroll/destination";
+import {
+  pendingTransfer,
+  reviewTransfer,
+  submitTransfer,
+  verifyTransfer,
+  walletFunds,
+} from "../../src/payroll/transfer";
+import { TeamFailure, teamApi } from "../../src/team/directory/api";
+
+vi.mock("../../src/payroll/transfer", () => ({
+  decimals: { Compute: 18, USDC: 6 },
+  walletFunds: vi.fn(),
+  pendingTransfer: vi.fn(),
+  reviewTransfer: vi.fn(),
+  submitTransfer: vi.fn(),
+  verifyTransfer: vi.fn(),
+}));
+
+vi.mock("../../src/team/directory/api", async (actual) => ({
+  ...(await actual<typeof import("../../src/team/directory/api")>()),
+  teamApi: vi.fn(),
+}));
+
+const fixedConfig = { ...config, fixedTerm: true as const };
+const txHash = ("0x" + "ab".repeat(32)) as `0x${string}`;
+
+const walletAccount = {
+  address: config.payer,
+  provider: { request: vi.fn() },
+  local: true as const,
+  name: "Test payer",
+};
+
+const privyAccount = {
+  ...walletAccount,
+  local: false as const,
+  name: "Privy wallet",
+  provider: {
+    request: vi.fn(),
+    on: vi.fn(),
+    removeListener: vi.fn(),
+  },
+  team: {
+    identityToken: vi.fn(async () => "id-token"),
+    signInvitation: vi.fn(async () => "0xsig"),
+  },
+};
+
+beforeEach(() => {
+  installDialogShim();
+  vi.resetAllMocks();
+  vi.mocked(walletFunds).mockResolvedValue({
+    head: { number: 10n, hash: config.deploymentBlockHash },
+    balance: 2_000_000_000_000_000_000n,
+  } as Awaited<ReturnType<typeof walletFunds>>);
+  vi.mocked(pendingTransfer).mockReturnValue(undefined);
+  vi.mocked(reviewTransfer).mockResolvedValue({
+    order: {
+      currency: "Compute",
+      from: config.payer,
+      to: config.recipient,
+      value: 50_000_000_000_000_000n,
+    },
+    gas: 50_000n,
+    gasPrice: 1_000_000_000n,
+    estimatedFee: 60_000_000_000_000n,
+    nativeBalance: 1_000_000_000_000_000_000n,
+    nonce: 1,
+    block: "10",
+    anchor: config.deploymentBlockHash,
+  });
+  vi.mocked(submitTransfer).mockResolvedValue(txHash);
+  vi.mocked(verifyTransfer).mockResolvedValue({
+    order: {
+      currency: "Compute",
+      from: config.payer,
+      to: config.recipient,
+      value: 50_000_000_000_000_000n,
+    },
+    hash: txHash,
+    status: "success",
+  });
+});
+
+afterEach(cleanup);
+
+it("classifies email, wallet and invalid destinations and resolves USD estimates", () => {
+  expect(classifyDestination("")).toEqual({ kind: "empty" });
+  expect(classifyDestination(config.recipient)).toEqual({
+    kind: "wallet",
+    value: config.recipient,
+  });
+  expect(classifyDestination("Alice@Example.com")).toEqual({
+    kind: "email",
+    email: "alice@example.com",
+  });
+  expect(classifyDestination("not-an-address").kind).toBe("invalid");
+  expect(classifyDestination("bad@email").kind).toBe("invalid");
+
+  const price = {
+    usd: 50n * 10n ** 18n,
+    at: Date.now(),
+    expires: Date.now() + 60_000,
+    block: 100,
+  };
+  expect(resolveComputeAmount("25", "USD", price).text).toBe("0.5");
+  expect(() => resolveComputeAmount("25", "USD", null)).toThrow(
+    /USD estimate unavailable/,
+  );
+});
+
+it("sends directly to a wallet without creating a team and shows estimated HYPE fee", async () => {
+  const connect = vi.fn();
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: walletAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={walletAccount}
+          connect={connect}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+
+  fireEvent.change(await screen.findByLabelText("Email or wallet address"), {
+    target: { value: config.recipient },
+  });
+  fireEvent.change(screen.getByLabelText("Amount (Compute)"), {
+    target: { value: "0.05" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Review payment/ }));
+
+  expect(await screen.findByText("To " + config.recipient)).toBeTruthy();
+  expect(screen.getByText(/Estimated network fee/)).toBeTruthy();
+  expect(screen.getByText(/HYPE/)).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Confirm transfer" }));
+  await waitFor(() => expect(submitTransfer).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(verifyTransfer).toHaveBeenCalledTimes(1));
+  expect(await screen.findByText("0.05 Compute sent.")).toBeTruthy();
+});
+
+it("explains Privy requirement for email sends on a regular wallet while keeping wallet path", async () => {
+  const connect = vi.fn();
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: walletAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={walletAccount}
+          connect={connect}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+
+  fireEvent.change(await screen.findByLabelText("Email or wallet address"), {
+    target: { value: "friend@example.com" },
+  });
+  expect(
+    screen.getByText(/requires signing in with a verified Privy email/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Switch sign-in" }));
+  expect(connect).toHaveBeenCalledOnce();
+});
+
+it("prepares an email payment, verifies transfer and separates email rejection from confirmed payment", async () => {
+  const prepared = {
+    id: "pay-1",
+    email: "newuser@example.com",
+    shares: "0.05",
+    payer: config.payer,
+    recipient: config.recipient,
+    hash: null,
+    mail: null,
+    created: Date.now(),
+  };
+  const request = vi.fn(async (action: string) => {
+    if (action === "list")
+      return { sent: [], received: [], payments: [], live: true, canInvite: true };
+    if (action === "preparePayment") return prepared;
+    if (action === "confirmPayment")
+      return { ...prepared, hash: txHash, mail: "Rejected" };
+    throw Error("unexpected action " + action);
+  });
+  vi.mocked(teamApi).mockReturnValue({
+    request: request as ReturnType<typeof teamApi>["request"],
+    invite: vi.fn(),
+  });
+
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: privyAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={privyAccount}
+          connect={vi.fn()}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+
+  await waitFor(() => expect(request).toHaveBeenCalledWith("list"));
+  fireEvent.change(screen.getByLabelText("Email or wallet address"), {
+    target: { value: "newuser@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText("Amount (Compute)"), {
+    target: { value: "0.05" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
+
+  expect(await screen.findByText("Review email payment")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Review Compute transfer" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm transfer" }));
+
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith("confirmPayment", {
+      id: "pay-1",
+      hash: txHash,
+    }),
+  );
+  expect(
+    await screen.findByText(/Payment confirmed on-chain, but the email notification wasn’t delivered/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Email rejected\. Share the receipt link privately/)).toBeTruthy();
+  expect(screen.getByText(/Don’t send again/)).toBeTruthy();
+});
+
+it("surfaces duplicate email payment protection and pending transfer recovery", async () => {
+  const request = vi.fn(async (action: string) => {
+    if (action === "list")
+      return { sent: [], received: [], payments: [], live: true, canInvite: true };
+    if (action === "preparePayment")
+      throw new TeamFailure(
+        "A matching payment was prepared recently. Check Activity before preparing another.",
+      );
+    throw Error("unexpected");
+  });
+  vi.mocked(teamApi).mockReturnValue({
+    request: request as ReturnType<typeof teamApi>["request"],
+    invite: vi.fn(),
+  });
+
+  const { unmount } = render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: privyAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={privyAccount}
+          connect={vi.fn()}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+  await waitFor(() => expect(request).toHaveBeenCalledWith("list"));
+  fireEvent.change(screen.getByLabelText("Email or wallet address"), {
+    target: { value: "dup@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText("Amount (Compute)"), {
+    target: { value: "0.05" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
+  expect(
+    (await screen.findByRole("alert")).textContent,
+  ).toMatch(/A matching payment was prepared recently/);
+  unmount();
+
+  vi.mocked(pendingTransfer).mockReturnValue({
+    block: "10",
+    anchor: config.deploymentBlockHash,
+    nonce: 2,
+    order: {
+      currency: "Compute",
+      from: config.payer,
+      to: config.recipient,
+      value: "50000000000000000",
+    },
+  });
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: walletAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={walletAccount}
+          connect={vi.fn()}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+  expect(
+    await screen.findByText(/Check the previous Compute transfer/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Review payment/ })).toBeNull();
+});

@@ -62,6 +62,39 @@ export function Confidence() {
   );
 }
 
+export function Audience() {
+  return (
+    <section className="wrap split audience">
+      <div>
+        <h2>
+          Built for <em>senders and recipients</em>
+        </h2>
+        <p>
+          Pay a friend, a contractor or an entire team in Compute. Everyone
+          decides what to do with their payment afterward.
+        </p>
+      </div>
+      <div>
+        <h3>For senders</h3>
+        <p>
+          Sign in with Wallet, Email or Google. Enter an email or wallet
+          address, choose an amount in Compute or a USD estimate, and review the
+          exact transfer before signing.
+        </p>
+        <h3>For recipients</h3>
+        <p>
+          Receive Compute with no existing wallet required. Keep the shares,
+          redeem the four underlying assets, convert to USDC, send onward, or
+          borrow USDC against Compute when a lender is available.
+        </p>
+        <a className="textLink" href="/#/send">
+          Send a payment
+        </a>
+      </div>
+    </section>
+  );
+}
+
 export function ForTeams({ page = false }: { page?: boolean }) {
   const Heading = page ? "h1" : "h2";
   return (

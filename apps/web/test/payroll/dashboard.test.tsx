@@ -58,10 +58,17 @@ it("keeps the account across workspace pages and hides its balance on disconnect
 });
 
 it("uses the portfolio section for deep links and persists the density preference", () => {
+  expect(dashboardView("#/send")).toBe("Send");
   expect(dashboardView("#/portfolio/" + config.payer)).toBe("Portfolio");
   expect(dashboardView("#/portfolio/bad")).toBeUndefined();
   const settings = (
-    <Dashboard view="Settings" hash="#/settings" revision={0} config={config} />
+    <Dashboard
+      view="Settings"
+      hash="#/settings"
+      revision={0}
+      config={config}
+      connect={() => {}}
+    />
   );
   const { unmount } = render(settings);
   fireEvent.click(screen.getByRole("checkbox"));

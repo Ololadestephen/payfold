@@ -68,10 +68,25 @@
   max-width: 42ch;
   margin-top: var(--s5);
 }
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s5);
+  margin-top: var(--s6);
+}
+.heroActions .action {
+  margin-top: 0;
+  font-size: var(--copy);
+  min-height: 56px;
+}
 .intro .action {
   margin-top: var(--s6);
   font-size: var(--copy);
   min-height: 56px;
+}
+.intro .heroActions .action {
+  margin-top: 0;
 }
 .networkNote {
   display: flex;

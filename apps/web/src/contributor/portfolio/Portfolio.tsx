@@ -3,7 +3,7 @@ import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { display } from "../../amounts";
 import { AssetValue, PriceSource, UsdEstimate } from "../../MarketPrice";
 import { assets } from "../../network/montra";
-import { SANDBOX } from "../../network/local";
+import { MAINNET, SANDBOX } from "../../network/local";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
 import { ConversionPreview } from "./ConversionPreview";
 import { ConversionAction } from "./ConversionAction";
@@ -35,8 +35,11 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
         <img alt="" src="/fold-art.svg" width="210" height="136" />
       </div>
       <p className="hint">
-        Local balances at block {data.block.toLocaleString("en-US")}. USD uses
-        Montra’s current market valuation.
+        {MAINNET
+          ? "Balances on Elysium at block "
+          : "Local balances at block "}
+        {data.block.toLocaleString("en-US")}. USD uses Montra’s current market
+        valuation.
       </p>
       <h2>Underlying assets</h2>
       <ul className="portfolioAssets">

@@ -29,7 +29,7 @@ function RoutedPage() {
   if (
     location.pathname === "/" &&
     (isPortfolioRoute(hash) ||
-      /^#\/(?:app|create|dashboard|borrow|earn|team|invoices|activity|settings(?:\/network)?)$/.test(
+      /^#\/(?:app|create|send|dashboard|borrow|earn|team|invoices|activity|settings(?:\/network)?)$/.test(
         hash,
       ) ||
       hash.startsWith("#/invoice/"))

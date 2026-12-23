@@ -156,8 +156,12 @@ it("reveals the portfolio inside the example invoice without starting a payment"
   render(<Site hash="#/" />);
   await screen.findByText("Local block 123");
   expect(
-    screen.getByRole("heading", { name: "Pay your team in portfolios." }),
+    screen.getByRole("heading", {
+      name: "Send Compute to any email or wallet — for individuals or teams.",
+    }),
   ).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "For senders" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "For recipients" })).toBeTruthy();
   const folder = screen.getByRole("button", {
     name: "View assets in the example invoice",
   });
