@@ -84,3 +84,51 @@ it("offers filters for fixed loans without a local payer or oracle", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Borrow" }));
   expect(screen.getByText("No matching transactions.")).toBeTruthy();
 });
+
+it("requires sign-in before loading activity on mainnet so other wallets are not listed", async () => {
+  vi.stubEnv("MODE", "mainnet");
+  vi.resetModules();
+  const { Activity: MainnetActivity } = await import(
+    "../../src/dashboard/Activity"
+  );
+  const { lendingHistory: mainnetLending } = await import(
+    "../../src/lending/history"
+  );
+  const { invoiceHistory: mainnetInvoices } = await import(
+    "../../src/dashboard/loadLedger"
+  );
+  vi.mocked(mainnetLending).mockResolvedValueOnce(entries.slice(0, 1));
+  vi.mocked(mainnetInvoices).mockResolvedValueOnce({
+    entries: [],
+    incomplete: false,
+  });
+  const connect = vi.fn();
+  const { rerender } = render(
+    <MainnetActivity config={session} connect={connect} />,
+  );
+  expect(screen.getByText(/Sign in to view your wallet’s invoices/i)).toBeTruthy();
+  expect(mainnetLending).not.toHaveBeenCalled();
+  expect(mainnetInvoices).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(connect).toHaveBeenCalledOnce();
+
+  rerender(
+    <MainnetActivity
+      config={session}
+      wallet={config.payer}
+      connect={connect}
+    />,
+  );
+  expect(await screen.findByText("5 USDC")).toBeTruthy();
+  expect(mainnetLending).toHaveBeenCalledWith(
+    session,
+    expect.objectContaining({ number: 50n }),
+    config.payer,
+  );
+  expect(mainnetInvoices).toHaveBeenCalledWith(
+    session,
+    expect.objectContaining({ number: 50n }),
+    config.payer,
+  );
+  vi.unstubAllEnvs();
+});

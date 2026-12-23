@@ -125,3 +125,35 @@ it("closes More when a workspace destination is selected", () => {
   fireEvent.click(activity);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it("does not expose public invoice browsing on mainnet when signed out", async () => {
+  vi.stubEnv("MODE", "mainnet");
+  vi.resetModules();
+  const { Records: MainnetRecords } = await import(
+    "../../src/dashboard/Records"
+  );
+  const { loadLedger: mainnetLoadLedger } = await import(
+    "../../src/dashboard/loadLedger"
+  );
+  vi.mocked(mainnetLoadLedger).mockResolvedValue(ledger);
+  const connect = vi.fn();
+  const { rerender } = render(
+    <MainnetRecords config={config} view="Invoices" connect={connect} />,
+  );
+  expect(screen.queryByText(/Browse public invoices/i)).toBeNull();
+  expect(screen.getByText(/Sign in to view your invoices/i)).toBeTruthy();
+  expect(mainnetLoadLedger).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(connect).toHaveBeenCalledOnce();
+
+  rerender(
+    <MainnetRecords
+      config={config}
+      view="Invoices"
+      wallet={config.payer}
+      connect={connect}
+    />,
+  );
+  expect(await screen.findByRole("link", { name: /Invoice #0001/ })).toBeTruthy();
+  expect(mainnetLoadLedger).toHaveBeenCalledWith(config, config.payer, 0);
+});

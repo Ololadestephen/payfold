@@ -9,7 +9,7 @@ import { CopyValue, date, short } from "../ui";
 import { lendingHistory } from "../lending/history";
 import { invoiceHistory } from "./loadLedger";
 
-type Props = { config: Config; wallet?: Address };
+type Props = { config: Config; wallet?: Address; connect?: () => void };
 const filters = [
   "All",
   "Borrow",
@@ -98,12 +98,17 @@ function ActivityRow({
     </li>
   );
 }
-export function Activity({ config, wallet }: Props) {
+export function Activity({ config, wallet, connect }: Props) {
+  const showHistory = !MAINNET || !!wallet;
   const [result, setResult] = useState<History | null>();
   const [revision, refresh] = useState(0);
   const [filter, select] = useState<Filter>("All");
   const [page, setPage] = useState(0);
   useEffect(() => {
+    if (!showHistory) {
+      setResult(undefined);
+      return;
+    }
     let active = true;
     history(config, wallet).then(
       (value) => {
@@ -116,7 +121,7 @@ export function Activity({ config, wallet }: Props) {
     return () => {
       active = false;
     };
-  }, [config, wallet, revision]);
+  }, [config, wallet, revision, showHistory]);
   const entries =
     result?.entries.filter((e) => filter === "All" || filter === e.category) ??
     [];
@@ -126,117 +131,135 @@ export function Activity({ config, wallet }: Props) {
     <article className="ledger">
       <div className="recordHead">
         <h1>Activity</h1>
-        <button
-          className="outline"
-          disabled={result === undefined}
-          onClick={() => {
-            setResult(undefined);
-            setPage(0);
-            refresh(revision + 1);
-          }}
-        >
-          <RefreshCw size={16} />
-          Refresh
-        </button>
+        {showHistory && (
+          <button
+            className="outline"
+            disabled={result === undefined}
+            onClick={() => {
+              setResult(undefined);
+              setPage(0);
+              refresh(revision + 1);
+            }}
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        )}
       </div>
-      <p>
-        {wallet
-          ? "Transactions for " + short(wallet)
-          : MAINNET
-            ? "All wallets on Elysium"
-            : "All wallets on this local fork"}
-        {result && " · Block " + result.block.toLocaleString("en-US")}
-      </p>
-      {MAINNET && (
-        <p>
-          Finalized events only. Pending and reverted transactions are excluded.
-          {!wallet && " Sign in to include wallet transfers."}
-        </p>
-      )}
-      {(config.fixedTerm || config.lendingOracle || config.payer) && (
-        <div
-          className="activityFilter"
-          role="group"
-          aria-label="Filter transactions"
-        >
-          {filters.map((label) => (
-            <button
-              key={label}
-              aria-pressed={label === filter}
-              onClick={() => {
-                select(label);
-                setPage(0);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {result === undefined ? (
-        <p role="status">Checking transactions…</p>
-      ) : !result ? (
-        <p role="alert">
-          We couldn’t check this network. Refresh to try again.
-        </p>
-      ) : (
-        <>
-          {result.loanError && (
-            <p role="alert">
-              Borrow, Earn and transfer history is unavailable. Refresh to try
-              again.
-            </p>
-          )}
-          {result.invoiceError && (
-            <p role="alert">Some invoice records could not be verified.</p>
-          )}
-          {entries.length ? (
-            <>
-              <h2 className="activityCount">
-                {count} {count === 1 ? "transaction" : "transactions"} · Newest
-                first
-              </h2>
-              <ul className="records">
-                {entries
-                  .slice(page * pageSize, (page + 1) * pageSize)
-                  .map((entry) => (
-                    <ActivityRow
-                      key={entry.hash + ":" + entry.index}
-                      config={config}
-                      entry={entry}
-                      wallet={wallet}
-                    />
-                  ))}
-              </ul>
-            </>
-          ) : (
-            !result.loanError &&
-            !result.invoiceError && (
-              <p className="emptyRecords">
-                {filter === "All"
-                  ? "No transactions yet."
-                  : "No matching transactions."}
-              </p>
-            )
-          )}
-          {pages > 1 && (
-            <div className="recordHead">
-              <button
-                className="textLink"
-                disabled={!page}
-                onClick={() => setPage(page - 1)}
-              >
-                Newer
-              </button>
-              Page {page + 1} of {pages}
-              <button
-                className="textLink"
-                disabled={page + 1 >= pages}
-                onClick={() => setPage(page + 1)}
-              >
-                Older
+      {!showHistory ? (
+        <div className="stack">
+          <p>
+            Sign in to view your wallet’s invoices, transfers, and lending
+            activity.
+          </p>
+          {connect && (
+            <div>
+              <button className="outline" onClick={connect}>
+                Sign in
               </button>
             </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <p>
+            {wallet
+              ? "Transactions for " + short(wallet)
+              : "All wallets on this local fork"}
+            {result && " · Block " + result.block.toLocaleString("en-US")}
+          </p>
+          {MAINNET && (
+            <p>
+              Finalized events only. Pending and reverted transactions are
+              excluded.
+            </p>
+          )}
+          {(config.fixedTerm || config.lendingOracle || config.payer) && (
+            <div
+              className="activityFilter"
+              role="group"
+              aria-label="Filter transactions"
+            >
+              {filters.map((label) => (
+                <button
+                  key={label}
+                  aria-pressed={label === filter}
+                  onClick={() => {
+                    select(label);
+                    setPage(0);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {result === undefined ? (
+            <p role="status">Checking transactions…</p>
+          ) : !result ? (
+            <p role="alert">
+              We couldn’t check this network. Refresh to try again.
+            </p>
+          ) : (
+            <>
+              {result.loanError && (
+                <p role="alert">
+                  Borrow, Earn and transfer history is unavailable. Refresh to
+                  try again.
+                </p>
+              )}
+              {result.invoiceError && (
+                <p role="alert">Some invoice records could not be verified.</p>
+              )}
+              {entries.length ? (
+                <>
+                  <h2 className="activityCount">
+                    {count} {count === 1 ? "transaction" : "transactions"} ·
+                    Newest first
+                  </h2>
+                  <ul className="records">
+                    {entries
+                      .slice(page * pageSize, (page + 1) * pageSize)
+                      .map((entry) => (
+                        <ActivityRow
+                          key={entry.hash + ":" + entry.index}
+                          config={config}
+                          entry={entry}
+                          wallet={wallet}
+                        />
+                      ))}
+                  </ul>
+                </>
+              ) : (
+                !result.loanError &&
+                !result.invoiceError && (
+                  <p className="emptyRecords">
+                    {filter === "All"
+                      ? "No transactions yet."
+                      : "No matching transactions."}
+                  </p>
+                )
+              )}
+              {pages > 1 && (
+                <div className="recordHead">
+                  <button
+                    className="textLink"
+                    disabled={!page}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Newer
+                  </button>
+                  Page {page + 1} of {pages}
+                  <button
+                    className="textLink"
+                    disabled={page + 1 >= pages}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Older
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

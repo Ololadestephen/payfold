@@ -249,6 +249,7 @@ export function Dashboard({
             key={String(account?.address) + revision}
             config={config}
             wallet={account?.address}
+            connect={connect}
           />
         ) : view === "Team" ? (
           <TeamReview config={config} />
@@ -271,6 +272,7 @@ export function Dashboard({
             key={String(account?.address) + revision}
             config={config}
             wallet={account?.address}
+            connect={connect}
           />
         )}
       </AnimatedContent>

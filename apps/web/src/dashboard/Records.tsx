@@ -83,15 +83,16 @@ export function Records({
   view,
   config,
   wallet,
+  connect,
 }: {
   view: View;
   config: Config;
   wallet?: Address;
+  connect?: () => void;
 }) {
   const [data, setData] = useState<Ledger | null>();
   const [lookup, setLookup] = useState(false);
-  const [showPublic, setShowPublic] = useState(false);
-  const showHistory = !MAINNET || !!wallet || showPublic;
+  const showHistory = !MAINNET || !!wallet;
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   function refresh(next: number) {
@@ -146,9 +147,19 @@ export function Records({
         </Modal>
       )}
       {!showHistory ? (
-        <button className="textLink" onClick={() => setShowPublic(true)}>
-          Browse public invoices
-        </button>
+        <div className="stack">
+          <p>
+            Sign in to view your invoices. If someone shared an invoice with
+            you, open it with <strong>Find invoice</strong>.
+          </p>
+          {connect && (
+            <div>
+              <button className="outline" onClick={connect}>
+                Sign in
+              </button>
+            </div>
+          )}
+        </div>
       ) : (
         <>
           <div className="recordHead">
