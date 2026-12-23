@@ -37,12 +37,20 @@ export function teamService({
   mailer,
   payroll,
   localTeams,
+  mainnet = false,
   persistentTeams = false,
   clock = Date.now,
 }) {
-  const selfService = origin === endpoints.appOrigin && localTeams === "links";
+  if (mainnet)
+    requireTeam(
+      origin === "https://payfold.heclab.xyz" &&
+        mailer.live &&
+        !mailer.testSender,
+    );
+  const selfService =
+    mainnet || (origin === endpoints.appOrigin && localTeams === "links");
   const workspace = selfService && store.workspaceStore();
-  const pay = payrollService({ store, origin, mailer, ...payroll });
+  const pay = payrollService({ store, origin, mailer, ...payroll, mainnet });
   const challenges = new Map();
   function prepare(user, scope, input, canEmail) {
     const draft = proposal(input);
@@ -133,7 +141,8 @@ export function teamService({
   }
   return async (user, scope, input) => {
     const { action, id, token } = input;
-    const canEmail = mailer.live && user.wallet === mailer.treasury;
+    const canEmail =
+      mailer.live && (mainnet || user.wallet === mailer.treasury);
     if (
       workspace &&
       typeof action === "string" &&

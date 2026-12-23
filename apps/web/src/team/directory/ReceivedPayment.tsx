@@ -47,8 +47,8 @@ export function ReceivedPayment({
           <p>From {payment.payer}</p>
           <p>Receiving wallet · {payment.recipient}</p>
           <p>
-            Keep your Compute or convert it to test USDC in Portfolio.
-            Converting requires test HYPE for gas.
+            Open Portfolio to manage your Compute. You’ll need HYPE for network
+            fees.
           </p>
           <a
             className="primary"
@@ -68,8 +68,8 @@ export function ReceivedPayment({
       ) : (
         <>
           <p role="alert">
-            We couldn’t open this payment. Check your sign-in email, wallet and
-            local fork.
+            We couldn’t open this payment. Check your sign-in email and
+            receiving wallet.
           </p>
           <button className="outline" onClick={manage}>
             Manage sign-in

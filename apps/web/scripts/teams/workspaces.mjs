@@ -137,7 +137,7 @@ export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
         "Choose another team name.",
       );
       if (action === "workspaceCreate") {
-        requireTeam(owned.length < 25, "You can own up to 25 local teams.");
+        requireTeam(owned.length < 25, "You can own up to 25 teams.");
         const id = randomUUID();
         save({
           id,
@@ -192,7 +192,7 @@ export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
         );
         requireTeam(
           team.members.length + team.pending.length < 100,
-          "Local teams support up to 100 people including pending invitations.",
+          "Teams support up to 100 people including pending invitations.",
         );
         token = "team-" + randomBytes(32).toString("hex");
         const id = randomUUID();

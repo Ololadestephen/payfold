@@ -35,7 +35,19 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
     );
     db.prepare("INSERT INTO sends(owner,sent) VALUES(?,?)").run(owner, now);
   }
-  function prepare(scope, user, recipient, fields, head) {
+  function prepare(scope, user, recipient, fields, head, mainnet) {
+    if (mainnet) {
+      const recent = db
+        .prepare(
+          "SELECT * FROM email_payments WHERE scope=? AND owner=? AND member=? AND created>?",
+        )
+        .all(scope, userKey(user), userKey(recipient), clock() - 300000);
+      requireTeam(
+        !recent.some((row) => open(row).shares === fields.shares),
+        "A matching payment was prepared recently. Check Activity before preparing another.",
+        409,
+      );
+    }
     const id = randomUUID();
     db.prepare(
       "INSERT INTO email_payments(id,scope,owner,member,created,details) VALUES(?,?,?,?,?,?)",
@@ -120,9 +132,11 @@ export function payrollService({
   recipient,
   fork,
   treasury,
+  mainnet = false,
 }) {
   const payments = store.payments;
-  const enabled = (user) => !!recipient && user.wallet === treasury;
+  const enabled = (user) =>
+    !!recipient && (mainnet || user.wallet === treasury);
   const resolving = new Set();
   async function prepare(scope, user, { email, shares }) {
     requireTeam(
@@ -136,14 +150,21 @@ export function payrollService({
     );
     resolving.add(email);
     try {
-      const head = await fork.head(scope);
       payments.limit(user);
+      const head = await fork.head(scope);
       const member = await recipient(email);
       requireTeam(
         member.id !== user.id && member.wallet !== user.wallet,
         "Choose another recipient.",
       );
-      return payments.prepare(scope, user, member, { email, shares }, head);
+      return payments.prepare(
+        scope,
+        user,
+        member,
+        { email, shares },
+        head,
+        mainnet,
+      );
     } finally {
       resolving.delete(email);
     }

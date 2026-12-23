@@ -32,10 +32,12 @@ function destination(user, email) {
   return { id: user.id, wallet: getAddress(w.address) };
 }
 
-// Small test app only. Include Google-only users and fail closed on incomplete results.
+// Include Google-only users. Stop on incomplete pages or a repeating cursor.
 async function lookup(call, email) {
   let cursor, found;
-  for (let page = 0; page < 5; page++) {
+  const seen = new Set();
+  while (!seen.has(cursor)) {
+    seen.add(cursor);
     const result = await call(
       cursor ? "?cursor=" + encodeURIComponent(cursor) : "",
     );

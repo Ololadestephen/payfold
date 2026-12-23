@@ -57,3 +57,14 @@ it("stops on ambiguity, delegated wallets, missing wallets or lookup errors", as
     expect(request).toHaveBeenCalledTimes(1);
   }
 });
+it("checks every page for larger teams and rejects looping cursors", async () => {
+  const pages = Array.from({ length: 6 }, (_, i) => ({
+    data: [],
+    next_cursor: String(i + 1),
+  }));
+  const { resolve } = fixture(...pages, { data: [user] });
+  expect((await resolve(email)).wallet).toBe(wallet);
+  const loop = fixture(pages[0], pages[0]);
+  await expect(loop.resolve(email)).rejects.toThrow();
+  expect(loop.request).toHaveBeenCalledTimes(2);
+});

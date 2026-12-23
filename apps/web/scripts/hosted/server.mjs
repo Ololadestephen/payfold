@@ -12,6 +12,7 @@ const types = {
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
   ".png": "image/png",
 };
 const actions = new Set([
@@ -24,14 +25,33 @@ const actions = new Set([
   "revoke",
   "remove",
 ]);
-export function hostedServer({ origin, appId, store, mailer, verify, root }) {
+export function hostedServer({
+  origin,
+  appId,
+  store,
+  mailer,
+  verify,
+  root,
+  production,
+}) {
   requireTeam(
     mailer.live && !mailer.testSender,
     "Configure a verified sender.",
   );
-  const scope = keccak256(toHex("payfold-team-v1|" + origin + "|" + appId));
-  const service = teamService({ store, origin, mailer });
-  const files = new Map([["/", "pilot.html"]]);
+  const scope =
+    production?.scope ??
+    keccak256(toHex("payfold-team-v1|" + origin + "|" + appId));
+  const service = teamService({
+    store,
+    origin,
+    mailer,
+    mainnet: !!production,
+    payroll: production?.payroll,
+  });
+  const files = new Map([["/", production ? "index.html" : "pilot.html"]]);
+  if (production)
+    for (const name of ["fold-art.svg", "react-bits-license.txt"])
+      files.set("/" + name, name);
   for (const name of readdirSync(join(root, "assets")))
     if (types[extname(name)]) files.set("/assets/" + name, "assets/" + name);
   for (const file of files.values())
@@ -51,7 +71,7 @@ export function hostedServer({ origin, appId, store, mailer, verify, root }) {
         res.end("ok");
         return true;
       }
-      if (url === "/pilot.json") {
+      if (!production && url === "/pilot.json") {
         res.end(JSON.stringify({ appId, scope, origin }));
         return true;
       }
@@ -61,7 +81,7 @@ export function hostedServer({ origin, appId, store, mailer, verify, root }) {
         return true;
       }
       res.setHeader("Content-Type", types[extname(file)]);
-      if (url !== "/")
+      if (url.startsWith("/assets/"))
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       createReadStream(join(root, file))
         .on("error", () => res.destroy())
@@ -81,6 +101,7 @@ export function hostedServer({ origin, appId, store, mailer, verify, root }) {
     serve,
     deployment: () => scope,
     service(user, session, input) {
+      if (production) return service(user, session, input);
       requireTeam(
         actions.has(input.action),
         "This action is unavailable on the hosted pilot.",

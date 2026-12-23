@@ -76,3 +76,60 @@ it("serves only pilot assets and isolates authenticated wallet invitations from 
     ).status,
   ).toBe(200);
 });
+it("serves the release shell and authenticated team API without pilot or local data", async ({
+  onTestFinished,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), "payfold-site-"));
+  mkdirSync(join(root, "assets"));
+  for (const file of [
+    "index.html",
+    "fold-art.svg",
+    "react-bits-license.txt",
+    "private.db",
+  ])
+    writeFileSync(join(root, file), file);
+  const origin = "https://payfold.heclab.xyz";
+  const store = teamStore(":memory:", randomBytes(32));
+  const server = hostedServer({
+    root,
+    store,
+    origin,
+    appId: "test",
+    production: { scope: "deployment" },
+    mailer: { live: true },
+    verify: async () => ({
+      id: "member",
+      wallet: "abc",
+      emails: ["a@example.org"],
+    }),
+  });
+  onTestFinished(() => {
+    server.close();
+    store.close();
+    rmSync(root, { recursive: true });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = "http://127.0.0.1:" + server.address().port;
+  for (const file of ["/", "/fold-art.svg", "/react-bits-license.txt"])
+    expect((await fetch(base + file)).status).toBe(200);
+  for (const file of [
+    "/private.db",
+    "/local.json",
+    "/pilot.json",
+    "/release.json",
+  ])
+    expect((await fetch(base + file)).status).toBe(404);
+  const post = (scope) =>
+    fetch(base + "/api/team", {
+      method: "POST",
+      headers: {
+        origin,
+        "Content-Type": "application/json",
+        Authorization: "Bearer fixture",
+      },
+      body: JSON.stringify({ action: "workspaceCreate", scope, name: "Team" }),
+    });
+  expect((await post("wrong")).status).toBe(409);
+  expect((await post("deployment")).status).toBe(200);
+});

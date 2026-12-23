@@ -69,7 +69,7 @@ function setup(onTestFinished) {
     getBlockNumber: () => 10n,
     getTransactionReceipt: () => receipt,
     getTransaction: () => tx,
-    getBlock: () => ({ hash: blockHash }),
+    getBlock: () => ({ hash: blockHash, number: 11n }),
   };
   const recipient = vi.fn(async () => member);
   const send = vi.fn(async () => new Response(null, { status: 403 }));
