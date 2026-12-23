@@ -62,7 +62,7 @@ contract InvoicePaymentTest is SettlementFixture {
     function testInsufficientFundsAndApprovalRollBack() public {
         uint256 id = app.createInvoice(terms(0, 1));
         approve(99);
-        VM.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, address(app), 99, 100));
+        VM.expectRevert(S.InvoiceAllowanceMismatch.selector);
         VM.prank(PAYER);
         app.pay(id);
         address empty = address(0xBAD);
@@ -72,6 +72,60 @@ contract InvoicePaymentTest is SettlementFixture {
         VM.prank(empty);
         app.pay(id);
         require(basket.allowance(empty, address(app)) == 100 && app.getInvoice(id).status == S.Status.Open);
+    }
+
+    function testExactAllowanceRequiredForBothModesAndGasGifts() public {
+        address alice = address(0xA11CE);
+        uint256 sharesId = app.createInvoice(terms(0, 11));
+        uint256 underlyingId = app.createInvoice(terms(1, 12));
+        VM.prank(alice);
+        uint256 sharesGasId = app.createInvoice(terms(0, 13));
+        VM.prank(alice);
+        uint256 underlyingGasId = app.createInvoice(terms(1, 14));
+        (bool dealt,) = address(VM).call(abi.encodeWithSignature("deal(address,uint256)", PAYER, 1 ether));
+        require(dealt);
+
+        uint256[3] memory badAllowances = [uint256(99), uint256(101), type(uint256).max];
+        for (uint256 i; i < badAllowances.length; ++i) {
+            uint256 bad = badAllowances[i];
+            approve(bad);
+            VM.expectRevert(S.InvoiceAllowanceMismatch.selector);
+            VM.prank(PAYER);
+            app.pay(sharesId);
+            VM.expectRevert(S.InvoiceAllowanceMismatch.selector);
+            VM.prank(PAYER);
+            app.pay(underlyingId);
+            VM.expectRevert(S.InvoiceAllowanceMismatch.selector);
+            VM.prank(PAYER);
+            app.payWithGas{value: 0.01 ether}(sharesGasId, 0.01 ether);
+            VM.expectRevert(S.InvoiceAllowanceMismatch.selector);
+            VM.prank(PAYER);
+            app.payWithGas{value: 0.01 ether}(underlyingGasId, 0.01 ether);
+            require(basket.allowance(PAYER, address(app)) == bad);
+            require(PAYER.balance == 1 ether && alice.balance == 0 && address(app).balance == 0);
+        }
+
+        // Revoking and setting exact allowance succeeds cleanly with zero leftover allowance across all four paths.
+        approve(0);
+        approve(100);
+        VM.prank(PAYER);
+        app.pay(sharesId);
+        require(basket.allowance(PAYER, address(app)) == 0);
+
+        approve(100);
+        VM.prank(PAYER);
+        app.pay(underlyingId);
+        require(basket.allowance(PAYER, address(app)) == 0);
+
+        approve(100);
+        VM.prank(PAYER);
+        app.payWithGas{value: 0.01 ether}(sharesGasId, 0.01 ether);
+        require(basket.allowance(PAYER, address(app)) == 0 && alice.balance == 0.01 ether && address(app).balance == 0);
+
+        approve(100);
+        VM.prank(PAYER);
+        app.payWithGas{value: 0.01 ether}(underlyingGasId, 0.01 ether);
+        require(basket.allowance(PAYER, address(app)) == 0 && alice.balance == 0.02 ether && address(app).balance == 0);
     }
 
     function testExactBalanceAndPermanentReferenceAfterPaymentOrExpiry() public {

@@ -10,17 +10,40 @@ interface LoanVm {
     function expectRevert() external;
 }
 
+contract RestrictableUsd is MockAsset {
+    bool public paused;
+    mapping(address => bool) public blocked;
+
+    error TokenPaused();
+    error AccountBlocked(address account);
+
+    function setPaused(bool value) external {
+        paused = value;
+    }
+
+    function setBlocked(address account, bool value) external {
+        blocked[account] = value;
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        if (paused) revert TokenPaused();
+        if (from != address(0) && blocked[from]) revert AccountBlocked(from);
+        if (to != address(0) && blocked[to]) revert AccountBlocked(to);
+        super._update(from, to, value);
+    }
+}
+
 contract FixedLoansTest is SettlementFixture {
     LoanVm private constant FORK = LoanVm(address(VM));
     address private constant LENDER = address(0xA1);
     address private constant OTHER = address(0xB1);
-    MockAsset private usd;
+    RestrictableUsd private usd;
 
     function setUp() public override {
         super.setUp();
         FORK.chainId(31337);
-        usd = MockAsset(app.USDC());
-        FORK.etch(address(usd), type(MockAsset).runtimeCode);
+        usd = RestrictableUsd(app.USDC());
+        FORK.etch(address(usd), type(RestrictableUsd).runtimeCode);
         usd.mint(LENDER, 100e6);
         usd.mint(PAYER, 5e6);
     }
@@ -210,5 +233,114 @@ contract FixedLoansTest is SettlementFixture {
         VM.expectRevert(S.LoanUnavailable.selector);
         VM.prank(borrowerSettles ? LENDER : PAYER);
         app.claimCollateral(id);
+    }
+
+    function testRepaymentFallbackWhenLenderRestrictedOnUsdc() public {
+        uint256 id = offer(PAYER);
+        take(id);
+        S.Loan memory loan = app.getLoan(id);
+
+        // Restrict the lender's address on USDC after loan origination.
+        usd.setBlocked(LENDER, true);
+        approveUsd(PAYER, loan.repayment);
+
+        VM.expectEmit(address(app));
+        emit S.RepaymentHeld(id, LENDER, loan.repayment);
+        VM.expectEmit(address(app));
+        emit S.LoanRepaid(id, LENDER, PAYER);
+        VM.prank(PAYER);
+        app.repayLoan(id);
+
+        // Borrower recovered full Compute collateral; lender's USDC is held safely for withdrawal.
+        require(app.getLoan(id).status == S.LoanStatus.Repaid);
+        require(basket.balanceOf(PAYER) == 1e24 && app.lockedCompute() == 0 && app.activeDebts(PAYER) == 0);
+        require(app.lockedUsdc() == loan.repayment && app.claimableUsdc(LENDER) == loan.repayment);
+        require(usd.balanceOf(address(app)) == loan.repayment && usd.allowance(PAYER, address(app)) == 0);
+
+        // Blocked or invalid withdrawal targets fail without losing the claimable balance.
+        VM.expectRevert(S.InvalidLoanTerms.selector);
+        VM.prank(LENDER);
+        app.withdrawRepayment(address(0));
+        VM.expectRevert(S.InvalidLoanTerms.selector);
+        VM.prank(LENDER);
+        app.withdrawRepayment(address(app));
+        VM.expectRevert(abi.encodeWithSelector(RestrictableUsd.AccountBlocked.selector, LENDER));
+        VM.prank(LENDER);
+        app.withdrawRepayment(LENDER);
+        require(app.claimableUsdc(LENDER) == loan.repayment && app.lockedUsdc() == loan.repayment);
+
+        // Lender withdraws to an unrestricted address.
+        VM.expectEmit(address(app));
+        emit S.RepaymentWithdrawn(LENDER, OTHER, loan.repayment);
+        VM.prank(LENDER);
+        app.withdrawRepayment(OTHER);
+        require(usd.balanceOf(OTHER) == loan.repayment);
+        require(app.claimableUsdc(LENDER) == 0 && app.lockedUsdc() == 0 && usd.balanceOf(address(app)) == 0);
+
+        VM.expectRevert(S.LoanUnavailable.selector);
+        VM.prank(LENDER);
+        app.withdrawRepayment(OTHER);
+    }
+
+    function testGlobalUsdcPauseBlocksSeizureAllowsBoundedExtensionAndUnlocksAtCap() public {
+        uint256 id = offer(PAYER);
+        take(id);
+        S.Loan memory loan = app.getLoan(id);
+
+        // Cannot abuse grace extension while USDC is transferable.
+        approveUsd(PAYER, loan.repayment);
+        VM.warp(loan.claimAt - 1 hours);
+        VM.expectRevert(S.UsdcNotRestricted.selector);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id);
+
+        // Global USDC pause hits across claimAt.
+        usd.setPaused(true);
+        VM.warp(loan.claimAt);
+        VM.expectRevert(S.UsdcTransfersRestricted.selector);
+        VM.prank(LENDER);
+        app.claimCollateral(id);
+
+        // Borrower without exact approval cannot extend.
+        approveUsd(PAYER, 0);
+        VM.expectRevert(S.LoanApprovalMismatch.selector);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id);
+
+        // Borrower with ready balance + exact approval extends grace by 48 hours.
+        approveUsd(PAYER, loan.repayment);
+        uint64 expectedClaimAt = uint64(block.timestamp) + 2 days;
+        VM.expectEmit(address(app));
+        emit S.LoanGraceExtended(id, expectedClaimAt);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id);
+        require(app.getLoan(id).claimAt == expectedClaimAt);
+
+        // Once USDC unpauses during the extended window, borrower repays cleanly.
+        usd.setPaused(false);
+        VM.warp(expectedClaimAt - 1);
+        VM.prank(PAYER);
+        app.repayLoan(id);
+        require(app.getLoan(id).status == S.LoanStatus.Repaid && basket.balanceOf(PAYER) == 1e24);
+
+        // Second loan: under a permanent pause past dueAt + 14 days, collateral is never permanently trapped.
+        uint256 id2 = offer(PAYER);
+        take(id2);
+        S.Loan memory loan2 = app.getLoan(id2);
+        usd.setPaused(true);
+        VM.warp(loan2.dueAt + 14 days - 1);
+        VM.expectRevert(S.UsdcTransfersRestricted.selector);
+        VM.prank(LENDER);
+        app.claimCollateral(id2);
+
+        VM.warp(loan2.dueAt + 14 days);
+        approveUsd(PAYER, loan2.repayment);
+        VM.expectRevert(S.GraceExtensionExhausted.selector);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id2);
+
+        VM.prank(LENDER);
+        app.claimCollateral(id2);
+        require(app.getLoan(id2).status == S.LoanStatus.Claimed && app.lockedCompute() == 0);
     }
 }

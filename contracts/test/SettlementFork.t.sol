@@ -13,6 +13,7 @@ interface SettlementForkVm {
 
     function deployCode(string calldata artifactPath, bytes calldata constructorArgs) external returns (address);
     function deal(address account, uint256 balance) external;
+    function warp(uint256 timestamp) external;
     function recordLogs() external;
     function getRecordedLogs() external returns (Log[] memory);
 }
@@ -47,7 +48,7 @@ contract SettlementForkTest is ComputeFixture {
 
     function testBatchCreditsAndSeparateReceipts() public {
         S settlement = deploySettlement();
-        require(address(settlement).codehash == 0xe2297bac3163ed6a672ec089dead756adf86573694e7a8431f9087237e4cb0b2);
+        require(address(settlement).codehash == 0x15e016cd470adaea780111bb465a9afb5179cc51c8e30cb46dd33271c962f4a1);
         uint256[] memory ids = new uint256[](2);
         ids[0] = issue(settlement, terms(0, "keep"));
         ids[1] = issue(settlement, terms(1, "redeem"));
@@ -102,6 +103,55 @@ contract SettlementForkTest is ComputeFixture {
         for (uint256 i; i < 4; ++i) {
             require(end.credits[i] - start.credits[i] == expectedPreview()[i]);
         }
+    }
+
+    function testFixedTermLendingWithRealElysiumTokens() public {
+        S settlement = deploySettlement();
+        Token usdc = Token(settlement.USDC());
+        address poolManager = 0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1;
+        address lender = address(0x1E4D);
+        // Fund lender and borrower (HOLDER) with real Elysium USDC on the isolated fork.
+        VM.prank(poolManager);
+        require(usdc.transfer(lender, 50e6));
+        VM.prank(poolManager);
+        require(usdc.transfer(HOLDER, 5e6));
+
+        // 1) Create, accept, and repay a real USDC/Compute loan on Elysium tokens.
+        VM.prank(lender);
+        require(usdc.approve(address(settlement), 20e6));
+        VM.prank(lender);
+        uint256 id1 = settlement.createOffer(20e6, SHARE, 20200000, uint64(block.timestamp + 1 days), 7 days, HOLDER);
+
+        uint256 holderComputeBefore = COMPUTE.balanceOf(HOLDER);
+        VM.prank(HOLDER);
+        require(COMPUTE.approve(address(settlement), SHARE));
+        VM.prank(HOLDER);
+        settlement.acceptOffer(id1);
+        require(settlement.lockedCompute() == SHARE && usdc.balanceOf(HOLDER) == 25e6);
+
+        VM.prank(HOLDER);
+        require(usdc.approve(address(settlement), 20200000));
+        VM.prank(HOLDER);
+        settlement.repayLoan(id1);
+        require(settlement.getLoan(id1).status == S.LoanStatus.Repaid);
+        require(settlement.lockedCompute() == 0 && COMPUTE.balanceOf(HOLDER) == holderComputeBefore);
+        require(usdc.balanceOf(lender) == 50200000 && settlement.lockedUsdc() == 0);
+
+        // 2) Create, accept, and settle a defaulted loan via the 80/20 split after the 48-hour grace period.
+        VM.prank(lender);
+        require(usdc.approve(address(settlement), 10e6));
+        VM.prank(lender);
+        uint256 id2 = settlement.createOffer(10e6, SHARE, 10100000, uint64(block.timestamp + 1 days), 7 days, HOLDER);
+        VM.prank(HOLDER);
+        require(COMPUTE.approve(address(settlement), SHARE));
+        VM.prank(HOLDER);
+        settlement.acceptOffer(id2);
+        FORK_VM.warp(settlement.getLoan(id2).claimAt);
+        VM.prank(lender);
+        settlement.claimCollateral(id2);
+        require(settlement.getLoan(id2).status == S.LoanStatus.Claimed && settlement.lockedCompute() == 0);
+        require(COMPUTE.balanceOf(lender) == (SHARE * 4) / 5);
+        require(COMPUTE.balanceOf(HOLDER) == holderComputeBefore - (SHARE * 4) / 5);
     }
 
     function testBothModesAndReplacementOnOneInstance() public {

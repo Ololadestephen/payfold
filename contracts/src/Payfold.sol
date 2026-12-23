@@ -26,6 +26,8 @@ contract Payfold is ReentrancyGuardTransient {
 
     uint8 private constant SHARES = 0;
     uint8 private constant UNDERLYING = 1;
+    uint64 private constant GRACE_PERIOD = 2 days;
+    uint64 private constant MAX_GRACE_EXTENSION = 12 days;
 
     address public constant USDC = 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65;
 
@@ -53,14 +55,19 @@ contract Payfold is ReentrancyGuardTransient {
 
     uint256 public loanCount;
     uint256 public lockedCompute;
+    uint256 public lockedUsdc;
     mapping(uint256 => Loan) private loans;
     mapping(address => uint256) public openOffer;
     mapping(address => uint256) public activeDebts;
+    mapping(address => uint256) public claimableUsdc;
 
     event LoanOffered(uint256 indexed id, address indexed lender, address indexed borrower);
     event OfferCancelled(uint256 indexed id, address indexed lender);
     event LoanAccepted(uint256 indexed id, address indexed lender, address indexed borrower);
     event LoanRepaid(uint256 indexed id, address indexed lender, address indexed borrower);
+    event RepaymentHeld(uint256 indexed id, address indexed lender, uint256 amount);
+    event RepaymentWithdrawn(address indexed lender, address indexed to, uint256 amount);
+    event LoanGraceExtended(uint256 indexed id, uint64 claimAt);
     event CollateralClaimed(uint256 indexed id, address indexed lender, address indexed borrower);
 
     error UnsupportedLoanNetwork();
@@ -72,6 +79,9 @@ contract Payfold is ReentrancyGuardTransient {
     error LoanTransferMismatch();
     error RepaymentClosed();
     error GracePeriodActive();
+    error UsdcTransfersRestricted();
+    error UsdcNotRestricted();
+    error GraceExtensionExhausted();
 
     enum Status {
         Open,
@@ -106,6 +116,7 @@ contract Payfold is ReentrancyGuardTransient {
     error UnorderedInvoiceIds();
     error BatchTotalMismatch();
     error BatchAllowanceMismatch();
+    error InvoiceAllowanceMismatch();
     error InvalidDirectRecipient();
     error DirectAllowanceMismatch();
     error NativeGiftMismatch();
@@ -267,7 +278,7 @@ contract Payfold is ReentrancyGuardTransient {
         loan.borrower = msg.sender;
         loan.status = LoanStatus.Active;
         loan.dueAt = uint64(block.timestamp) + loan.duration;
-        loan.claimAt = loan.dueAt + 2 days;
+        loan.claimAt = loan.dueAt + GRACE_PERIOD;
         delete openOffer[loan.lender];
         ++activeDebts[msg.sender];
         lockedCompute += loan.collateral;
@@ -277,23 +288,66 @@ contract Payfold is ReentrancyGuardTransient {
     }
 
     /// @notice The full agreed amount is due even for early repayment. No late fees.
+    /// @dev Falls back to holding USDC in Payfold for lender withdrawal if a direct transfer to the lender fails.
     function repayLoan(uint256 id) external nonReentrant {
         Loan storage loan = loans[id];
         if (loan.status != LoanStatus.Active) revert LoanUnavailable();
         if (msg.sender != loan.borrower) revert UnauthorizedLoanParty();
         if (block.timestamp >= loan.claimAt) revert RepaymentClosed();
         loan.status = LoanStatus.Repaid;
-        _moveExact(IERC20(USDC), msg.sender, loan.lender, loan.repayment);
+        if (!_tryMoveExact(IERC20(USDC), msg.sender, loan.lender, loan.repayment)) {
+            _moveExact(IERC20(USDC), msg.sender, address(this), loan.repayment);
+            lockedUsdc += loan.repayment;
+            claimableUsdc[loan.lender] += loan.repayment;
+            if (IERC20(USDC).balanceOf(address(this)) < lockedUsdc) revert LoanTransferMismatch();
+            emit RepaymentHeld(id, loan.lender, loan.repayment);
+        }
         _release(loan, 0);
         emit LoanRepaid(id, loan.lender, msg.sender);
     }
 
+    /// @notice Withdraw USDC repayment held by Payfold when direct transfer to the lender failed.
+    function withdrawRepayment(address to) external nonReentrant {
+        if (to == address(0) || to == address(this)) revert InvalidLoanTerms();
+        uint256 amount = claimableUsdc[msg.sender];
+        if (amount == 0) revert LoanUnavailable();
+        claimableUsdc[msg.sender] = 0;
+        lockedUsdc -= amount;
+        _moveExact(IERC20(USDC), address(this), to, amount);
+        emit RepaymentWithdrawn(msg.sender, to, amount);
+    }
+
+    /// @notice Extends repayment grace by 48 hours (up to dueAt + 14 days) if USDC transfers are restricted.
+    function extendGraceOnUsdcPause(uint256 id) external nonReentrant {
+        Loan storage loan = loans[id];
+        if (loan.status != LoanStatus.Active) revert LoanUnavailable();
+        if (msg.sender != loan.borrower) revert UnauthorizedLoanParty();
+        uint64 cap = loan.dueAt + GRACE_PERIOD + MAX_GRACE_EXTENSION;
+        if (block.timestamp >= cap) revert GraceExtensionExhausted();
+        if (
+            IERC20(USDC).allowance(msg.sender, address(this)) != loan.repayment
+                || IERC20(USDC).balanceOf(msg.sender) < loan.repayment
+        ) {
+            revert LoanApprovalMismatch();
+        }
+        if (_usdcTransferable()) revert UsdcNotRestricted();
+        uint64 nextClaimAt = uint64(block.timestamp) + GRACE_PERIOD;
+        if (nextClaimAt > cap) nextClaimAt = cap;
+        if (nextClaimAt <= loan.claimAt) revert GraceExtensionExhausted();
+        loan.claimAt = nextClaimAt;
+        emit LoanGraceExtended(id, nextClaimAt);
+    }
+
     /// @notice Either party can settle after grace. The lender receives at most 80% of shares, without a price oracle.
+    /// @dev Blocks collateral seizure during a temporary USDC transfer restriction until dueAt + 14 days.
     function claimCollateral(uint256 id) external nonReentrant {
         Loan storage loan = loans[id];
         if (loan.status != LoanStatus.Active) revert LoanUnavailable();
         if (msg.sender != loan.lender && msg.sender != loan.borrower) revert UnauthorizedLoanParty();
         if (block.timestamp < loan.claimAt) revert GracePeriodActive();
+        if (block.timestamp < loan.dueAt + GRACE_PERIOD + MAX_GRACE_EXTENSION && !_usdcTransferable()) {
+            revert UsdcTransfersRestricted();
+        }
         loan.status = LoanStatus.Claimed;
         // Subtract the rounded-up fifth to avoid overflow and favor the borrower on dust.
         uint256 refund = (loan.collateral - 1) / 5 + 1;
@@ -306,6 +360,42 @@ contract Payfold is ReentrancyGuardTransient {
         lockedCompute -= loan.collateral;
         if (lenderShare > 0) _moveExact(IERC20(SUPPORTED), address(this), loan.lender, lenderShare);
         _moveExact(IERC20(SUPPORTED), address(this), loan.borrower, loan.collateral - lenderShare);
+    }
+
+    function _callSucceeded(bool ok, bytes memory ret) private pure returns (bool) {
+        if (!ok) return false;
+        if (ret.length == 0) return true;
+        if (ret.length != 32) return false;
+        return abi.decode(ret, (bool));
+    }
+
+    function _usdcTransferable() private returns (bool) {
+        (bool ok, bytes memory ret) = USDC.call(abi.encodeCall(IERC20.transfer, (address(this), 0)));
+        return _callSucceeded(ok, ret);
+    }
+
+    function _tryMoveExact(IERC20 token, address from, address to, uint256 amount) private returns (bool) {
+        if (token.allowance(from, address(this)) != amount) revert LoanApprovalMismatch();
+        uint256 beforeFrom = token.balanceOf(from);
+        uint256 beforeTo = token.balanceOf(to);
+        (bool ok, bytes memory ret) = address(token).call(abi.encodeCall(IERC20.transferFrom, (from, to, amount)));
+        if (!_callSucceeded(ok, ret)) {
+            if (
+                token.balanceOf(from) != beforeFrom || token.balanceOf(to) != beforeTo
+                    || token.allowance(from, address(this)) != amount
+            ) {
+                revert LoanTransferMismatch();
+            }
+            return false;
+        }
+        if (token.allowance(from, address(this)) != 0) revert LoanApprovalMismatch();
+        if (
+            !_exactIncrease(token.balanceOf(from), beforeFrom, amount)
+                || !_exactIncrease(beforeTo, token.balanceOf(to), amount)
+        ) {
+            revert LoanTransferMismatch();
+        }
+        return true;
     }
 
     function _moveExact(IERC20 token, address from, address to, uint256 amount) private {
@@ -325,6 +415,9 @@ contract Payfold is ReentrancyGuardTransient {
             revert LoanTransferMismatch();
         }
         if (address(token) == SUPPORTED && token.balanceOf(address(this)) < lockedCompute) {
+            revert LoanTransferMismatch();
+        }
+        if (address(token) == USDC && token.balanceOf(address(this)) < lockedUsdc) {
             revert LoanTransferMismatch();
         }
     }
@@ -369,16 +462,16 @@ contract Payfold is ReentrancyGuardTransient {
         emit InvoiceReplaced(oldId, newId, msg.sender);
     }
 
-    /// @notice Spend the caller's shares against the stored terms. Approval is a separate action.
+    /// @notice Spend the caller's exact approved shares against the stored terms. Approval is a separate action.
     function pay(uint256 id) external nonReentrant {
-        _pay(id);
+        _pay(id, true);
     }
 
-    /// @notice Settle one invoice and optionally deliver native HYPE to its stored recipient atomically.
+    /// @notice Settle one invoice with exact share approval and optionally deliver native HYPE atomically.
     function payWithGas(uint256 id, uint256 nativeGift) external payable nonReentrant {
         if (msg.value != nativeGift) revert NativeGiftMismatch();
         uint256 openingNative = address(this).balance - msg.value;
-        address recipient = _pay(id);
+        address recipient = _pay(id, true);
         if (nativeGift > 0) {
             _sendNative(recipient, nativeGift);
             emit GasGiftPaid(id, msg.sender, recipient, nativeGift);
@@ -399,7 +492,7 @@ contract Payfold is ReentrancyGuardTransient {
         if (total != expectedTotal) revert BatchTotalMismatch();
         if (IERC20(SUPPORTED).allowance(msg.sender, address(this)) != total) revert BatchAllowanceMismatch();
         for (uint256 i; i < ids.length; ++i) {
-            _pay(ids[i]);
+            _pay(ids[i], false);
         }
         if (IERC20(SUPPORTED).allowance(msg.sender, address(this)) != 0) revert BatchAllowanceMismatch();
     }
@@ -426,7 +519,7 @@ contract Payfold is ReentrancyGuardTransient {
         if (token.allowance(msg.sender, address(this)) != total) revert BatchAllowanceMismatch();
         uint256 openingNative = address(this).balance - msg.value;
         for (uint256 i; i < ids.length; ++i) {
-            address recipient = _pay(ids[i]);
+            address recipient = _pay(ids[i], false);
             uint256 gift = nativeGifts[i];
             if (gift > 0) {
                 _sendNative(recipient, gift);
@@ -470,7 +563,7 @@ contract Payfold is ReentrancyGuardTransient {
         if (!ok) revert NativeTransferFailed(recipient);
     }
 
-    function _pay(uint256 id) private returns (address recipient) {
+    function _pay(uint256 id, bool exactAllowance) private returns (address recipient) {
         Invoice storage invoice = _open(id);
         InvoiceTerms storage terms = invoice.terms;
         recipient = invoice.recipient;
@@ -485,6 +578,7 @@ contract Payfold is ReentrancyGuardTransient {
         }
         IERC20 token = IERC20(SUPPORTED);
         uint256 shares = terms.shares;
+        if (exactAllowance && token.allowance(msg.sender, address(this)) != shares) revert InvoiceAllowanceMismatch();
         uint256 payerBefore = token.balanceOf(msg.sender);
         uint256 opening = token.balanceOf(address(this));
         uint256[] memory balances = _balances(assets, recipient);
@@ -509,6 +603,7 @@ contract Payfold is ReentrancyGuardTransient {
         uint256 payerAfter = token.balanceOf(msg.sender);
         if (payerAfter > payerBefore || payerBefore - payerAfter != shares) revert ShareAmountMismatch();
         if (token.balanceOf(address(this)) != opening) revert ShareResidue();
+        if (exactAllowance && token.allowance(msg.sender, address(this)) != 0) revert InvoiceAllowanceMismatch();
         emit InvoicePaid(id, msg.sender, recipient, terms.mode, shares, assets, delivered);
     }
 
