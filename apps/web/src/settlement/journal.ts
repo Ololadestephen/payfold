@@ -89,24 +89,33 @@ function validIssueCall(
   );
 }
 
-function validCall(config: Config, attempt: Attempt) {
-  const { action, call } = attempt;
-  if (
+function validBatchCall(
+  config: Config,
+  attempt: Attempt,
+  action: Extract<Attempt["action"], { kind: "batch" }>,
+) {
+  const { call } = attempt;
+  const expected = batchCall(config, attempt.account, action);
+  return (
+    !("terms" in action) &&
+    !("id" in action) &&
+    isAddressEqual(call.to, expected.to) &&
+    call.data === expected.data
+  );
+}
+
+function validShape({ action, call }: Attempt) {
+  return !(
     "status" in action ||
     "mode" in action ||
     !isAddress(call.to) ||
     typeof call.data !== "string"
-  )
-    return false;
-  if (action.kind === "batch") {
-    const expected = batchCall(config, attempt.account, action);
-    return (
-      !("terms" in action) &&
-      !("id" in action) &&
-      isAddressEqual(call.to, expected.to) &&
-      call.data === expected.data
-    );
-  }
+  );
+}
+function validCall(config: Config, attempt: Attempt) {
+  if (!validShape(attempt)) return false;
+  const { action, call } = attempt;
+  if (action.kind === "batch") return validBatchCall(config, attempt, action);
   if (action.kind !== "create" && !positive(action.id)) return false;
   switch (action.kind) {
     case "approve":

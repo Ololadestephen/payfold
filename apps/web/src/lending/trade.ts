@@ -230,10 +230,11 @@ export async function submit(
 export function fixedKey(config: Config, owner: Address) {
   return pendingKey(config, owner) + ":fixed";
 }
+type LendingCall = { to: Address; data: Hex };
 export async function sendLendingCall(
   config: Config,
   account: Account,
-  call: { to: Address; data: Hex },
+  call: LendingCall,
   fixed = false,
 ) {
   const { address: owner, provider } = account;

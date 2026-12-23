@@ -1,4 +1,10 @@
-import { prepareBatch, batchStep, batchAllowance, verifyBatch } from "./batch";
+import {
+  type BatchAction,
+  prepareBatch,
+  batchStep,
+  batchAllowance,
+  verifyBatch,
+} from "./batch";
 import {
   decodeFunctionResult,
   encodeFunctionData,
@@ -320,6 +326,39 @@ async function resolveApproval(
   return { status: "checking" };
 }
 
+async function resolveBatch(
+  config: Config,
+  attempt: Attempt,
+  action: BatchAction,
+  blockNumber: bigint,
+): Promise<Outcome> {
+  const { account, hash } = attempt;
+  const step = batchStep(action);
+  if (step === "pay") {
+    const verified = await verifyBatch(
+      config,
+      account,
+      action,
+      blockNumber,
+      hash,
+    );
+    if (
+      !hash &&
+      (await receiptStatus({ ...attempt, hash: verified })) !== "success"
+    )
+      return { status: "checking" };
+    return { status: "batch-confirmed", hash: verified };
+  }
+  if (hash) return { status: "batch-confirmed", hash };
+  const observed = await batchAllowance(config, account, blockNumber);
+  return {
+    status:
+      observed === (step === "approve" ? action.total : 0n)
+        ? "allowance-observed"
+        : "checking",
+  };
+}
+
 async function resolveAttempt(
   config: Config,
   attempt: Attempt,
@@ -340,32 +379,8 @@ async function resolveAttempt(
       blockNumber,
     );
 
-  if (action.kind === "batch") {
-    const step = batchStep(action);
-    if (step === "pay") {
-      const verified = await verifyBatch(
-        config,
-        account,
-        action,
-        blockNumber,
-        hash,
-      );
-      if (
-        !hash &&
-        (await receiptStatus({ ...attempt, hash: verified })) !== "success"
-      )
-        return { status: "checking" };
-      return { status: "batch-confirmed", hash: verified };
-    }
-    if (hash) return { status: "batch-confirmed", hash };
-    const observed = await batchAllowance(config, account, blockNumber);
-    return {
-      status:
-        observed === (step === "approve" ? action.total : 0n)
-          ? "allowance-observed"
-          : "checking",
-    };
-  }
+  if (action.kind === "batch")
+    return resolveBatch(config, attempt, action, blockNumber);
   const invoiceId = action.id;
   const invoice = await readInvoice(config, invoiceId, blockNumber);
   switch (action.kind) {

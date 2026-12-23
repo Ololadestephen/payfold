@@ -36,6 +36,19 @@ export function batchStep({ total, allowed }: BatchAction) {
   return allowed === total ? "pay" : allowed === 0n ? "approve" : "revoke";
 }
 
+function hasInvalidItem(items: BatchItem[], account: Address) {
+  return items.some(
+    ({ id, recipient, terms }, i) =>
+      !positive(id) ||
+      (i > 0 && id <= items[i - 1].id) ||
+      !validTerms(terms) ||
+      isAddressEqual(recipient, zeroAddress) ||
+      isAddressEqual(recipient, account) ||
+      (terms.expectedPayer !== zeroAddress &&
+        !isAddressEqual(terms.expectedPayer, account)),
+  );
+}
+
 export function batchCall(
   config: Config,
   account: Address,
@@ -49,16 +62,7 @@ export function batchCall(
     !positive(total) ||
     total === maxUint256 ||
     !(allowed === 0n || positive(allowed)) ||
-    items.some(
-      ({ id, recipient, terms }, i) =>
-        !positive(id) ||
-        (i > 0 && id <= items[i - 1].id) ||
-        !validTerms(terms) ||
-        isAddressEqual(recipient, zeroAddress) ||
-        isAddressEqual(recipient, account) ||
-        (terms.expectedPayer !== zeroAddress &&
-          !isAddressEqual(terms.expectedPayer, account)),
-    ) ||
+    hasInvalidItem(items, account) ||
     items.reduce((sum, item) => sum + item.terms.shares, 0n) !== total
   )
     throw Error("Check the selected invoices, payer and total again.");

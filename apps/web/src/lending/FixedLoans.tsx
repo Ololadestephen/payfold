@@ -23,7 +23,9 @@ import {
 type Controls = { state: Book; busy: boolean; send: (r: Request) => void };
 const cash = (n: bigint) => display(n, 6) + " USDC";
 const shares = (n: bigint) => display(n) + " Compute";
-const time = (n: bigint) => new Date(Number(n) * 1000).toUTCString();
+const millisecondsPerSecond = 1000;
+const time = (seconds: bigint) =>
+  new Date(Number(seconds) * millisecondsPerSecond).toUTCString();
 const initial = {
   principal: "",
   collateral: "",

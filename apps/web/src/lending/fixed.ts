@@ -109,6 +109,29 @@ async function funds(
   ]);
   return { balance, allowance };
 }
+function readLoan(address: Address, blockNumber: bigint, id: bigint) {
+  return client.readContract({
+    address,
+    abi,
+    blockNumber,
+    functionName: "getLoan",
+    args: [id],
+  });
+}
+async function readListing(
+  app: Address,
+  blockNumber: bigint,
+  id: bigint,
+): Promise<Listing> {
+  const loan = await readLoan(app, blockNumber, id);
+  const funding =
+    loan.status === 0 ? await funds(usdc, loan.lender, app, blockNumber) : null;
+  const funded =
+    !!funding &&
+    funding.balance >= loan.principal &&
+    funding.allowance === loan.principal;
+  return { ...loan, id, funded };
+}
 export async function book(
   config: Config,
   owner: Address,
@@ -141,31 +164,11 @@ export async function book(
       decimals === 6,
     "Unexpected lending fork.",
   );
-  const get = (id: bigint) =>
-    client.readContract({ ...c, functionName: "getLoan", args: [id] });
-  const end = count - page * pageSize;
-  const ids = Array.from(
-    { length: Number(end < pageSize ? end : pageSize) },
-    (_, i) => end - BigInt(i),
-  );
-  const rows = await Promise.all(
-    ids.map(async (id) => {
-      const loan = await get(id);
-      const funding =
-        loan.status === 0
-          ? await funds(usdc, loan.lender, app, blockNumber)
-          : null;
-      return {
-        ...loan,
-        id,
-        funded:
-          !!funding &&
-          funding.balance >= loan.principal &&
-          funding.allowance === loan.principal,
-      };
-    }),
-  );
-  const open = openId && (await get(openId)).status === 0 ? openId : 0n;
+  const rows = await listingsForPage(app, blockNumber, count, page);
+  const open =
+    openId && (await readLoan(app, blockNumber, openId)).status === 0
+      ? openId
+      : 0n;
   requireCheck(
     (await client.getBlock({ blockNumber })).hash === hash,
     "Position changed. Refresh to review.",
@@ -194,48 +197,70 @@ export function action(state: Book, r: Request) {
     );
     return payment(state, "USDC", r.terms.principal, "Publish offer");
   }
-  const l = state.rows.find((x) => x.id === r.loan.id);
-  requireCheck(
-    l &&
-      l.status === r.loan.status &&
-      l.lender === r.loan.lender &&
-      l.borrower === r.loan.borrower &&
-      l.principal === r.loan.principal &&
-      l.collateral === r.loan.collateral &&
-      l.repayment === r.loan.repayment &&
-      l.offerExpiry === r.loan.offerExpiry &&
-      l.duration === r.loan.duration &&
-      l.claimAt === r.loan.claimAt,
-    "Position changed. Refresh to review.",
-  );
-  const lender = isAddressEqual(l.lender, state.owner),
-    borrower = isAddressEqual(l.borrower, state.owner);
-  if (r.kind === "cancelOffer" && lender && l.status === 0)
-    return { label: "Cancel offer" };
+  const l = reviewedLoan(state.rows, r.loan);
+  switch (r.kind) {
+    case "cancelOffer":
+      if (l.status === 0 && isAddressEqual(l.lender, state.owner))
+        return { label: "Cancel offer" };
+      break;
+    case "acceptOffer":
+      if (canBorrow(state, l))
+        return payment(state, "Compute", l.collateral, "Accept loan");
+      break;
+    case "repayLoan":
+    case "claimCollateral":
+      return settleAction(state, l, r.kind);
+    default:
+      throw Error("Unsupported loan action.");
+  }
+  throw Error("Position changed. Refresh to review.");
+}
+function settleAction(
+  state: Book,
+  loan: Listing,
+  kind: "repayLoan" | "claimCollateral",
+) {
+  requireCheck(loan.status === 1, "Position changed. Refresh to review.");
   if (
-    r.kind === "acceptOffer" &&
-    l.status === 0 &&
-    !lender &&
-    (borrower || l.borrower === zeroAddress) &&
-    l.funded &&
-    !state.open
+    kind === "repayLoan" &&
+    isAddressEqual(loan.borrower, state.owner) &&
+    state.timestamp < loan.claimAt
   )
-    return payment(state, "Compute", l.collateral, "Accept loan");
+    return payment(state, "USDC", loan.repayment, "Repay loan");
   if (
-    r.kind === "repayLoan" &&
-    borrower &&
-    l.status === 1 &&
-    state.timestamp < l.claimAt
-  )
-    return payment(state, "USDC", l.repayment, "Repay loan");
-  if (
-    r.kind === "claimCollateral" &&
-    lender &&
-    l.status === 1 &&
-    state.timestamp >= l.claimAt
+    kind === "claimCollateral" &&
+    isAddressEqual(loan.lender, state.owner) &&
+    state.timestamp >= loan.claimAt
   )
     return { label: "Claim collateral" };
   throw Error("Position changed. Refresh to review.");
+}
+function canBorrow(state: Book, loan: Listing) {
+  return (
+    loan.status === 0 &&
+    loan.funded &&
+    !state.open &&
+    !isAddressEqual(loan.lender, state.owner) &&
+    (loan.borrower === zeroAddress ||
+      isAddressEqual(loan.borrower, state.owner))
+  );
+}
+function reviewedLoan(rows: Listing[], review: Listing) {
+  const l = rows.find((x) => x.id === review.id);
+  requireCheck(
+    l &&
+      l.status === review.status &&
+      l.lender === review.lender &&
+      l.borrower === review.borrower &&
+      l.principal === review.principal &&
+      l.collateral === review.collateral &&
+      l.repayment === review.repayment &&
+      l.offerExpiry === review.offerExpiry &&
+      l.duration === review.duration &&
+      l.claimAt === review.claimAt,
+    "Position changed. Refresh to review.",
+  );
+  return l;
 }
 function payment(state: Book, asset: Asset, value: bigint, label: string) {
   const { balance, allowance } = state[asset];
@@ -307,4 +332,18 @@ export async function submitFixed(
     "Approval changed.",
   );
   return sendLendingCall(config, account, call, true);
+}
+
+function listingsForPage(
+  app: Address,
+  blockNumber: bigint,
+  count: bigint,
+  page: bigint,
+) {
+  const end = count - page * pageSize;
+  const ids = Array.from(
+    { length: Number(end < pageSize ? end : pageSize) },
+    (_, i) => end - BigInt(i),
+  );
+  return Promise.all(ids.map((id) => readListing(app, blockNumber, id)));
 }

@@ -107,11 +107,29 @@ function useRecovery(
   return { notice, setNotice };
 }
 
+type Feedback = { message: string; link?: string };
+
+function reportResolution(
+  config: Config,
+  result: Extract<SessionRecovery, { status: "resolved" }>,
+  notify: ReturnType<typeof useTransactionNotice>,
+  setFeedback: (feedback: Feedback) => void,
+) {
+  const { message, link, navigate } = recoveryFeedback(
+    config,
+    result,
+    location.hash,
+  );
+  notifyInvoice(result, notify);
+  if (navigate) location.hash = navigate;
+  else if (message) setFeedback({ message, link });
+}
+
 export function useTransactions(config: Config, account?: Address) {
   const notify = useTransactionNotice();
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ message: string; link?: string }>({
+  const [feedback, setFeedback] = useState<Feedback>({
     message: "",
   });
   const lock = useRef(false);
@@ -123,14 +141,7 @@ export function useTransactions(config: Config, account?: Address) {
   );
   const onResolve = useCallback(
     (result: Extract<SessionRecovery, { status: "resolved" }>) => {
-      const { message, link, navigate } = recoveryFeedback(
-        config,
-        result,
-        location.hash,
-      );
-      notifyInvoice(result, notify);
-      if (navigate) location.hash = navigate;
-      else if (message) setFeedback({ message, link });
+      reportResolution(config, result, notify, setFeedback);
       refresh();
     },
     [config, refresh, notify],
@@ -138,8 +149,10 @@ export function useTransactions(config: Config, account?: Address) {
   const { notice, setNotice } = useRecovery(config, account, lock, onResolve);
   const { attempt, warning } = notice?.scope === scope ? notice : {};
 
+  const unresolved = !!(warning || attempt);
+
   async function send(signer: Account, action: Action) {
-    if (lock.current || warning || attempt) return;
+    if (lock.current || unresolved) return;
     lock.current = true;
     setBusy(true);
     setMessage("");
@@ -160,7 +173,7 @@ export function useTransactions(config: Config, account?: Address) {
   return {
     send,
     attempt,
-    blocked: !!(busy || warning || attempt),
+    blocked: busy || unresolved,
     warning,
     message: feedback.message,
     recoveredInvoice: feedback.link,
