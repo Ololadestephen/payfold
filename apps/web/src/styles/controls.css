@@ -191,3 +191,33 @@ input[aria-invalid="true"] {
   background: var(--tint);
   color: var(--danger);
 }
+
+/* The sign-in chooser belongs to Payfold. Keep payment reviews at their own width. */
+.signInDialog {
+  width: min(100% - var(--s5), 36rem);
+  max-width: none;
+  overscroll-behavior: contain;
+}
+.signInDialog .modal {
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  gap: var(--s4);
+}
+.signInDialog h2 {
+  font-size: clamp(1.625rem, 5vw, 2rem);
+}
+.signInDialog .choice {
+  min-height: clamp(3.75rem, 10vw, 4.5rem);
+  font-size: clamp(1rem, 3vw, 1.125rem);
+  padding-inline: clamp(1rem, 4vw, 1.5rem);
+  border-color: var(--control);
+  gap: var(--s3);
+}
+.signInDialog .choice svg {
+  color: var(--accent);
+}
+.signInDialog .choice:hover:enabled {
+  border-color: var(--accent);
+}
+.signInDialog .hint {
+  font-size: var(--small);
+}

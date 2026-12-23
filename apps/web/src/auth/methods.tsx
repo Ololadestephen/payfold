@@ -81,13 +81,9 @@ export function SignInMethods({
         </button>
       )}
       <p className="hint">
-        Privy handles sign-in.{" "}
-        {payment
-          ? "Use your existing receiving wallet."
-          : "You choose whether to create a wallet."}{" "}
-        Signing in never approves a transaction.
-        {methods.merge &&
-          " Privy may combine sign-ins that use the same email address."}
+        {payment && "Use your existing receiving wallet. "}
+        Signing in never approves a payment.
+        {methods.merge && " Privy may link accounts with the same email."}
       </p>
     </>
   );

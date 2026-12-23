@@ -71,7 +71,7 @@ export function WalletPicker({
   }
   if (!choosingWallet)
     return (
-      <Modal key="methods" title="Sign in" onClose={close}>
+      <Modal signIn key="methods" title="Sign in" onClose={close}>
         <button className="choice" onClick={() => setChoosingWallet(true)}>
           <Wallet aria-hidden /> Continue with wallet
         </button>
@@ -104,7 +104,7 @@ export function WalletPicker({
       </Modal>
     );
   return (
-    <Modal key="wallet" title="Choose a wallet" onClose={close}>
+    <Modal signIn key="wallet" title="Choose a wallet" onClose={close}>
       {wallets.map((wallet) => (
         <button
           className="choice"
@@ -116,7 +116,11 @@ export function WalletPicker({
           {connecting ? "Connecting…" : wallet.name}
         </button>
       ))}
-      {wallets.length === 0 && <p role="status">No browser wallet detected.</p>}
+      {wallets.length === 0 && (
+        <p role="status">
+          No wallet found. Open your wallet app or enable a browser extension.
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {wrongNetwork && (
         <button

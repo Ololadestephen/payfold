@@ -231,9 +231,7 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
         },
       });
     } catch {
-      setError(
-        "We couldn’t connect this wallet to the current Payfold session. Check the network or use a browser wallet.",
-      );
+      setError("Check your network and reconnect, or use a browser wallet.");
     } finally {
       setBusy(false);
     }
@@ -301,16 +299,15 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
       ) : (
         <>
           <p>
-            A wallet gives you an address to receive Compute and sign invoices.
-            Privy manages recovery through your account. Use the same sign-in
-            method when you return.
+            Create a wallet to receive Compute. To recover it through Privy,
+            return with the same sign-in method.
           </p>
           <p>
             {MAINNET
               ? "Use Elysium for transfers."
               : "Only use test funds on " + NETWORK_NAME + "."}{" "}
-            You can also close this window and connect an existing browser
-            wallet.
+            Already have a wallet? Close this window and choose “Continue with
+            wallet”.
           </p>
           {created ? (
             <p role="status">

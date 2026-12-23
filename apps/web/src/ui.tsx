@@ -101,10 +101,12 @@ export function CopyValue({
 }
 
 export function Modal({
+  signIn = false,
   title,
   onClose,
   children,
 }: {
+  signIn?: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -117,6 +119,7 @@ export function Modal({
   }, []);
   return (
     <dialog
+      className={signIn ? "signInDialog" : undefined}
       ref={dialog}
       aria-labelledby="dialog-name"
       onCancel={onClose}
