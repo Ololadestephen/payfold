@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
+import {Payfold} from "../src/Payfold.sol";
 import {ComputeFixture, Token, Factory} from "./ComputeFixture.sol";
 import {
     RouteQuoter,
@@ -11,6 +12,12 @@ import {
     RoutePermit2
 } from "./UsdcRouteFork.t.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+
+interface LendingVm {
+    function chainId(uint256 id) external;
+    function warp(uint256 timestamp) external;
+    function deployCode(string calldata artifact, bytes calldata args) external returns (address);
+}
 
 interface PriceFeed {
     function price() external view returns (uint256);
@@ -190,6 +197,107 @@ contract LendingForkTest is LendingSnapshot {
         }
         require(sum == 50120721, "sequential exit");
         emit Redeemed(sum);
+    }
+
+    LendingVm private constant SIM = LendingVm(address(VM));
+    event BasketLiquidation(
+        uint256 initialPrice, uint256 stressedPrice, uint256 seized, uint256 paid, uint256[4] credits
+    );
+
+    function localPayfold() private returns (Payfold) {
+        SIM.chainId(31337);
+        address[] memory approved = new address[](1);
+        approved[0] = address(COMPUTE);
+        return Payfold(SIM.deployCode("Payfold.sol:Payfold", abi.encode(COMPUTE.factory(), approved)));
+    }
+
+    function prices() private pure returns (uint64[4] memory) {
+        return [uint64(134400000), 138800000, 150700000, 771000000];
+    }
+
+    function testLocalReporterBoundaries() public {
+        Payfold app = localPayfold();
+        uint64 nowAt = SafeCast.toUint64(block.timestamp);
+        bytes memory invalid = abi.encodeWithSelector(Payfold.InvalidLocalPrices.selector);
+        VM.expectRevert(invalid);
+        app.price();
+        VM.prank(BORROWER);
+        VM.expectRevert(invalid);
+        app.setLocalPrices(nowAt, prices());
+        VM.expectRevert(invalid);
+        app.setLocalPrices(nowAt + 1, prices());
+        VM.expectRevert(invalid);
+        app.setLocalPrices(nowAt - 1 hours, prices());
+        uint64[4] memory broken = prices();
+        broken[2] = 0;
+        VM.expectRevert(invalid);
+        app.setLocalPrices(nowAt, broken);
+        app.setLocalPrices(nowAt, prices());
+        VM.expectRevert(invalid);
+        app.setLocalPrices(nowAt, prices());
+        (uint64 observed, uint64[4] memory saved) = app.localPrices();
+        require(observed == nowAt && keccak256(abi.encode(saved)) == keccak256(abi.encode(prices())));
+        SIM.chainId(99901);
+        VM.expectRevert(invalid);
+        app.price();
+        SIM.warp(nowAt + 1);
+        VM.expectRevert(invalid);
+        app.setLocalPrices(nowAt + 1, prices());
+    }
+
+    function redeemSeizure(uint256 seized) private returns (uint256[4] memory credits) {
+        address[4] memory assets = expectedAssets();
+        uint256[4] memory beforeLeg;
+        for (uint256 i; i < 4; ++i) {
+            beforeLeg[i] = Token(assets[i]).balanceOf(address(this));
+        }
+        uint256[] memory minimums = COMPUTE.previewRedeem(seized);
+        uint256[] memory delivered = COMPUTE.redeem(seized, address(this), 0, minimums);
+        for (uint256 i; i < 4; ++i) {
+            credits[i] = Token(assets[i]).balanceOf(address(this)) - beforeLeg[i];
+            require(credits[i] > 0 && credits[i] >= minimums[i] && credits[i] == delivered[i], "in-kind delivery");
+        }
+    }
+
+    function testPayfoldBasketLiquidationInKind() public {
+        Payfold app = localPayfold();
+        app.setLocalPrices(SafeCast.toUint64(block.timestamp), prices());
+        uint256 initialPrice = app.price();
+        require(initialPrice == 49526401046770302585600000, "scale");
+        MarketParams memory market = MarketParams(address(USDC), address(COMPUTE), address(app), IRM, 0.385e18);
+        CORE.createMarket(market);
+        allocate(2e18);
+        sell(COMPUTE, 1e18);
+        require(USDC.approve(address(CORE), 25e6));
+        CORE.supply(market, 25e6, 0, address(this), "");
+        require(COMPUTE.approve(address(CORE), 1e18));
+        CORE.supplyCollateral(market, 1e18, BORROWER, "");
+        VM.prank(BORROWER);
+        (, uint256 debtShares) = CORE.borrow(market, 15e6, 0, BORROWER, BORROWER);
+        VM.expectRevert(abi.encodeWithSignature("Error(string)", "position is healthy"));
+        CORE.liquidate(market, BORROWER, 0, debtShares, "");
+        SIM.warp(block.timestamp + 1 hours);
+        bytes memory staleReport = abi.encodeWithSelector(Payfold.InvalidLocalPrices.selector);
+        VM.expectRevert(staleReport);
+        CORE.liquidate(market, BORROWER, 0, debtShares, "");
+        VM.prank(BORROWER);
+        VM.expectRevert(staleReport);
+        CORE.borrow(market, 1, 0, BORROWER, BORROWER);
+        app.setLocalPrices(SafeCast.toUint64(block.timestamp), [uint64(96000000), 99000000, 107000000, 550000000]);
+        uint256 stressed = app.price();
+        require(stressed == 35299226809121644704000000, "stress");
+        uint256 beforeCash = USDC.balanceOf(address(this));
+        // Exact debt including 51 micro-USDC interest after the pinned hour.
+        require(USDC.approve(address(CORE), 15_000_051));
+        (uint256 seized, uint256 paid) = CORE.liquidate(market, BORROWER, 0, debtShares, "");
+        require(USDC.allowance(address(this), address(CORE)) == 0);
+        require(paid == 15_000_051 && beforeCash - USDC.balanceOf(address(this)) == paid, "debit");
+        (, uint128 debt, uint128 collateral) = CORE.position(keccak256(abi.encode(market)), BORROWER);
+        require(debt == 0 && collateral > 0 && collateral + seized == 1e18, "borrower residual");
+        require(seized == 488680873756204390 && COMPUTE.balanceOf(address(this)) == seized, "seized");
+        uint256[4] memory credits = redeemSeizure(seized);
+        require(COMPUTE.balanceOf(address(this)) == 0, "residue");
+        emit BasketLiquidation(initialPrice, stressed, seized, paid, credits);
     }
 
     function testCreateBorrowAndLiquidate() public {

@@ -12,6 +12,7 @@ interface ICompositeFactory {
 }
 
 interface IComposite {
+    function previewRedeem(uint256 shares) external view returns (uint256[] memory);
     function redeem(uint256 shares, address to, uint256 skipMask, uint256[] calldata minOut)
         external
         returns (uint256[] memory);
@@ -159,6 +160,12 @@ contract Payfold is ReentrancyGuardTransient {
     mapping(address recipient => mapping(bytes32 clientRef => uint256 id)) public invoiceIdFor;
 
     /// @dev The registry address and implementation code hash are checked independently before deployment.
+    // Fork-only simulator. The deployer can change test prices, never settlement or real loan terms.
+    address private localReporter;
+    uint64 private observedAt;
+    uint64[4] private microUsdc;
+    error InvalidLocalPrices();
+
     constructor(address factory_, address[] memory approvedComposites) {
         if (factory_.code.length == 0) revert InvalidFactory();
         if (approvedComposites.length != 1) revert UnsupportedComposite();
@@ -183,6 +190,48 @@ contract Payfold is ReentrancyGuardTransient {
             previous = asset;
         }
         ASSET_COMMITMENT = keccak256(abi.encode(assets));
+        if (block.chainid == 31337 && candidate == 0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1) {
+            localReporter = msg.sender;
+        }
+    }
+
+    /// @notice Simulated micro-USDC per whole wNVDAx, EQANT, EQSPCX and EQMU, in Compute order.
+    function setLocalPrices(uint64 timestamp, uint64[4] calldata prices) external {
+        if (
+            block.chainid != 31337 || msg.sender != localReporter || timestamp <= observedAt
+                || timestamp > block.timestamp || block.timestamp - timestamp >= 1 hours
+        ) revert InvalidLocalPrices();
+        for (uint256 i; i < 4; ++i) {
+            if (prices[i] == 0) revert InvalidLocalPrices();
+        }
+        observedAt = timestamp;
+        microUsdc = prices;
+    }
+
+    function localPrices() external view returns (uint64, uint64[4] memory) {
+        return (observedAt, microUsdc);
+    }
+
+    /// @notice Morpho scale is 1e36 * 1e6 / 1e18 per USDC of value per Compute.
+    function price() external view returns (uint256 value) {
+        if (
+            block.chainid != 31337 || observedAt == 0 || observedAt > block.timestamp
+                || block.timestamp - observedAt >= 1 hours
+        ) revert InvalidLocalPrices();
+        address[] memory legs = _checkedAssets();
+        if (
+            legs.length != 4 || legs[0] != 0x11265018bF2d5a99fb71EFaE73aD670203C1dF44
+                || legs[1] != 0x529F5B123D6782f0A09f59587Bc87D86aDC65652
+                || legs[2] != 0x8264c91CedFE6CC078116083d5a3e198c16B1898
+                || legs[3] != 0x85854E22a602FFF395240d0739D42E51f542018a
+        ) revert InvalidLocalPrices();
+        uint256[] memory units = IComposite(SUPPORTED).previewRedeem(1e18);
+        if (units.length != 4) revert InvalidLocalPrices();
+        for (uint256 i; i < 4; ++i) {
+            if (units[i] == 0) revert InvalidLocalPrices();
+            // wNVDAx has 18 decimals. The other three have 8.
+            value += units[i] * microUsdc[i] * (i == 0 ? 1 : 1e10);
+        }
     }
 
     function getLoan(uint256 id) external view returns (Loan memory loan) {
