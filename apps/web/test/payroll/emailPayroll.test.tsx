@@ -148,9 +148,7 @@ it("persists the reviewed HYPE gift before signing and recovers the receipt with
     target: { value: draft.shares },
   });
   fireEvent.click(screen.getByText("Find or create wallet"));
-  fireEvent.click(
-    await screen.findByLabelText(/Include gas for recipient/i),
-  );
+  fireEvent.click(await screen.findByLabelText(/Include gas for recipient/i));
   fireEvent.change(screen.getByLabelText(/Extra HYPE for recipient/i), {
     target: { value: "0.005" },
   });
@@ -206,4 +204,41 @@ it("does not display a receipt for a different wallet", async () => {
   );
   expect(await screen.findByText(/couldn’t open this payment/)).toBeTruthy();
   expect(screen.queryByText("Open portfolio")).toBeNull();
+});
+
+it("checks draft totals and duplicate addresses locally, then fills just the selected recipient", () => {
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  render(
+    <EmailPayroll
+      config={config}
+      account={account}
+      list={{ live: true, canInvite: true, sent: [], received: [] }}
+      payments={[draft]}
+      update={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByText("Prepare multiple payments"));
+  const paste = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Recipient list"), {
+      target: { value },
+    });
+  fireEvent.change(screen.getByLabelText("Compute per person"), {
+    target: { value: "0.01" },
+  });
+  paste(draft.email + ";" + draft.email.toUpperCase());
+  expect(screen.getByRole("alert").textContent).toContain("duplicate");
+  paste("invalid");
+  expect(screen.getByRole("alert").textContent).toContain("Check each");
+  paste(draft.email + "\nsecond@example.test");
+  expect(screen.getByText("0.02 Compute total")).toBeTruthy();
+  expect(screen.getByText(/Matching payment/)).toBeTruthy();
+  fireEvent.click(screen.getByText("second@example.test"));
+  expect(screen.getByLabelText<HTMLInputElement>("Recipient email").value).toBe(
+    "second@example.test",
+  );
+  expect(screen.getByLabelText<HTMLInputElement>("Compute amount").value).toBe(
+    "0.01",
+  );
+  expect(request).not.toHaveBeenCalled();
 });

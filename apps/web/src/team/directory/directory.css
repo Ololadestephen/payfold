@@ -69,3 +69,24 @@
 .emailPayroll .payrollForm form {
   grid-template-columns: minmax(0, 1fr);
 }
+.emailListDraft {
+  margin-block: var(--s4);
+  padding-block: var(--s3);
+  border-block: 1px solid var(--line);
+}
+.emailListDraft label {
+  margin-top: var(--s3);
+}
+.emailListDraft textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  padding: var(--s3);
+  border: 1px solid var(--control);
+  border-radius: var(--s2);
+}
+.emailListDraft li span {
+  display: block;
+  color: var(--muted);
+}

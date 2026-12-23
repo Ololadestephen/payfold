@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { EmailListDraft } from "./EmailListDraft";
+import { useRef, useState } from "react";
 import type { Account } from "../../account";
 import { amount, display } from "../../amounts";
 import { MAINNET, type Config } from "../../network/local";
@@ -142,6 +143,8 @@ export function EmailPayroll({
   update,
 }: Props) {
   const { request } = teamApi(account, config.deploymentBlockHash);
+  const recipient = useRef<HTMLInputElement>(null);
+  const quantity = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<EmailPayment>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -213,6 +216,17 @@ export function EmailPayroll({
       )}
       {!list.live && <p>Preview mode · No email will be sent.</p>}
       {error && <p role="alert">{error}</p>}
+      <EmailListDraft
+        payments={payments}
+        hidden={busy || !!draft}
+        select={(email, shares) => {
+          if (!recipient.current || !quantity.current) return;
+          recipient.current.value = email;
+          quantity.current.value = shares;
+          setError("");
+          recipient.current.focus();
+        }}
+      />
       {busy ? (
         <p role="status">Checking payment details…</p>
       ) : draft ? (
@@ -251,11 +265,18 @@ export function EmailPayroll({
         >
           <label>
             Recipient email
-            <input name="email" type="email" required maxLength={254} />
+            <input
+              ref={recipient}
+              name="email"
+              type="email"
+              required
+              maxLength={254}
+            />
           </label>
           <label>
             Compute amount
             <input
+              ref={quantity}
               name="shares"
               required
               inputMode="decimal"
