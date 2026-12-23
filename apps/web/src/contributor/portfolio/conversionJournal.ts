@@ -34,6 +34,8 @@ import { checkWallet } from "../../settlement/transactions";
 import {
   checkConversionFork,
   conversionDelivery,
+  conversionStateAt,
+  simulateConversionStep,
   type ConversionReview,
 } from "./localConversion";
 
@@ -130,22 +132,65 @@ export async function submitConversion(
     const { step, state, gas } = review;
     const { block, hash: blockHash } = state;
     await checkWallet(config, provider, holder);
-    const [head, walletBlock, nonce, pending] = await Promise.all([
+    const [head, reviewedNonce, pending] = await Promise.all([
       client.getBlock(),
-      provider.request({
-        method: "eth_getBlockByNumber",
-        params: [numberToHex(block), false],
-      }),
       client.getTransactionCount({ address: holder, blockNumber: block }),
       client.getTransactionCount({ address: holder, blockTag: "pending" }),
     ]);
     requireCheck(
-      head.hash === blockHash &&
-        walletBlock?.hash === blockHash &&
-        pending === nonce,
+      isHash(head.hash) &&
+        head.hash !== zeroHash &&
+        head.number >= block &&
+        pending === reviewedNonce,
       "Local block or wallet nonce changed. Review again.",
     );
-    const entry: Request = { step, block, blockHash, nonce };
+    let activeBlock = block;
+    let activeBlockHash = blockHash;
+    let activeGas = gas;
+    if (head.hash !== blockHash) {
+      const [freshState, currentNonce] = await Promise.all([
+        conversionStateAt(config, holder, head),
+        client.getTransactionCount({
+          address: holder,
+          blockNumber: head.number,
+        }),
+      ]);
+      requireCheck(
+        currentNonce === reviewedNonce &&
+          freshState.allowed === state.allowed &&
+          freshState.granted === state.granted &&
+          freshState.expiry === state.expiry &&
+          step.shares <= freshState.balance,
+        "Balance, approval, or wallet nonce changed. Review again.",
+      );
+      if ("expires" in step && step.expires > 0) {
+        requireCheck(
+          BigInt(step.expires) > freshState.timestamp + 30n,
+          "Approval or swap window is expiring. Review again.",
+        );
+      }
+      activeGas = await simulateConversionStep(holder, freshState, step);
+      activeBlock = head.number;
+      activeBlockHash = head.hash;
+    }
+    const [walletBlock, originBlock] = await Promise.all([
+      provider.request({
+        method: "eth_getBlockByNumber",
+        params: [numberToHex(activeBlock), false],
+      }),
+      client.getBlock({ blockNumber: activeBlock }),
+    ]);
+    requireCheck(
+      walletBlock?.hash === activeBlockHash &&
+        originBlock.hash === activeBlockHash,
+      "Local block or wallet nonce changed. Review again.",
+    );
+    const entry: Request = {
+      step,
+      block: activeBlock,
+      blockHash: activeBlockHash,
+      nonce: reviewedNonce,
+    };
     localStorage.setItem(key, encodeAttempt(entry));
     try {
       const hash = await provider.request({
@@ -154,8 +199,8 @@ export async function submitConversion(
           {
             from: holder,
             ...conversionCall(step),
-            nonce: numberToHex(nonce),
-            gas: numberToHex(gas + gas / 5n),
+            nonce: numberToHex(reviewedNonce),
+            gas: numberToHex(activeGas + activeGas / 5n),
           },
         ],
       });

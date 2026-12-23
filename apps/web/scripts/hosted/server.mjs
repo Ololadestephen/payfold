@@ -65,14 +65,20 @@ export function hostedServer({
       "Content-Security-Policy",
       "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
     );
+    if (production)
+      res.setHeader("Strict-Transport-Security", "max-age=31536000");
     if (req.method === "GET" || req.method === "HEAD") {
       const url = req.url.split("?")[0];
       if (url === "/healthz") {
-        res.end("ok");
+        res.end(req.method === "HEAD" ? undefined : "ok");
         return true;
       }
       if (!production && url === "/pilot.json") {
-        res.end(JSON.stringify({ appId, scope, origin }));
+        res.end(
+          req.method === "HEAD"
+            ? undefined
+            : JSON.stringify({ appId, scope, origin }),
+        );
         return true;
       }
       const file = files.get(url);
@@ -83,6 +89,10 @@ export function hostedServer({
       res.setHeader("Content-Type", types[extname(file)]);
       if (url.startsWith("/assets/"))
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      if (req.method === "HEAD") {
+        res.end();
+        return true;
+      }
       createReadStream(join(root, file))
         .on("error", () => res.destroy())
         .pipe(res);

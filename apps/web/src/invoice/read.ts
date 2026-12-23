@@ -116,7 +116,7 @@ export function useInvoice(
         if (head.hash !== prior) {
           const data = await inspect(config, invoiceId, account, head.number);
           if (stopped) return;
-          if ((await client.getBlock()).hash !== head.hash) {
+          if ((await client.getBlock({ blockNumber: head.number })).hash !== head.hash) {
             prior = undefined;
             if (!stopped) setResult({ key });
             return;

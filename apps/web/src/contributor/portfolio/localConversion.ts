@@ -3,6 +3,7 @@ import {
   decodeFunctionResult,
   erc20Abi,
   type Address,
+  type Hex,
   type TransactionReceipt,
 } from "viem";
 import { minimum } from "../../amounts";
@@ -48,8 +49,12 @@ export async function checkConversionFork(config: Config, block: bigint) {
   ]);
 }
 
-export async function conversionState(config: Config, holder: Address) {
-  const { number: block, hash, timestamp } = await client.getBlock();
+export async function conversionStateAt(
+  config: Config,
+  holder: Address,
+  head: { number: bigint; hash: Hex; timestamp: bigint },
+) {
+  const { number: block, hash, timestamp } = head;
   const [balance, allowed, [granted, expiry]] = await Promise.all([
     client.readContract({
       address: conversionCompute,
@@ -77,6 +82,10 @@ export async function conversionState(config: Config, holder: Address) {
   return { block, hash, timestamp, balance, allowed, granted, expiry };
 }
 
+export async function conversionState(config: Config, holder: Address) {
+  return conversionStateAt(config, holder, await client.getBlock());
+}
+
 export type ConversionState = Awaited<ReturnType<typeof conversionState>>;
 export type ConversionReview = {
   step: ConversionStep;
@@ -85,7 +94,7 @@ export type ConversionReview = {
   gas: bigint;
 };
 
-async function simulateStep(
+export async function simulateConversionStep(
   holder: Address,
   state: ConversionState,
   step: ConversionStep,
@@ -162,7 +171,12 @@ export async function reviewConversion(
       };
     }
   }
-  return { step, state, quote, gas: await simulateStep(holder, state, step) };
+  return {
+    step,
+    state,
+    quote,
+    gas: await simulateConversionStep(holder, state, step),
+  };
 }
 
 export function conversionDelivery(

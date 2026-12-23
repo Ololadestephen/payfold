@@ -92,7 +92,7 @@ export async function submitPurchase(
   account: Account,
   review: PurchaseQuote,
 ) {
-  const { buyer, blockNumber, blockHash, value, floor, deadline } = review;
+  const { buyer, value, floor, deadline } = review;
   requireCheck(
     !account.local && isAddressEqual(account.address, buyer),
     "Connect the browser wallet receiving Compute.",
@@ -105,20 +105,25 @@ export async function submitPurchase(
   const { provider } = account;
   async function send() {
     requireIdleWallet(config, buyer);
-    const gas = await simulatePurchase(config, review);
-    const [nonce, pending, block] = await Promise.all([
-      client.getTransactionCount({ address: buyer, blockNumber }),
+    await checkWallet(config, provider, buyer);
+    const {
+      gas,
+      blockNumber: activeBlock,
+      blockHash: activeHash,
+    } = await simulatePurchase(config, review);
+    const [nonce, pending, block, originBlock] = await Promise.all([
+      client.getTransactionCount({ address: buyer, blockNumber: activeBlock }),
       client.getTransactionCount({ address: buyer, blockTag: "pending" }),
       provider.request({
         method: "eth_getBlockByNumber",
-        params: [numberToHex(blockNumber), false],
+        params: [numberToHex(activeBlock), false],
       }),
-      checkWallet(config, provider, buyer),
+      client.getBlock({ blockNumber: activeBlock }),
     ]);
     requireCheck(
       nonce === pending &&
-        block?.hash === blockHash &&
-        (await client.getBlock()).hash === blockHash,
+        block?.hash === activeHash &&
+        originBlock.hash === activeHash,
       "Wallet or block changed. Refresh the quote.",
     );
     const entry: Pending = {
@@ -126,8 +131,8 @@ export async function submitPurchase(
       floor,
       deadline,
       nonce,
-      blockNumber,
-      blockHash,
+      blockNumber: activeBlock,
+      blockHash: activeHash,
     };
     const call = purchaseCall(entry);
     localStorage.setItem(key, encodeAttempt(entry));

@@ -1,4 +1,4 @@
-import { erc20Abi, zeroAddress, type Address } from "viem";
+import { erc20Abi, isHash, zeroAddress, zeroHash, type Address } from "viem";
 import { amount, minimum } from "../amounts";
 import {
   conversionUsdc,
@@ -98,26 +98,32 @@ export async function quotePurchase(
 export type PurchaseQuote = Awaited<ReturnType<typeof quotePurchase>>;
 
 export async function simulatePurchase(config: Config, review: PurchaseQuote) {
-  const { buyer, blockNumber, blockHash, deadline, value } = review;
-  const request = { ...purchaseCall(review), account: buyer, blockNumber };
+  const { buyer, blockNumber, deadline, value } = review;
+  const head = await client.getBlock();
+  requireCheck(
+    isHash(head.hash) &&
+      head.hash !== zeroHash &&
+      head.number >= blockNumber &&
+      head.timestamp < deadline &&
+      BigInt(Math.floor(Date.now() / millisecondsPerSecond)) + 15n < deadline,
+    "Quote expired or block changed. Refresh the quote.",
+  );
+  const request = {
+    ...purchaseCall(review),
+    account: buyer,
+    blockNumber: head.number,
+  };
   const [estimate, gasPrice, balance] = await Promise.all([
     client.estimateGas(request),
     client.getGasPrice(),
-    client.getBalance({ address: buyer, blockNumber }),
+    client.getBalance({ address: buyer, blockNumber: head.number }),
     client.call(request),
-    checkMarket(config, blockNumber),
+    checkMarket(config, head.number),
   ]);
   const gas = estimate + estimate / 5n;
   requireCheck(
     gas <= maxGas && balance >= value + gas * gasPrice,
     "Check the HYPE balance and leave room for gas.",
   );
-  const head = await client.getBlock();
-  requireCheck(
-    head.hash === blockHash &&
-      head.timestamp < deadline &&
-      BigInt(Math.floor(Date.now() / millisecondsPerSecond)) + 15n < deadline,
-    "Quote expired or block changed. Refresh the quote.",
-  );
-  return gas;
+  return { gas, blockNumber: head.number, blockHash: head.hash };
 }

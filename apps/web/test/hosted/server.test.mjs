@@ -111,8 +111,16 @@ it("serves the release shell and authenticated team API without pilot or local d
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = "http://127.0.0.1:" + server.address().port;
-  for (const file of ["/", "/fold-art.svg", "/react-bits-license.txt"])
-    expect((await fetch(base + file)).status).toBe(200);
+  for (const file of ["/", "/fold-art.svg", "/react-bits-license.txt"]) {
+    const res = await fetch(base + file);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("strict-transport-security")).toBe(
+      "max-age=31536000",
+    );
+  }
+  const headRes = await fetch(base + "/", { method: "HEAD" });
+  expect(headRes.status).toBe(200);
+  expect(await headRes.text()).toBe("");
   for (const file of [
     "/private.db",
     "/local.json",

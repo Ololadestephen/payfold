@@ -56,13 +56,14 @@ it("ignores a response from the previously viewed invoice", async () => {
   expect(result.current?.data?.invoice.status).toBe(0);
 });
 
-it("withholds a snapshot when the chain changes while reads are pending", async () => {
+it("withholds a snapshot when the inspected block reorgs while reads are pending", async () => {
   rpc.getBlock.mockResolvedValueOnce(head).mockResolvedValueOnce({
     ...head,
     hash: config.codeHash,
   });
   const { result } = renderHook(() => useInvoice(config, 1n, undefined, 0));
   await waitFor(() => expect(rpc.getBlock).toHaveBeenCalledTimes(2));
+  expect(rpc.getBlock).toHaveBeenNthCalledWith(2, { blockNumber: head.number });
   expect(result.current?.data).toBeUndefined();
 });
 
