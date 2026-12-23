@@ -73,9 +73,15 @@ export function InvoiceRow({
           <a
             className="textLink"
             href={invoiceLink(config, id)}
-            aria-label={`Review invoice ${id}`}
+            aria-label={
+              row?.status === "Verified payment"
+                ? `View receipt for invoice ${id}`
+                : `Review invoice ${id}`
+            }
           >
-            Review invoice
+            {row?.status === "Verified payment"
+              ? "View receipt"
+              : "Review invoice"}
           </a>
         )}
         <button

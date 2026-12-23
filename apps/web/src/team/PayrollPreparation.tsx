@@ -63,7 +63,8 @@ export function PayrollPreparation({
       <h2>Payroll preparation</h2>
       <p>
         Assigned invoices come first, with the earliest expiry first in each
-        group. Open each invoice to review and sign separately.
+        group. Review each invoice here or select eligible invoices above to pay
+        together.
       </p>
       {unassigned.length > 0 && (
         <label className="includeUnassigned">

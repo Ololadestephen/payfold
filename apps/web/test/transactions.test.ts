@@ -461,3 +461,128 @@ describe("recovery", () => {
     expect(readAttempt(config, connected)).toBeUndefined();
   });
 });
+
+describe("atomic invoice batches", () => {
+  function action(): Extract<Action, { kind: "batch" }> {
+    return {
+      kind: "batch",
+      allowed: allowance,
+      total: 200n,
+      items: [10n, 11n].map((id) => ({
+        id,
+        recipient: config.recipient,
+        terms,
+      })),
+    };
+  }
+  beforeEach(() => {
+    rpc.readContract.mockImplementation(({ functionName }) =>
+      functionName === "allowance" ? allowance : 200n,
+    );
+  });
+  it("only approves the exact checked aggregate and journals it before sending", async () => {
+    const batch = action();
+    send.mockImplementation(() => {
+      expect(readAttempt(config, connected)?.action).toEqual(batch);
+      return hash;
+    });
+    const attempt = await write(batch);
+    expect(attempt.call.to).toEqual(chain.compute);
+    expect(
+      decodeFunctionData({ abi: erc20Abi, data: attempt.call.data }),
+    ).toEqual({ functionName: "approve", args: [config.address, 200n] });
+    expect(send).toHaveBeenCalledOnce();
+  });
+  it("requires clearing an unexpected allowance before approving", async () => {
+    allowance = 555n;
+    const attempt = await write(action());
+    expect(
+      decodeFunctionData({ abi: erc20Abi, data: attempt.call.data }),
+    ).toEqual({ functionName: "approve", args: [config.address, 0n] });
+    expect(readAttempt(config, connected)).toEqual(attempt);
+  });
+  it("rejects duplicates, excessive totals and the wrong wallet", async () => {
+    const batch = action();
+    await expect(write({ ...batch, total: 201n })).rejects.toThrow();
+    await expect(
+      write({ ...batch, items: [batch.items[0], batch.items[0]] }),
+    ).rejects.toThrow();
+    await expect(
+      write({ ...batch, items: batch.items.slice().reverse() }),
+    ).rejects.toThrow();
+    connected = config.recipient;
+    await expect(write(batch)).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("binds the review to every invoice, allowance and minimum before the prompt", async () => {
+    allowance = 200n;
+    const batch = action();
+    expect(await simulate(config, connected, batch)).toBe(170000n);
+    chain.readInvoice
+      .mockResolvedValueOnce(invoice)
+      .mockResolvedValueOnce({ ...invoice, status: 3 });
+    await expect(write(batch)).rejects.toThrow(/no longer open/);
+    chain.readInvoice.mockResolvedValueOnce({
+      ...invoice,
+      recipient: config.address,
+    });
+    await expect(write(batch)).rejects.toThrow(/details changed/);
+    chain.readInvoice.mockResolvedValueOnce({
+      ...invoice,
+      terms: { ...terms, shares: 1n },
+    });
+    await expect(write(batch)).rejects.toThrow(/details changed/);
+    chain.preview
+      .mockResolvedValueOnce([100n, 51n])
+      .mockResolvedValueOnce([100n, 50n]);
+    await expect(write(batch)).rejects.toThrow(/minimum/);
+    allowance = 201n;
+    await expect(write(batch)).rejects.toThrow(/approval changed/);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("submits one batch, keeps it locked until all receipts match and never retries it", async () => {
+    allowance = 200n;
+    const attempt = await write(action());
+    expect(decodeFunctionData({ abi, data: attempt.call.data })).toEqual({
+      functionName: "payBatch",
+      args: [[10n, 11n], 200n],
+    });
+    expect(attempt.call.to).toBe(config.address);
+    rpc.getTransactionReceipt.mockResolvedValue({
+      blockNumber: 4n,
+      blockHash: hash,
+      transactionHash: hash,
+      transactionIndex: 0,
+      status: "success",
+    });
+    rpc.getTransaction.mockResolvedValue({
+      hash,
+      blockHash: hash,
+      from: connected,
+      to: config.address,
+      input: attempt.call.data,
+      value: 0n,
+    });
+    rpc.getBlock.mockResolvedValue({ hash, transactions: [hash] });
+    chain.readInvoice.mockResolvedValue({
+      ...invoice,
+      paidBy: connected,
+      status: 1,
+    });
+    const event = { hash, logIndex: 0, blockHash: hash };
+    chain.verifyReceipt
+      .mockResolvedValueOnce(event)
+      .mockResolvedValueOnce({ ...event, logIndex: 1, hash: head.hash });
+    expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
+    await expect(write(action())).rejects.toThrow(/earlier/);
+    chain.verifyReceipt
+      .mockResolvedValueOnce(event)
+      .mockResolvedValueOnce({ ...event, logIndex: 1 });
+    expect(await reconcile(config, attempt)).toEqual({
+      status: "batch-confirmed",
+      hash,
+    });
+    expect(readAttempt(config, connected)).toBeUndefined();
+    expect(send).toHaveBeenCalledOnce();
+  });
+});

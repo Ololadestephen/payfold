@@ -175,3 +175,14 @@
   text-align: right;
   font-weight: 600;
 }
+
+.batchDetails {
+  overflow-wrap: anywhere;
+}
+.batchDetails section {
+  border-block-start: 1px solid var(--line);
+  padding-block: var(--s3);
+}
+.batchDetails p {
+  margin-block: var(--s2);
+}

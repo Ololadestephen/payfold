@@ -1,3 +1,4 @@
+import { batchStep } from "./batch";
 import { useTransactionNotice } from "../TransactionNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
@@ -46,9 +47,27 @@ function notifyInvoice(
   notify: ReturnType<typeof useTransactionNotice>,
 ) {
   const { outcome, attempt } = result;
+  if (attempt.action.kind === "batch") {
+    if (outcome.status === "batch-confirmed") {
+      const messages = {
+        pay: attempt.action.items.length + " invoices paid and verified.",
+        approve: "Compute approved. Review the batch to pay.",
+        revoke: "Previous approval cleared. Review the batch again.",
+      };
+      notify(messages[batchStep(attempt.action)], "success", outcome.hash);
+    } else if (outcome.status === "reverted")
+      notify(
+        "The batch transaction reverted. Check your allowance before continuing.",
+        "attention",
+        attempt.hash,
+      );
+    else if (outcome.status === "allowance-observed")
+      notify("Allowance updated. Review your batch again.");
+    return;
+  }
   if (outcome.status === "confirmed") {
     const number = "#" + outcome.invoiceId;
-    const messages: Record<Action["kind"], string> = {
+    const messages: Record<Exclude<Action["kind"], "batch">, string> = {
       create: "Invoice " + number + " is ready to share.",
       replace: "Your replacement invoice " + number + " is ready.",
       approve: "Compute approved. Review the invoice before paying.",
@@ -130,7 +149,8 @@ export function useTransactions(config: Config, account?: Address) {
       );
     } catch (error) {
       setNotice(undefined);
-      setMessage(explain(error));
+      if (action.kind === "batch") notify(explain(error), "attention");
+      else setMessage(explain(error));
       refresh();
     } finally {
       lock.current = false;

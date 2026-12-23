@@ -1,3 +1,4 @@
+import { batchCall } from "./batch";
 import {
   isAddress,
   isAddressEqual,
@@ -97,6 +98,15 @@ function validCall(config: Config, attempt: Attempt) {
     typeof call.data !== "string"
   )
     return false;
+  if (action.kind === "batch") {
+    const expected = batchCall(config, attempt.account, action);
+    return (
+      !("terms" in action) &&
+      !("id" in action) &&
+      isAddressEqual(call.to, expected.to) &&
+      call.data === expected.data
+    );
+  }
   if (action.kind !== "create" && !positive(action.id)) return false;
   switch (action.kind) {
     case "approve":

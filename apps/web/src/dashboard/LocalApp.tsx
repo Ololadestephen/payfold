@@ -200,7 +200,7 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
             manage={connect}
           />
         ) : view ? (
-          <WalletContext.Provider value={{ account, setAccount }}>
+          <WalletContext.Provider value={{ account, setAccount, session }}>
             <Dashboard
               hash={hash}
               view={view}

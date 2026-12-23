@@ -1,3 +1,4 @@
+import { prepareBatch, batchStep, batchAllowance, verifyBatch } from "./batch";
 import {
   decodeFunctionResult,
   encodeFunctionData,
@@ -47,6 +48,7 @@ import {
 export type { Action, Attempt, Terms } from "./actions";
 
 export type Outcome =
+  | { status: "batch-confirmed"; hash: Hex }
   | { status: "checking" | "reverted" | "allowance-observed" }
   | { status: "confirmed"; invoiceId: bigint };
 
@@ -124,7 +126,9 @@ async function prepare(config: Config, account: Address, action: Action) {
     throw Error("Invalid local block. Check conditions again.");
   await checkChain(config, blockNumber);
   let call: Call;
-  if ("terms" in action) {
+  if (action.kind === "batch") {
+    call = await prepareBatch(config, account, action, blockNumber);
+  } else if ("terms" in action) {
     call = issueCall(config, action);
   } else if (action.kind === "cancel") {
     call = invoiceCall(config, "cancel", action.id);
@@ -136,7 +140,8 @@ async function prepare(config: Config, account: Address, action: Action) {
   const request = { ...call, account, blockNumber };
   const { data } = await client.call(request);
   if (
-    action.kind === "approve" &&
+    (action.kind === "approve" ||
+      (action.kind === "batch" && batchStep(action) !== "pay")) &&
     (!data ||
       !decodeFunctionResult({ abi: erc20Abi, functionName: "approve", data }))
   ) {
@@ -335,6 +340,32 @@ async function resolveAttempt(
       blockNumber,
     );
 
+  if (action.kind === "batch") {
+    const step = batchStep(action);
+    if (step === "pay") {
+      const verified = await verifyBatch(
+        config,
+        account,
+        action,
+        blockNumber,
+        hash,
+      );
+      if (
+        !hash &&
+        (await receiptStatus({ ...attempt, hash: verified })) !== "success"
+      )
+        return { status: "checking" };
+      return { status: "batch-confirmed", hash: verified };
+    }
+    if (hash) return { status: "batch-confirmed", hash };
+    const observed = await batchAllowance(config, account, blockNumber);
+    return {
+      status:
+        observed === (step === "approve" ? action.total : 0n)
+          ? "allowance-observed"
+          : "checking",
+    };
+  }
   const invoiceId = action.id;
   const invoice = await readInvoice(config, invoiceId, blockNumber);
   switch (action.kind) {

@@ -1,3 +1,5 @@
+import { BatchPayments } from "./BatchPayments";
+import { usePortfolioWallet } from "../contributor/portfolio/WalletContext";
 import { TransferForm } from "../payroll/TransferForm";
 import { TeamDirectory } from "./directory/TeamDirectory";
 import { useEffect, useState, type FormEvent } from "react";
@@ -40,7 +42,9 @@ function ReviewList({ config }: { config: Config }) {
   const [list, setList] = useState(() => savedList(config));
   const [value, setValue] = useState("");
   const [message, setMessage] = useState("");
-  const [revision, setRevision] = useState(0);
+  const { account, session } = usePortfolioWallet();
+  const [refreshCount, setRevision] = useState(0);
+  const revision = refreshCount + (session?.revision ?? 0);
   const { ids, note } = list;
   const [result, setResult] = useState<{
     ids: bigint[];
@@ -187,6 +191,15 @@ function ReviewList({ config }: { config: Config }) {
               snapshot={result.snapshot}
               labels={contributors.labels}
               save={contributors.save}
+            />
+          )}
+          {!SANDBOX && account && session && ids.length >= 2 && (
+            <BatchPayments
+              key={account.address + ":" + ids.join(",")}
+              config={config}
+              account={account}
+              session={session}
+              snapshot={current ? result?.snapshot : undefined}
             />
           )}
           <TreasuryFunding

@@ -20,6 +20,7 @@ export type Terms = ContractFunctionArgs<
   "createInvoice"
 >[0];
 export type Action =
+  | import("./batch").BatchAction
   | { kind: "create"; terms: Terms }
   | { kind: "replace"; id: bigint; terms: Terms }
   | { kind: "cancel" | "approve" | "pay"; id: bigint };
