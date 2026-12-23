@@ -319,22 +319,16 @@ export function Workspaces({
   account?: Account;
   config: Config;
 }) {
-  const [expanded, setExpanded] = useState(false);
   return (
-    <details
-      className="directory teamTotals funding"
-      onToggle={(e) => setExpanded(e.currentTarget.open)}
-    >
-      <summary>My teams</summary>
-      {expanded &&
-        (account?.team ? (
-          <TeamPicker
-            key={config.deploymentBlockHash + account.address}
-            {...{ account, config }}
-          />
-        ) : (
-          <p>Sign in with email or Google to create or manage teams.</p>
-        ))}
-    </details>
+    <div className="directory teamTotals funding">
+      {account?.team ? (
+        <TeamPicker
+          key={config.deploymentBlockHash + account.address}
+          {...{ account, config }}
+        />
+      ) : (
+        <p>Sign in with email or Google to create or manage teams.</p>
+      )}
+    </div>
   );
 }

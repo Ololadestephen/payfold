@@ -86,7 +86,7 @@ try {
   const owner = await pageFor(false),
     member = await pageFor(true);
   await owner.goto(origin);
-  await click(owner, "My teams");
+  await click(owner, "Members");
   await owner.getByLabel("Team name", { exact: true }).fill("Acme");
   await click(owner, "Create team");
   await owner.getByLabel("Member email").fill("member@example.test");
@@ -99,7 +99,7 @@ try {
   await width(member);
   await click(member, "Join team");
   await click(member, "Go to Team");
-  await click(member, "My teams");
+  await click(member, "Members");
   await member.getByText("Leave team", { exact: true }).waitFor();
   await width(member);
   assert.equal(await member.getByText("Member email").count(), 0);

@@ -233,3 +233,26 @@
 .batchDetails p {
   margin-block: var(--s2);
 }
+.teamSections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  margin-block: var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+.teamSections button {
+  min-height: 44px;
+  font-size: var(--copy);
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.teamSections button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.teamTotals .invoiceTotal {
+  margin-top: 0;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-variant-numeric: tabular-nums;
+}

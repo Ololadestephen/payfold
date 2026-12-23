@@ -113,9 +113,11 @@ export function ReviewTotals({
   );
   return (
     <section className="teamTotals" aria-label="Invoice totals">
+      <h2 className="invoiceTotal">
+        {display(outstanding)} Compute outstanding
+      </h2>
       <UsdEstimate shares={outstanding} />
       <p role="status">
-        <strong>{display(outstanding)} Compute</strong> outstanding across{" "}
         {openCount} open {openCount === 1 ? "invoice" : "invoices"}. Checked at
         block {snapshot.block.toLocaleString("en-US")}.
         {incomplete && " Total incomplete. Some invoices are unavailable."}

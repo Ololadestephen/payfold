@@ -1,5 +1,5 @@
 import { Workspaces } from "./Workspaces";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { Account } from "../../account";
 import { usePortfolioWallet } from "../../contributor/portfolio/WalletContext";
 import { SANDBOX, type Config } from "../../network/local";
@@ -240,63 +240,92 @@ function DirectoryPanel({
     </>
   );
 }
-export function TeamDirectory({ config }: { config: Config }) {
+const sections = ["Members", "Payroll", "Invitations"] as const;
+type Section = (typeof sections)[number];
+
+export function TeamDirectory({
+  config,
+  wallet,
+  children,
+}: {
+  config: Config;
+  wallet?: ReactNode;
+  children?: ReactNode;
+}) {
   const { account } = usePortfolioWallet();
-  const [panel, setPanel] = useState<"closed" | "invite" | "pay">("closed");
-  const direct = panel === "pay";
-  const expanded = panel !== "closed";
-  if (SANDBOX) return null;
-  const invitations = (
-    <button
-      key="invite"
-      type="button"
-      className="teamToggle"
-      aria-expanded={panel === "invite"}
-      aria-controls="team-directory"
-      onClick={() => setPanel(panel === "invite" ? "closed" : "invite")}
-    >
-      Employees &amp; invitations
-    </button>
-  );
+  const [section, setSection] = useState<Section>("Payroll");
+  const [visited, setVisited] = useState<Partial<Record<Section, boolean>>>({});
+  const [byEmail, setByEmail] = useState(false);
+  if (SANDBOX) return <>{children}</>;
+  const scope = config.deploymentBlockHash + account?.address;
+  function directory(direct: boolean) {
+    return account?.team ? (
+      <DirectoryPanel key={scope} {...{ config, account, direct }} />
+    ) : (
+      <p>
+        {direct
+          ? "Sign in with email or Google to pay by email."
+          : "Sign in with email or Google to manage invitations."}
+      </p>
+    );
+  }
   return (
     <>
-      {(config.fixedTerm || config.lendingOracle) && (
+      <div className="teamSections" role="group" aria-label="Team sections">
+        {sections.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={section === name}
+            onClick={() => {
+              setSection(name);
+              setVisited({ ...visited, [name]: true });
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div hidden={section !== "Members"}>
         <button
           type="button"
-          className="teamToggle"
-          aria-expanded={direct}
-          aria-controls="team-directory"
-          onClick={() => setPanel(direct ? "closed" : "pay")}
+          className="primary"
+          onClick={() => setSection("Payroll")}
         >
-          Pay by email
+          Pay team
         </button>
-      )}
-      {!direct && invitations}
-      <div
-        id="team-directory"
-        className="directory teamTotals funding"
-        hidden={!expanded}
-      >
-        {expanded &&
-          (account?.team ? (
-            <DirectoryPanel
-              key={[config.deploymentBlockHash, account.address].join(":")}
-              {...{ config, account, direct }}
-            />
-          ) : (
-            <p>
-              {direct
-                ? "Sign in with email or Google to pay by email."
-                : "Sign in with email or Google to manage invitations."}
-            </p>
-          ))}
+        {visited.Members && <Workspaces config={config} account={account} />}
       </div>
-      {direct && invitations}
-      <Workspaces
-        key={config.deploymentBlockHash + account?.address}
-        config={config}
-        account={account}
-      />
+      <div hidden={section !== "Payroll"}>
+        {(config.fixedTerm || config.lendingOracle) && (
+          <div className="teamTools">
+            <button
+              type="button"
+              className="teamToggle"
+              aria-expanded={byEmail}
+              aria-controls="team-directory"
+              onClick={() => setByEmail(!byEmail)}
+            >
+              Pay by email
+            </button>
+            <div
+              id="team-directory"
+              className="directory teamTotals funding"
+              hidden={!byEmail}
+            >
+              {byEmail && directory(true)}
+            </div>
+            {wallet}
+          </div>
+        )}
+        {children}
+      </div>
+      <div
+        hidden={section !== "Invitations"}
+        className="directory teamTotals funding"
+      >
+        {visited.Invitations && directory(false)}
+      </div>
     </>
   );
 }

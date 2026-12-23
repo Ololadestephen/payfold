@@ -116,7 +116,6 @@ it("limits an admin to member management and sends the selected team and member 
       config={{ ...config, lendingOracle: config.address }}
     />,
   );
-  fireEvent.click(screen.getByText("My teams"));
   await screen.findByText("Invite a member");
   for (const ownerAction of [
     "Make admin",
@@ -144,7 +143,6 @@ it("clears the previous directory immediately when switching wallets", async () 
     .mockResolvedValueOnce(Response.json({ teams: [] }));
   vi.stubGlobal("fetch", fetch);
   const view = render(<Workspaces account={admin} config={config} />);
-  fireEvent.click(screen.getByText("My teams"));
   await screen.findByText(/worker@example.test/);
   view.rerender(<Workspaces config={config} account={owner} />);
   expect(screen.queryByText(/worker@example.test/)).toBeNull();
@@ -176,7 +174,6 @@ it("lets an owner email an existing pending invitation and shows a rejected deli
     .mockResolvedValueOnce(Response.json({ ...data, mail: "Rejected", link }));
   vi.stubGlobal("fetch", request);
   render(<Workspaces account={owner} config={config} />);
-  fireEvent.click(screen.getByText("My teams"));
   fireEvent.click(await screen.findByText("Confirm and send"));
   expect((await screen.findByRole("status")).textContent).toMatch(/rejected/);
   expect(screen.getByDisplayValue(link)).toBeTruthy();

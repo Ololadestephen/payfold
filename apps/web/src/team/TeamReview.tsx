@@ -227,12 +227,13 @@ function ReviewList({ config }: { config: Config }) {
   );
 }
 
-export function TeamReview() {
-  const [config, setConfig] = useState<Config>();
+export function TeamReview({ config: supplied }: { config?: Config } = {}) {
+  const [loaded, setConfig] = useState<Config>();
+  const config = supplied ?? loaded;
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    void loadConfig().then(setConfig, () => setFailed(true));
-  }, []);
+    if (!supplied) void loadConfig().then(setConfig, () => setFailed(true));
+  }, [supplied]);
   return (
     <article className="reading team">
       <h1>
@@ -240,9 +241,11 @@ export function TeamReview() {
       </h1>
 
       {config ? (
-        <>
-          <div className="teamTools">
-            {!SANDBOX && (config.fixedTerm || config.lendingOracle) && (
+        <TeamDirectory
+          config={config}
+          wallet={
+            !SANDBOX &&
+            (config.fixedTerm || config.lendingOracle) && (
               <details className="paymentOptions">
                 <summary>Pay a wallet</summary>
                 <p>
@@ -251,11 +254,11 @@ export function TeamReview() {
                 </p>
                 <TransferForm currency="Compute" config={config} />
               </details>
-            )}
-            <TeamDirectory config={config} />
-          </div>
+            )
+          }
+        >
           <ReviewList config={config} />
-        </>
+        </TeamDirectory>
       ) : failed ? (
         <p role="alert">Network details unavailable. Refresh to retry.</p>
       ) : (

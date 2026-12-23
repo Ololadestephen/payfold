@@ -126,7 +126,7 @@ it("scrubs the link, reviews without consuming, and passes only public terms to 
 });
 const pending = { ...row, id: "n", state: "Pending", mail: "Submitted" };
 async function submit(live: boolean) {
-  fireEvent.click(screen.getByText("Employees & invitations"));
+  fireEvent.click(screen.getByText("Invitations"));
   const button = await screen.findByText(
     live ? "Sign and send invitation" : "Sign and create preview",
   );
@@ -310,17 +310,19 @@ it("opens the selected team action and lets the sender close it", async () => {
   setup({ list }, true);
   const email = screen.getByRole("button", { name: "Pay by email" });
   const invite = screen.getByRole("button", {
-    name: "Employees & invitations",
+    name: "Invitations",
   });
   fireEvent.click(email);
   await screen.findByLabelText("Recipient email");
   expect(email.getAttribute("aria-expanded")).toBe("true");
   fireEvent.click(invite);
+  expect(screen.queryByRole("button", { name: "Pay by email" })).toBeNull();
+  expect(invite.getAttribute("aria-pressed")).toBe("true");
+  expect(await screen.findByLabelText("Employee name")).toBeTruthy();
+  fireEvent.click(screen.getByText("Payroll"));
+  expect(email.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(email);
   expect(email.getAttribute("aria-expanded")).toBe("false");
-  expect(invite.getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getByLabelText("Employee name")).toBeTruthy();
-  fireEvent.click(invite);
-  expect(screen.queryByLabelText("Employee name")).toBeNull();
 });
 
 it.each([true, false])(
@@ -443,7 +445,7 @@ it("creates and switches local teams without leaking one-time links", async () =
     workspaceCreate: { teams, id: "alpha" },
     workspaceInvite: { link, teams, id: "alpha" },
   });
-  fireEvent.click(screen.getByText("My teams"));
+  fireEvent.click(screen.getByText("Members"));
   const button = await screen.findByText("Create team");
   await waitFor(() => expect(button.matches(":disabled")).toBe(false));
   fireEvent.change(screen.getByLabelText("Team name"), {
@@ -474,7 +476,7 @@ it("keeps treasury actions and member data out of a member session", async () =>
       ],
     },
   });
-  fireEvent.click(screen.getByText("My teams"));
+  fireEvent.click(screen.getByText("Members"));
   expect(await screen.findByText("Leave team")).toBeTruthy();
   expect(screen.queryByText("Invite a member")).toBeNull();
   expect(screen.queryByText("Rename team")).toBeNull();
