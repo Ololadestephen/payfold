@@ -25,6 +25,7 @@ const rpc = vi.hoisted(() => ({
   estimateGas: vi.fn(),
   getBlock: vi.fn(),
   getTransaction: vi.fn(),
+  getTransactionCount: vi.fn(),
   getTransactionReceipt: vi.fn(),
   readContract: vi.fn(),
 }));
@@ -114,6 +115,7 @@ beforeEach(() => {
   chain.verifyReceipt.mockResolvedValue({ hash });
   rpc.getBlockNumber.mockResolvedValue(3n);
   rpc.getBlock.mockResolvedValue(head);
+  rpc.getTransactionCount.mockResolvedValue(7);
   rpc.estimateGas.mockResolvedValue(170000n);
   rpc.readContract.mockImplementation(
     ({ functionName }) =>
@@ -233,19 +235,118 @@ describe("preflight and exact calls", () => {
     expect(readAttempt(config, connected)).toBeUndefined();
   });
 
+  it("revalidates and succeeds after harmless block advancement during preflight", async () => {
+    allowance = 100n;
+    const advanced = { number: 7n, hash: numberToHex(7, { size: 32 }) };
+    rpc.getBlock.mockImplementation(async (ref?: { blockNumber?: bigint }) => {
+      if (ref?.blockNumber === head.number) return head;
+      if (ref?.blockNumber === advanced.number) return advanced;
+      return rpc.getBlock.mock.calls.length === 1 ? head : advanced;
+    });
+    rpc.estimateGas
+      .mockResolvedValueOnce(170000n)
+      .mockResolvedValueOnce(180000n);
+
+    const attempt = await write(pay);
+    expect(rpc.call).toHaveBeenCalledTimes(2);
+    expect(rpc.call).toHaveBeenLastCalledWith({
+      blockNumber: advanced.number,
+      account: config.payer,
+      ...attempt.call,
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toMatchObject({
+      nonce: numberToHex(7),
+      gas: numberToHex(216000n),
+    });
+  });
+
   it.each([
-    ["new block", { number: 4n, hash: numberToHex(4, { size: 32 }) }],
-    ["replacement at the same height", { ...head, hash }],
-  ])(
-    "stops before prompting when the head changes to a %s",
-    async (_, current) => {
-      rpc.getBlock.mockResolvedValueOnce(head).mockResolvedValueOnce(current);
-      await expect(write(approve)).rejects.toThrow(/Chain head changed/);
-      expect(rpc.call).toHaveBeenCalledOnce();
-      expect(send).not.toHaveBeenCalled();
-      expect(readAttempt(config, connected)).toBeUndefined();
-    },
-  );
+    [
+      "replacement at the same height",
+      async (ref?: { blockNumber?: bigint }) => {
+        if (ref?.blockNumber === head.number) return { ...head, hash };
+        return rpc.getBlock.mock.calls.length === 1 ? head : { ...head, hash };
+      },
+    ],
+    [
+      "backwards block height",
+      async (ref?: { blockNumber?: bigint }) => {
+        if (ref?.blockNumber === head.number) return head;
+        return rpc.getBlock.mock.calls.length === 1
+          ? head
+          : { number: 2n, hash: numberToHex(2, { size: 32 }) };
+      },
+    ],
+    [
+      "reorg of the revalidated block",
+      async (ref?: { blockNumber?: bigint }) => {
+        const advanced = { number: 7n, hash: numberToHex(7, { size: 32 }) };
+        if (ref?.blockNumber === head.number) return head;
+        if (ref?.blockNumber === advanced.number) return { ...advanced, hash };
+        return rpc.getBlock.mock.calls.length === 1 ? head : advanced;
+      },
+    ],
+  ])("stops before prompting on a %s", async (_, blockImpl) => {
+    rpc.getBlock.mockImplementation(blockImpl);
+    await expect(write(approve)).rejects.toThrow(/Chain head changed/);
+    expect(send).not.toHaveBeenCalled();
+    expect(readAttempt(config, connected)).toBeUndefined();
+  });
+
+  it("stops before prompting when nonce, allowance, status or minimums change on an advanced block", async () => {
+    allowance = 100n;
+    const advanced = { number: 7n, hash: numberToHex(7, { size: 32 }) };
+    const advanceBlocks = () => {
+      let latestReads = 0;
+      rpc.getBlock.mockImplementation(async (ref?: { blockNumber?: bigint }) => {
+        if (ref?.blockNumber === head.number) return head;
+        if (ref?.blockNumber === advanced.number) return advanced;
+        return latestReads++ === 0 ? head : advanced;
+      });
+    };
+
+    // Pending nonce mismatch
+    advanceBlocks();
+    rpc.getTransactionCount.mockImplementation(async (args) =>
+      "blockTag" in args && args.blockTag === "pending" ? 8 : 7,
+    );
+    await expect(write(pay)).rejects.toThrow(/pending transaction/);
+
+    // Confirmed nonce changed on the advanced block
+    advanceBlocks();
+    rpc.getTransactionCount.mockImplementation(async (args) =>
+      "blockNumber" in args && args.blockNumber === advanced.number ? 8 : 7,
+    );
+    await expect(write(pay)).rejects.toThrow(/pending transaction/);
+    rpc.getTransactionCount.mockResolvedValue(7);
+
+    // Reviewed minimum breached on the advanced block
+    advanceBlocks();
+    chain.preview
+      .mockResolvedValueOnce([101n, 51n])
+      .mockResolvedValueOnce([101n, 50n]);
+    await expect(write(pay)).rejects.toThrow(/minimum/);
+
+    // Invoice canceled on the advanced block
+    advanceBlocks();
+    chain.readInvoice
+      .mockResolvedValueOnce(invoice)
+      .mockResolvedValueOnce({ ...invoice, status: 2 });
+    await expect(write(pay)).rejects.toThrow(/no longer open/);
+
+    // Exact approval shifted between initial prepare and advanced block
+    advanceBlocks();
+    rpc.readContract.mockImplementation(({ functionName, blockNumber }) => {
+      if (functionName === "allowance")
+        return blockNumber === advanced.number ? 150n : 100n;
+      return 100n;
+    });
+    await expect(write(pay)).rejects.toThrow(/conditions changed/);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(readAttempt(config, connected)).toBeUndefined();
+  });
 
   it("skips a redemption estimate in shares mode and sends only pay(id)", async () => {
     allowance = 100n;
@@ -584,5 +685,105 @@ describe("atomic invoice batches", () => {
     });
     expect(readAttempt(config, connected)).toBeUndefined();
     expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("revalidates batch settlement across harmless block advancement and preserves gifts, minimums and exact approval", async () => {
+    allowance = 200n;
+    const advanced = { number: 8n, hash: numberToHex(8, { size: 32 }) };
+    const batchWithGas: Extract<Action, { kind: "batch" }> = {
+      ...action(),
+      items: [
+        { id: 10n, recipient: config.recipient, terms, nativeGift: 5n },
+        { id: 11n, recipient: config.recipient, terms, nativeGift: 0n },
+      ],
+    };
+    let latestReads = 0;
+    rpc.getBlock.mockImplementation(async (ref?: { blockNumber?: bigint }) => {
+      if (ref?.blockNumber === head.number) return head;
+      if (ref?.blockNumber === advanced.number) return advanced;
+      return latestReads++ === 0 ? head : advanced;
+    });
+    rpc.estimateGas
+      .mockResolvedValueOnce(250000n)
+      .mockResolvedValueOnce(260000n);
+
+    const attempt = await write(batchWithGas);
+    expect(decodeFunctionData({ abi, data: attempt.call.data })).toEqual({
+      functionName: "payBatchWithGas",
+      args: [[10n, 11n], 200n, [5n, 0n]],
+    });
+    expect(attempt.call.value).toBe(5n);
+    expect(rpc.call).toHaveBeenCalledTimes(2);
+    expect(rpc.call).toHaveBeenLastCalledWith({
+      blockNumber: advanced.number,
+      account: config.payer,
+      ...attempt.call,
+    });
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0]).toMatchObject({
+      value: numberToHex(5n),
+      nonce: numberToHex(7),
+      gas: numberToHex(312000n),
+    });
+  });
+
+  it("rejects batch settlement on an advanced block if an invoice, minimum, exact approval, nonce or canonical hash changes", async () => {
+    allowance = 200n;
+    const advanced = { number: 8n, hash: numberToHex(8, { size: 32 }) };
+    const advanceBlocks = () => {
+      let latestReads = 0;
+      rpc.getBlock.mockImplementation(async (ref?: { blockNumber?: bigint }) => {
+        if (ref?.blockNumber === head.number) return head;
+        if (ref?.blockNumber === advanced.number) return advanced;
+        return latestReads++ === 0 ? head : advanced;
+      });
+    };
+
+    // One batch invoice drops below reviewed minimum at block 8
+    advanceBlocks();
+    chain.preview.mockImplementation(async (_shares, blockNumber) =>
+      blockNumber === advanced.number ? [101n, 50n] : [101n, 51n],
+    );
+    await expect(write(action())).rejects.toThrow(/below its minimum/);
+    chain.preview.mockResolvedValue([101n, 51n]);
+
+    // One batch invoice closes at block 8
+    advanceBlocks();
+    chain.readInvoice.mockImplementation(async (_cfg, id, blockNumber) =>
+      blockNumber === advanced.number && id === 11n
+        ? { ...invoice, status: 2 }
+        : invoice,
+    );
+    await expect(write(action())).rejects.toThrow(/no longer open/);
+    chain.readInvoice.mockResolvedValue(invoice);
+
+    // Exact aggregate approval changes at block 8
+    advanceBlocks();
+    rpc.readContract.mockImplementation(({ functionName, blockNumber }) => {
+      if (functionName === "allowance")
+        return blockNumber === advanced.number ? 199n : 200n;
+      return 200n;
+    });
+    await expect(write(action())).rejects.toThrow(/approval changed/);
+    rpc.readContract.mockImplementation(({ functionName }) =>
+      functionName === "allowance" ? allowance : 200n,
+    );
+
+    // Pending nonce changed during batch prepare
+    advanceBlocks();
+    rpc.getTransactionCount.mockImplementation(async (args) =>
+      "blockTag" in args && args.blockTag === "pending" ? 8 : 7,
+    );
+    await expect(write(action())).rejects.toThrow(/pending transaction/);
+    rpc.getTransactionCount.mockResolvedValue(7);
+
+    // Reorg at simulated block 3
+    rpc.getBlock.mockImplementation(async (ref?: { blockNumber?: bigint }) =>
+      ref?.blockNumber === head.number ? { ...head, hash } : head,
+    );
+    await expect(write(action())).rejects.toThrow(/Chain head changed/);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(readAttempt(config, connected)).toBeUndefined();
   });
 });

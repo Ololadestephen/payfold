@@ -96,7 +96,7 @@ async function payerCall(
   invoice: Invoice,
   action: Action & { id: bigint },
   blockNumber: bigint,
-): Promise<Call> {
+): Promise<{ call: Call; allowed: bigint }> {
   const { terms, recipient } = invoice;
   if (isAddressEqual(account, recipient))
     throw Error("Recipients cannot pay their own invoices.");
@@ -121,25 +121,36 @@ async function payerCall(
   if (action.kind === "approve") {
     if (allowed >= terms.shares || terms.shares === maxUint256)
       throw Error("Approval is unnecessary or unsafe.");
-    return approvalCall(config, terms.shares);
+    return { call: approvalCall(config, terms.shares), allowed };
   }
   if (allowed < terms.shares) throw Error("Approval required.");
-  return invoiceCall(
-    config,
-    "pay",
-    action.id,
-    action.kind === "pay" ? (action.nativeGift ?? 0n) : 0n,
-  );
+  return {
+    call: invoiceCall(
+      config,
+      "pay",
+      action.id,
+      action.kind === "pay" ? (action.nativeGift ?? 0n) : 0n,
+    ),
+    allowed,
+  };
 }
 
-async function prepare(config: Config, account: Address, action: Action) {
-  const { number: blockNumber, hash: blockHash } = await client.getBlock();
+async function prepare(
+  config: Config,
+  account: Address,
+  action: Action,
+  atBlock?: { number: bigint; hash: Hex },
+) {
+  const { number: blockNumber, hash: blockHash } =
+    atBlock ?? (await client.getBlock());
   if (!isHash(blockHash) || blockHash === zeroHash)
     throw Error("Invalid block. Check conditions again.");
   await checkChain(config, blockNumber);
   let call: Call;
+  let allowed: bigint | undefined;
   if (action.kind === "batch") {
     call = await prepareBatch(config, account, action, blockNumber);
+    allowed = action.allowed;
   } else if ("terms" in action) {
     call = issueCall(config, action);
   } else if (action.kind === "cancel") {
@@ -147,7 +158,13 @@ async function prepare(config: Config, account: Address, action: Action) {
   } else {
     const invoice = await readInvoice(config, action.id, blockNumber);
     if (invoice.status !== 0) throw Error("This invoice is no longer open.");
-    call = await payerCall(config, account, invoice, action, blockNumber);
+    ({ call, allowed } = await payerCall(
+      config,
+      account,
+      invoice,
+      action,
+      blockNumber,
+    ));
   }
   const request = {
     to: call.to,
@@ -173,7 +190,7 @@ async function prepare(config: Config, account: Address, action: Action) {
     blockNumber,
   );
   assertSufficientGas(feeCheck.status);
-  return { call, gas, blockNumber, blockHash };
+  return { call, gas, blockNumber, blockHash, allowed };
 }
 
 export async function simulate(
@@ -224,15 +241,67 @@ export async function submit(
   const reviewed = structuredClone(action);
   const send = async () => {
     requireIdleWallet(config, account);
-    const { call, blockNumber, blockHash, gas } = await prepare(
-      config,
-      account,
-      reviewed,
-    );
     await checkWallet(config, provider, account);
-    const head = await client.getBlock();
-    if (head.number !== blockNumber || head.hash !== blockHash)
+    const prepared = await prepare(config, account, reviewed);
+    const [canonical, head, preparedNonce, pendingNonce] = await Promise.all([
+      client.getBlock({ blockNumber: prepared.blockNumber }),
+      client.getBlock(),
+      client.getTransactionCount({
+        address: account,
+        blockNumber: prepared.blockNumber,
+      }),
+      client.getTransactionCount({ address: account, blockTag: "pending" }),
+    ]);
+    if (
+      canonical.number !== prepared.blockNumber ||
+      canonical.hash !== prepared.blockHash ||
+      !isHash(head.hash) ||
+      head.hash === zeroHash ||
+      head.number < prepared.blockNumber ||
+      (head.number === prepared.blockNumber &&
+        head.hash !== prepared.blockHash)
+    )
       throw Error("Chain head changed. Check conditions again.");
+    if (
+      !Number.isSafeInteger(preparedNonce) ||
+      preparedNonce < 0 ||
+      pendingNonce !== preparedNonce
+    )
+      throw Error(
+        "This wallet already has a pending transaction. Check conditions again.",
+      );
+    let active = prepared;
+    if (head.number > prepared.blockNumber) {
+      const fresh = await prepare(config, account, reviewed, head);
+      const [freshCanonical, freshNonce, freshPendingNonce] = await Promise.all(
+        [
+          client.getBlock({ blockNumber: fresh.blockNumber }),
+          client.getTransactionCount({
+            address: account,
+            blockNumber: fresh.blockNumber,
+          }),
+          client.getTransactionCount({ address: account, blockTag: "pending" }),
+        ],
+      );
+      if (
+        freshCanonical.number !== fresh.blockNumber ||
+        freshCanonical.hash !== fresh.blockHash
+      )
+        throw Error("Chain head changed. Check conditions again.");
+      if (freshNonce !== preparedNonce || freshPendingNonce !== freshNonce)
+        throw Error(
+          "This wallet already has a pending transaction. Check conditions again.",
+        );
+      if (
+        fresh.allowed !== prepared.allowed ||
+        fresh.call.to !== prepared.call.to ||
+        fresh.call.data !== prepared.call.data ||
+        (fresh.call.value ?? 0n) !== (prepared.call.value ?? 0n)
+      )
+        throw Error("Transaction conditions changed. Check conditions again.");
+      active = fresh;
+    }
+    const { call, gas } = active;
     if (readAttempt(config, account))
       throw Error("Another transaction is already pending.");
     let attempt: Attempt = {
@@ -256,6 +325,7 @@ export async function submit(
             to: call.to,
             data: call.data,
             ...(call.value ? { value: numberToHex(call.value) } : {}),
+            nonce: numberToHex(preparedNonce),
             gas: numberToHex(gas + gas / 5n),
           },
         ],
