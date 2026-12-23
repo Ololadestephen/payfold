@@ -3,7 +3,8 @@ import { isAddressEqual, zeroAddress } from "viem";
 import { RefreshCw } from "lucide-react";
 import { display } from "../amounts";
 import type { Account } from "../account";
-import type { Config } from "../network/local";
+import { defaultSplit } from "./defaultSplit";
+import { MAINNET, type Config } from "../network/local";
 import { CopyValue } from "../ui";
 import { useTransactionNotice } from "../TransactionNotice";
 import { lendingError, RevertedTransaction } from "./feedback";
@@ -38,7 +39,7 @@ const success = {
   acceptOffer: "You borrowed USDC. Check the repayment deadline.",
   cancelOffer: "Offer cancelled. Check the remaining USDC approval.",
   repayLoan: "Loan repaid. Your Compute has been returned.",
-  claimCollateral: "Collateral transferred to your wallet.",
+  claimCollateral: "Collateral split between both wallets.",
   revoke: "Approval removed.",
 };
 
@@ -114,8 +115,8 @@ function NewOffer(c: Controls & { app: Config["address"] }) {
         </div>
         <p>
           Funds stay in your wallet until a borrower accepts. You earn nothing
-          while waiting. On default you can claim the pledged Compute, which may
-          lose all its value.
+          while waiting. On default you receive up to 80% of the pledged
+          Compute, which may lose all its value.
         </p>
       </section>
       <section className="loanForm">
@@ -130,7 +131,9 @@ function NewOffer(c: Controls & { app: Config["address"] }) {
           <>
             <p>
               Receive {cash(terms.repayment - terms.principal)} in interest if
-              repaid. The offer expires {time(terms.offerExpiry)}.{" "}
+              repaid. On default you receive{" "}
+              {shares(defaultSplit(terms.collateral).lender)}. The offer expires{" "}
+              {time(terms.offerExpiry)}.{" "}
               {terms.borrower === zeroAddress
                 ? "Any other wallet can accept."
                 : "Only the specified wallet can accept."}
@@ -162,7 +165,8 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
     else if (l.funded && !s.open) request = { kind: "acceptOffer", loan: l };
   }
   if (l.status === 1) {
-    if (late && lender) request = { kind: "claimCollateral", loan: l };
+    if (late && (lender || isAddressEqual(l.borrower, s.owner)))
+      request = { kind: "claimCollateral", loan: l };
     if (!late && !lender) request = { kind: "repayLoan", loan: l };
   }
   return (
@@ -197,6 +201,13 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
         <div>
           <dt>Collateral</dt>
           <dd>{shares(l.collateral)}</dd>
+        </div>
+        <div>
+          <dt>On default</dt>
+          <dd>
+            {shares(defaultSplit(l.collateral).lender)} to lender ·{" "}
+            {shares(defaultSplit(l.collateral).borrower)} to borrower
+          </dd>
         </div>
         <div>
           <dt>Flat interest</dt>
@@ -243,8 +254,8 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
       {!lender && (l.status === 0 || l.status === 1) && (
         <p>
           {late
-            ? "Repayment closed. The lender can now claim your collateral."
-            : "Early repayment costs the full amount. After the term and 48 hours of grace, you lose all pledged Compute, even if it is worth more than your debt."}
+            ? "Repayment closed. Either party can now split the collateral."
+            : "Early repayment costs the full amount. After the term and 48 hours of grace, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
         </p>
       )}
       {request && <Next {...c} request={request} />}
@@ -345,8 +356,8 @@ export function FixedLoans({
         </button>
       </div>
       <p>
-        Fixed term · Local test funds only
-        {state && " · Fork time " + time(state.timestamp)}
+        Fixed term · {MAINNET ? "Elysium" : "Local test funds only"}
+        {state && " · Block time " + time(state.timestamp)}
       </p>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Checking loan details…</p>}

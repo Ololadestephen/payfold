@@ -1,3 +1,4 @@
+import { defaultSplit } from "../src/lending/defaultSplit";
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
@@ -131,6 +132,16 @@ it("separates repayment from default at the exact claim boundary", () => {
   const lender = { ...borrower, owner: payer };
   const repay = { kind: "repayLoan", loan: active } as const,
     claim = { kind: "claimCollateral", loan: active } as const;
+  expect(defaultSplit(11n)).toEqual({ lender: 8n, borrower: 3n });
+  expect(
+    fixed.action({ ...borrower, timestamp: active.claimAt }, claim).label,
+  ).toBe("Claim collateral");
+  expect(() =>
+    fixed.action(
+      { ...borrower, owner: address, timestamp: active.claimAt },
+      claim,
+    ),
+  ).toThrow();
   expect(fixed.action(borrower, repay).value).toBe(active.repayment);
   expect(() => fixed.action(lender, claim)).toThrow();
   expect(() =>
@@ -157,7 +168,7 @@ it("displays the forfeiture warning and refreshes after approving without automa
       view="Borrow"
     />,
   );
-  expect(await screen.findByText(/lose all pledged/)).toBeTruthy();
+  expect(await screen.findByText(/lose up to 80%/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Approve Compute" }));
   expect(
     await screen.findByRole("button", { name: "Accept loan" }),

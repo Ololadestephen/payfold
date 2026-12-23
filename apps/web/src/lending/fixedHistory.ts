@@ -1,3 +1,4 @@
+import { defaultSplit } from "./defaultSplit";
 import {
   isAddressEqual,
   parseEventLogs,
@@ -44,7 +45,12 @@ export function fixedEvent(receipt: TransactionReceipt, app: Address) {
   );
   const { eventName: name, args } = event;
   const borrower = "borrower" in args ? args.borrower : undefined;
-  const borrowerAction = name === "LoanAccepted" || name === "LoanRepaid";
+  const borrowerAction =
+    name === "LoanAccepted" ||
+    name === "LoanRepaid" ||
+    (name === "CollateralClaimed" &&
+      !!borrower &&
+      isAddressEqual(receipt.from, borrower));
   const sender = borrowerAction ? borrower : args.lender;
   requireCheck(
     sender && isAddressEqual(sender, receipt.from),
@@ -85,7 +91,8 @@ export async function fixedEntry(
   );
   const amount =
     e.name === "CollateralClaimed"
-      ? display(loan.collateral) + " Compute"
+      ? display(defaultSplit(loan.collateral)[lender ? "lender" : "borrower"]) +
+        " Compute"
       : display(e.name === "LoanRepaid" ? loan.repayment : loan.principal, 6) +
         " USDC";
   return {

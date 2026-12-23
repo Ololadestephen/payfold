@@ -13,7 +13,13 @@ import {
 import { abi } from "../abi";
 import { amount } from "../amounts";
 import type { Account } from "../account";
-import { client, requireCheck, SANDBOX, type Config } from "../network/local";
+import {
+  client,
+  requireCheck,
+  MAINNET,
+  SANDBOX,
+  type Config,
+} from "../network/local";
 import { checkChain } from "../network/protocol";
 import { compute, usdc } from "./market";
 import { sendLendingCall } from "./trade";
@@ -61,6 +67,7 @@ export function offer(
     principal < maxUint256 && collateral < maxUint256 && repayment < maxUint256,
     "Choose a smaller amount.",
   );
+  requireCheck(collateral >= 5n, "Collateral must be at least 5 base units.");
   const duration = amount(values.duration, 0) * day;
   requireCheck(duration <= 90n * day, "Choose 1 to 90 days.");
   return {
@@ -137,13 +144,13 @@ export async function book(
   owner: Address,
   page: bigint,
 ): Promise<Book> {
-  requireCheck(!SANDBOX, "Use a local fork.");
+  requireCheck(!SANDBOX, "Lending is unavailable here.");
   const { number: blockNumber, timestamp, hash } = await client.getBlock();
   const app = config.address,
     c = { address: app, abi, blockNumber };
   const [version, currency, decimals, count, openId, debts, cash, tokens] =
     await Promise.all([
-      client.request({ method: "web3_clientVersion" }),
+      MAINNET ? null : client.request({ method: "web3_clientVersion" }),
       client.readContract({ ...c, functionName: "USDC" }),
       client.readContract({
         address: usdc,
@@ -159,10 +166,10 @@ export async function book(
       checkChain(config, blockNumber),
     ]);
   requireCheck(
-    /^anvil\//i.test(version) &&
+    (MAINNET || /^anvil\//i.test(version ?? "")) &&
       isAddressEqual(currency, usdc) &&
       decimals === 6,
-    "Unexpected lending fork.",
+    "Unexpected lending network or token.",
   );
   const rows = await listingsForPage(app, blockNumber, count, page);
   const open =
@@ -229,7 +236,8 @@ function settleAction(
     return payment(state, "USDC", loan.repayment, "Repay loan");
   if (
     kind === "claimCollateral" &&
-    isAddressEqual(loan.lender, state.owner) &&
+    (isAddressEqual(loan.lender, state.owner) ||
+      isAddressEqual(loan.borrower, state.owner)) &&
     state.timestamp >= loan.claimAt
   )
     return { label: "Claim collateral" };
