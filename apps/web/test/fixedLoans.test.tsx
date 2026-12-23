@@ -206,7 +206,7 @@ it("offers a separate publish step and shows the gross interest", async () => {
   expect(send).toHaveBeenCalledOnce();
 });
 
-it("binds held USDC withdrawal to an exact reviewed amount and supports grace extension when USDC is restricted", async () => {
+it("binds held USDC withdrawal to safe personal destinations and supports approval-free pre-deadline grace extension", async () => {
   const active = {
     ...loan,
     status: 1,
@@ -229,29 +229,39 @@ it("binds held USDC withdrawal to an exact reviewed amount and supports grace ex
     functionName: "withdrawRepayment",
     args: [recipient, active.repayment],
   });
+  for (const invalid of [
+    { to: recipient, amount: active.repayment + 1n },
+    { to: recipient, amount: 0n },
+    { to: zeroAddress, amount: active.repayment },
+    { to: usdc, amount: active.repayment },
+    { to: compute, amount: active.repayment },
+  ] as const) {
+    expect(() =>
+      fixed.action(lenderWithHeld, { kind: "withdrawRepayment", ...invalid }),
+    ).toThrow();
+  }
   expect(() =>
-    fixed.action(lenderWithHeld, {
+    fixed.buildFixedCall(address, lenderWithHeld, {
       kind: "withdrawRepayment",
-      to: recipient,
-      amount: active.repayment + 1n,
-    }),
-  ).toThrow();
-  expect(() =>
-    fixed.action(lenderWithHeld, {
-      kind: "withdrawRepayment",
-      to: recipient,
-      amount: 0n,
+      to: address,
+      amount: active.repayment,
     }),
   ).toThrow();
 
-  const borrowerWithApproval: fixed.Book = {
+  // M-1: Grace extension requires USDC balance only (works with zero or mismatched concurrent allowance).
+  const borrowerWithoutApproval: fixed.Book = {
     ...state,
     owner: recipient,
     timestamp: active.dueAt + fixed.day,
     rows: [active],
-    USDC: { balance: active.repayment, allowance: active.repayment },
+    USDC: { balance: active.repayment, allowance: 0n },
   };
-  const extendCall = fixed.buildFixedCall(address, borrowerWithApproval, {
+  const extendStep = fixed.action(borrowerWithoutApproval, {
+    kind: "extendGraceOnUsdcPause",
+    loan: active,
+  });
+  expect(extendStep).toEqual({ label: "Extend grace (USDC restricted)" });
+  const extendCall = fixed.buildFixedCall(address, borrowerWithoutApproval, {
     kind: "extendGraceOnUsdcPause",
     loan: active,
   });
@@ -259,7 +269,50 @@ it("binds held USDC withdrawal to an exact reviewed amount and supports grace ex
     functionName: "extendGraceOnUsdcPause",
     args: [active.id],
   });
+  // Concurrent loan with a different existing USDC allowance still extends directly.
+  const concurrentCall = fixed.buildFixedCall(
+    address,
+    {
+      ...borrowerWithoutApproval,
+      USDC: { balance: active.repayment, allowance: active.repayment + 500n },
+    },
+    { kind: "extendGraceOnUsdcPause", loan: active },
+  );
+  expect(decodeFunctionData({ abi, data: concurrentCall.data })).toEqual({
+    functionName: "extendGraceOnUsdcPause",
+    args: [active.id],
+  });
+  // Insufficient USDC balance is still rejected.
+  expect(() =>
+    fixed.action(
+      {
+        ...borrowerWithoutApproval,
+        USDC: { balance: active.repayment - 1n, allowance: active.repayment },
+      },
+      { kind: "extendGraceOnUsdcPause", loan: active },
+    ),
+  ).toThrow(/You need more USDC/);
 
+  // M-2: Default finality — grace extension is rejected at or after claimAt and once capped at dueAt + 14 days.
+  expect(() =>
+    fixed.action(
+      { ...borrowerWithoutApproval, timestamp: active.claimAt },
+      { kind: "extendGraceOnUsdcPause", loan: active },
+    ),
+  ).toThrow(/Position changed/);
+  const capped = { ...active, claimAt: active.dueAt + 14n * fixed.day };
+  expect(() =>
+    fixed.action(
+      {
+        ...borrowerWithoutApproval,
+        rows: [capped],
+        timestamp: capped.claimAt - 1n,
+      },
+      { kind: "extendGraceOnUsdcPause", loan: capped },
+    ),
+  ).toThrow(/Position changed/);
+
+  // L-1 UI: HeldRepayment rejects USDC, Compute, and Payfold addresses and accepts a personal wallet.
   vi.spyOn(fixed, "book").mockResolvedValue(lenderWithHeld);
   const send = vi
     .spyOn(fixed, "submitFixed")
@@ -273,10 +326,20 @@ it("binds held USDC withdrawal to an exact reviewed amount and supports grace ex
   );
   await screen.findByText(/Held USDC repayment/);
   expect(screen.getByText(/any later held repayment stays separate/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Destination wallet"), {
-    target: { value: recipient },
+  const dest = screen.getByLabelText("Destination wallet");
+  const withdrawBtn = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Withdraw 1.01 USDC",
   });
-  fireEvent.click(screen.getByRole("button", { name: "Withdraw 1.01 USDC" }));
+  for (const badTarget of [usdc, compute, address]) {
+    fireEvent.change(dest, { target: { value: badTarget } });
+    expect(withdrawBtn.disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /not Payfold, USDC, or Compute/,
+    );
+  }
+  fireEvent.change(dest, { target: { value: recipient } });
+  expect(withdrawBtn.disabled).toBe(false);
+  fireEvent.click(withdrawBtn);
   expect(send).toHaveBeenCalledExactlyOnceWith(
     config,
     expect.objectContaining({ address: payer }),
@@ -284,4 +347,41 @@ it("binds held USDC withdrawal to an exact reviewed amount and supports grace ex
     0n,
     { kind: "withdrawRepayment", to: recipient, amount: active.repayment },
   );
+
+  // M-1 + M-2 UI: Borrow view shows approval-free extension before claimAt and hides it after claimAt.
+  cleanup();
+  vi.restoreAllMocks();
+  vi.spyOn(fixed, "book").mockResolvedValueOnce(borrowerWithoutApproval);
+  render(
+    <Lending
+      account={localAccount(config, "recipient")}
+      config={config}
+      view="Borrow"
+    />,
+  );
+  await screen.findByText(/Blocked from repaying because USDC is paused/);
+  expect(
+    screen.getAllByText(/no USDC approval required/i).length,
+  ).toBeGreaterThanOrEqual(2);
+  expect(
+    screen.getByRole("button", { name: "Extend grace (USDC restricted)" }),
+  ).toBeTruthy();
+
+  cleanup();
+  vi.restoreAllMocks();
+  vi.spyOn(fixed, "book").mockResolvedValueOnce({
+    ...borrowerWithoutApproval,
+    timestamp: active.claimAt,
+  });
+  render(
+    <Lending
+      account={localAccount(config, "recipient")}
+      config={config}
+      view="Borrow"
+    />,
+  );
+  await screen.findByText(/Default finality applies/);
+  expect(
+    screen.queryByText(/Blocked from repaying because USDC is paused/),
+  ).toBeNull();
 });

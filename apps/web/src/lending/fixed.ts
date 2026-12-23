@@ -224,8 +224,10 @@ export function action(state: Book, r: Request) {
       r.amount > 0n &&
         (state.claimableUsdc ?? 0n) >= r.amount &&
         isAddress(r.to) &&
-        r.to !== zeroAddress,
-      "Enter a valid destination wallet and available held USDC amount.",
+        r.to !== zeroAddress &&
+        !isAddressEqual(r.to, usdc) &&
+        !isAddressEqual(r.to, compute),
+      "Enter a valid personal receiving wallet and available held USDC amount.",
     );
     return { label: "Withdraw held USDC" };
   }
@@ -250,14 +252,15 @@ export function action(state: Book, r: Request) {
       if (
         l.status === 1 &&
         isAddressEqual(l.borrower, state.owner) &&
-        state.timestamp < l.dueAt + 14n * day
-      )
-        return payment(
-          state,
-          "USDC",
-          l.repayment,
-          "Extend grace (USDC restricted)",
+        state.timestamp < l.claimAt &&
+        l.claimAt < l.dueAt + 14n * day
+      ) {
+        requireCheck(
+          state.USDC.balance >= l.repayment,
+          "You need more USDC in this wallet.",
         );
+        return { label: "Extend grace (USDC restricted)" };
+      }
       break;
     case "repayLoan":
     case "claimCollateral":
@@ -345,7 +348,9 @@ export function buildFixedCall(
   if (r.kind === "revoke") throw Error("No approval.");
   if (r.kind === "withdrawRepayment") {
     requireCheck(
-      !isAddressEqual(r.to, app),
+      !isAddressEqual(r.to, app) &&
+        !isAddressEqual(r.to, usdc) &&
+        !isAddressEqual(r.to, compute),
       "Choose a personal receiving wallet.",
     );
     return {

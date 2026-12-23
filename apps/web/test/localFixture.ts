@@ -8,7 +8,7 @@ export const config: Required<Omit<Config, "lendingOracle" | "fixedTerm">> = {
   deploymentBlockHash:
     "0x1111111111111111111111111111111111111111111111111111111111111111",
   codeHash:
-    "0x5f74c5de89ffb3019c0a25f487872393164de9d68d6f4753f9b63b6b5e80b638",
+    "0xf0f5f48fe55098ecc97cb197645e831b50118052ce6c60543eb42809e062f1a8",
   invoiceId: "1",
   deploymentBlock: "10",
 };

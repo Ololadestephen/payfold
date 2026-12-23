@@ -5,6 +5,7 @@ import { display } from "../amounts";
 import type { Account } from "../account";
 import { defaultSplit } from "./defaultSplit";
 import { MAINNET, type Config } from "../network/local";
+import { compute, usdc } from "./market";
 import { CopyValue } from "../ui";
 import { useTransactionNotice } from "../TransactionNotice";
 import { lendingError, RevertedTransaction } from "./feedback";
@@ -257,24 +258,26 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
       {!lender && (l.status === 0 || l.status === 1) && (
         <p>
           {late
-            ? "Repayment closed. Either party can settle the 80/20 collateral split unless USDC currently blocks zero-value transfers (before 14 days past due)."
-            : "Early repayment costs the full amount. Repayment requires USDC transfers to succeed before the grace deadline. If a direct transfer to the lender fails, Payfold tries to hold your USDC for lender withdrawal; if USDC blocks zero-value transfers and you already hold the balance with an exact approval, you may move the deadline to 48 hours from that call (capped at 14 days past due). This does not protect against all token restrictions (such as borrower-specific, amount-specific, or approval blocks, or a pause ending after the deadline without an extension). After the deadline, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
+            ? "Repayment closed. Default finality applies and grace can no longer be extended. Either party can settle the 80/20 collateral split unless USDC currently blocks zero-value transfers (before 14 days past due)."
+            : "Early repayment costs the full amount. Repayment requires USDC transfers to succeed before the grace deadline. If a direct transfer to the lender fails, Payfold tries to hold your USDC for lender withdrawal; if USDC blocks zero-value transfers and you hold the full USDC balance before the deadline passes, you may move the deadline to 48 hours from that call (capped at 14 days past due, with no USDC approval required). Extensions must be submitted before the current grace deadline—once it passes, repayment stays closed even if USDC pauses later. This does not protect against all token restrictions (such as borrower-specific or amount-specific blocks, or a pause ending after the deadline without a prior extension). After the deadline, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
         </p>
       )}
       {request && <Next {...c} request={request} />}
       {l.status === 1 &&
         isAddressEqual(l.borrower, s.owner) &&
         s.timestamp >= l.dueAt &&
-        s.timestamp < l.dueAt + 14n * day && (
+        s.timestamp < l.claimAt &&
+        l.claimAt < l.dueAt + 14n * day && (
           <details>
             <summary>Blocked from repaying because USDC is paused?</summary>
             <p>
-              Available only when USDC rejects zero-value transfers and you
-              already hold the full USDC balance with an exact approval to
-              Payfold. Sets the deadline to 48 hours from the call (capped at 14
-              days past due; only succeeds if later than the current deadline).
-              Does not cover borrower-specific, amount-specific, or approval
-              blocks.
+              Available before the current grace deadline when USDC rejects
+              zero-value transfers and you hold the full USDC balance (no USDC
+              approval required). Sets the deadline to 48 hours from the call
+              (capped at 14 days past due; only succeeds if later than the
+              current deadline). Once the deadline passes, default finality
+              applies and grace can no longer be extended. Does not cover
+              borrower-specific or amount-specific blocks.
             </p>
             <Next
               {...c}
@@ -296,10 +299,13 @@ function HeldRepayment({
   const [target, setTarget] = useState("");
   if (held === 0n) return null;
   const trimmed = target.trim();
-  const valid =
+  const restrictedTarget =
     isAddress(trimmed) &&
-    trimmed !== zeroAddress &&
-    !isAddressEqual(trimmed, app);
+    (trimmed === zeroAddress ||
+      isAddressEqual(trimmed, app) ||
+      isAddressEqual(trimmed, usdc) ||
+      isAddressEqual(trimmed, compute));
+  const valid = isAddress(trimmed) && !restrictedTarget;
   return (
     <section className="loanMarket">
       <h2>Held USDC repayment · {cash(held)}</h2>
@@ -318,6 +324,11 @@ function HeldRepayment({
           onChange={(e) => setTarget(e.target.value)}
         />
       </label>
+      {restrictedTarget && (
+        <p role="alert">
+          Choose a personal receiving wallet, not Payfold, USDC, or Compute.
+        </p>
+      )}
       <button
         className="primary"
         disabled={busy || !valid}
