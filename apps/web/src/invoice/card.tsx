@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import { PaymentSteps } from "./Stepper";
 import { portfolioLink } from "../contributor/portfolio/routes";
 import { InvoiceValue } from "../MarketPrice";
@@ -34,7 +35,9 @@ export function InvoiceCard(props: InvoiceProps) {
               <BadgeCheck size={18} /> Settlement verified
             </strong>
             <p>
-              One local confirmation at block{" "}
+              {MAINNET
+                ? "Finalized at block"
+                : "One local confirmation at block"}{" "}
               {invoice.settlementBlock.toLocaleString("en-US")}
             </p>
             <CopyValue value={receipt.hash} label="transaction hash" full />

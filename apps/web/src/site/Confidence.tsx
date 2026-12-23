@@ -54,7 +54,7 @@ export function Confidence() {
           <h3>One payment per invoice</h3>
           <p>
             Once an invoice settles, it can’t be paid again. Anyone with the
-            link on the same fork can verify the receipt without a wallet.
+            link on the same network can verify the receipt without a wallet.
           </p>
         </Spotlight>
       </div>

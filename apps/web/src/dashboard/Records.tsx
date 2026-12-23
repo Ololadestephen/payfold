@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import { useEffect, useState } from "react";
 import { type Address } from "viem";
 import { RefreshCw, Plus } from "lucide-react";
@@ -182,7 +183,9 @@ export function Records({
         <p>
           {wallet
             ? "Received, assigned or paid by " + short(wallet)
-            : "All wallets on this local fork"}
+            : MAINNET
+              ? "All wallets on Elysium"
+              : "All wallets on this local fork"}
           {data && " at block " + data.block.toLocaleString("en-US")}
         </p>
         <button
@@ -199,7 +202,7 @@ export function Records({
         <p role="status">Checking invoice records…</p>
       ) : data === null ? (
         <p role="alert">
-          Couldn’t verify this session. Check the local network and refresh.
+          Couldn’t verify this session. Check the network and refresh.
         </p>
       ) : (
         <>

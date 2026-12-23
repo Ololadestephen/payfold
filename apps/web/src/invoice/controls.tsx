@@ -141,7 +141,7 @@ export function InvoiceControls({
             <CopyValue full label="account" value={account.address} />
           </div>
           <p className="hint">
-            Estimated gas on the local fork{" "}
+            Estimated gas{" "}
             {(confirm === "cancel" ? cancelGas : gas)?.toLocaleString("en-US")}
           </p>
           <button

@@ -127,8 +127,7 @@ function Review({
         </>
       )}
       <p className="hint">
-        Registration requires an estimated {gas.toLocaleString("en-US")} gas on
-        the local fork.
+        Registration requires an estimated {gas.toLocaleString("en-US")} gas.
       </p>
     </>
   );

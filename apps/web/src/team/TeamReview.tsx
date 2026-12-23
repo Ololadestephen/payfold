@@ -29,7 +29,7 @@ function savedList(config: Config) {
       ids,
       note:
         stored && !ids.length
-          ? "Saved links could not be restored for this fork."
+          ? "Saved links could not be restored for this network."
           : "",
     };
   } catch {
@@ -92,7 +92,9 @@ function ReviewList({ config }: { config: Config }) {
     const hash = invoiceHashFromUrl(value.trim());
     const route = hash && routeFor(config, hash);
     if (!route || route.page !== "invoice") {
-      setMessage("Paste an invoice link from this site and the current fork.");
+      setMessage(
+        "Paste an invoice link from this site and the current network.",
+      );
       return;
     }
     if (ids.includes(route.id)) {
@@ -239,7 +241,7 @@ export function TeamReview() {
       <h1>
         Team <em>payments</em>
       </h1>
-      <p>Pay a teammate or settle an invoice with test funds.</p>
+      <p>Pay a teammate or settle an invoice.</p>
       {config ? (
         <>
           {!SANDBOX && (config.fixedTerm || config.lendingOracle) && (
@@ -256,12 +258,9 @@ export function TeamReview() {
           <ReviewList config={config} />
         </>
       ) : failed ? (
-        <p role="alert">
-          The local fork configuration is unavailable. Start the fork and
-          reload.
-        </p>
+        <p role="alert">Network details unavailable. Refresh to retry.</p>
       ) : (
-        <p role="status">Checking local configuration…</p>
+        <p role="status">Checking network…</p>
       )}
     </article>
   );

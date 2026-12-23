@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import { Activity } from "./Activity";
 import { Lending } from "../lending/Lending";
 import { HandCoins, PiggyBank } from "lucide-react";
@@ -107,10 +108,22 @@ function Preferences({
         <p role="status">{note}</p>
       </section>
       <section>
-        <h2>{SANDBOX ? "Payfold sandbox" : "Local Elysium fork"}</h2>
+        <h2>
+          {MAINNET
+            ? "Elysium mainnet"
+            : SANDBOX
+              ? "Payfold sandbox"
+              : "Local Elysium fork"}
+        </h2>
         <p>
-          {SANDBOX ? NETWORK_NAME : "Anvil 31337"} uses test funds. Invoice
-          links belong to this session. The current Payfold contract is
+          {MAINNET ? (
+            "Payfold contract"
+          ) : (
+            <>
+              {SANDBOX ? NETWORK_NAME : "Anvil 31337"} uses test funds. Invoice
+              links belong to this session. The current Payfold contract is
+            </>
+          )}
         </p>
         <CopyValue full label="Payfold contract" value={config.address} />
         <div>

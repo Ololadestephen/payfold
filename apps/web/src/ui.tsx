@@ -1,3 +1,4 @@
+import { MAINNET } from "./network/release";
 import {
   useEffect,
   useLayoutEffect,
@@ -254,7 +255,9 @@ export function Details({
       <div className="detailList">
         {children}
         <span>Network</span>
-        <strong>{SANDBOX ? NETWORK_NAME : "Local Elysium fork (31337)"}</strong>
+        <strong>
+          {MAINNET || SANDBOX ? NETWORK_NAME : "Local Elysium fork (31337)"}
+        </strong>
         <span>Settlement contract</span>
         <CopyValue value={config.address} full label="settlement contract" />
         <span>Compute</span>

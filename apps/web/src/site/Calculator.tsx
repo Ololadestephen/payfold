@@ -65,8 +65,8 @@ function Output({ payout }: { payout: Payout }) {
             </span>
             <small>
               Elysium mainnet block {swap.at.toLocaleString("en-US")} at{" "}
-              {date(swap.time)}. Pool fees included. Local liquidity and gas
-              costs may differ.
+              {date(swap.time)}. Pool fees included. Liquidity and gas costs may
+              differ.
             </small>
           </>
         ) : (
@@ -175,13 +175,13 @@ export function Calculator({ payout }: { payout: Payout }) {
                 {choice !== "Convert to USDC" &&
                   (quote ? (
                     <small>
-                      Local estimate at block {quote.at.toLocaleString("en-US")}
+                      Estimate at block {quote.at.toLocaleString("en-US")}
                     </small>
                   ) : (
                     <small>
                       {quote === null
-                        ? "Local estimate unavailable. Check the fork."
-                        : "Checking the local fork…"}
+                        ? "Estimate unavailable. Check the network."
+                        : "Checking the network…"}
                     </small>
                   ))}
               </>

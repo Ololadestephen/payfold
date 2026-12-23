@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import "./activity.css";
 import { useEffect, useState } from "react";
 import { RefreshCw, ArrowUpRight } from "lucide-react";
@@ -141,7 +142,9 @@ export function Activity({ config, wallet }: Props) {
       <p>
         {wallet
           ? "Transactions for " + short(wallet)
-          : "All wallets on this local fork"}
+          : MAINNET
+            ? "All wallets on Elysium"
+            : "All wallets on this local fork"}
         {result && " · Block " + result.block.toLocaleString("en-US")}
       </p>
       {(config.lendingOracle || config.payer) && (
@@ -167,7 +170,9 @@ export function Activity({ config, wallet }: Props) {
       {result === undefined ? (
         <p role="status">Checking transactions…</p>
       ) : !result ? (
-        <p role="alert">We couldn’t check this fork. Refresh to try again.</p>
+        <p role="alert">
+          We couldn’t check this network. Refresh to try again.
+        </p>
       ) : (
         <>
           {result.loanError && (

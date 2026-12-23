@@ -144,7 +144,7 @@ export function Portfolio({
       <h1>
         Wallet <em>portfolio</em>
       </h1>
-      <p>Enter a wallet address to see its test balances.</p>
+      <p>Enter a wallet address to see its balances.</p>
       <form className="lookup quickLookup" onSubmit={submit}>
         <label htmlFor="portfolio-address">Wallet address</label>
         <input
@@ -176,7 +176,7 @@ export function Portfolio({
       {query && !current && <p role="status">Checking portfolio…</p>}
       {current && !current.data && (
         <p role="alert">
-          Could not verify the portfolio. Check the local fork and try again.
+          Could not verify the portfolio. Check the network and try again.
         </p>
       )}
       {current?.data && (

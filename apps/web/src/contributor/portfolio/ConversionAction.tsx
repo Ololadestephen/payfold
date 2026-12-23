@@ -1,3 +1,4 @@
+import { MAINNET } from "../../network/release";
 import { TransferForm } from "../../payroll/TransferForm";
 import { useTransactionNotice } from "../../TransactionNotice";
 import { usePortfolioWallet } from "./WalletContext";
@@ -96,8 +97,7 @@ function Review({
         )}
       </dl>
       <p className="hint">
-        Local Anvil block {state.block.toLocaleString("en-US")}. Network fees
-        are separate.
+        Block {state.block.toLocaleString("en-US")}. Network fees are separate.
       </p>
       <button className="primary" onClick={sign}>
         {title}
@@ -236,7 +236,9 @@ export function ConversionAction({
       className="portfolioHoldings"
       aria-labelledby="local-conversion-heading"
     >
-      <h2 id="local-conversion-heading">Convert to USDC on the local fork</h2>
+      <h2 id="local-conversion-heading">
+        {MAINNET ? "Convert to USDC" : "Convert to USDC on the local fork"}
+      </h2>
       <p>
         Keep your Compute by leaving it in your wallet, or convert it to USDC.
         With no existing allowances, you’ll sign twice for approvals and once
@@ -284,7 +286,7 @@ export function ConversionAction({
                 }}
               >
                 <label htmlFor="local-conversion-shares">
-                  Compute to convert on Anvil
+                  Compute to convert
                 </label>
                 <input
                   id="local-conversion-shares"
@@ -360,7 +362,9 @@ export function ConversionAction({
             {queued
               ? "Your wallet signed nonce " +
                 queued.signedNonce +
-                ", but Anvil expects nonce " +
+                (MAINNET
+                  ? ", but Elysium expects nonce "
+                  : ", but Anvil expects nonce ") +
                 queued.nextNonce +
                 ". This request is queued and has not changed the allowances or balance."
               : entry.hash
@@ -406,7 +410,7 @@ export function ConversionAction({
           )}
         </div>
       )}
-      {cleared && (
+      {!MAINNET && cleared && (
         <p role="status">
           Queued request removed from Anvil. If your wallet still proposes the
           old nonce, use the current Anvil nonce in the wallet or use a fresh
@@ -439,7 +443,7 @@ export function ConversionAction({
           <h2>Send USDC</h2>
           <p>
             Send the swap proceeds or an amount from your existing balance to an
-            Elysium wallet. This is a separate transfer on the local fork.
+            Elysium wallet. This is a separate transfer on Elysium.
           </p>
           <TransferForm
             key={receipt?.hash}
@@ -451,7 +455,7 @@ export function ConversionAction({
           />
         </div>
       )}
-      {busy && <p role="status">Checking local conversion…</p>}
+      {busy && <p role="status">Checking conversion…</p>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

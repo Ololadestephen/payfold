@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import { AssetValue, PriceSource } from "../MarketPrice";
 import { useEffect, useState } from "react";
 import { Coin } from "../ui";
@@ -51,15 +52,12 @@ function Snapshot({
   return (
     <div className="payout" aria-live="polite">
       {!state ? (
-        <p role="status">Checking the local fork…</p>
+        <p role="status">Checking the network…</p>
       ) : state === "failed" ? (
-        <p role="alert">
-          Couldn’t verify the local fork. Check that Anvil and the matching
-          Payfold session are running.
-        </p>
+        <p role="alert">Couldn’t verify the network. Refresh to try again.</p>
       ) : network ? (
         <dl className="connection">
-          <dt>Verified local block</dt>
+          <dt>Verified block</dt>
           <dd>{state.quote.at.toLocaleString("en-US")}</dd>
           <dt>Chain ID</dt>
           <dd>{LOCAL_CHAIN_ID}</dd>
@@ -162,8 +160,8 @@ export function Basket() {
               After <em>payday</em>
             </h2>
             <p>
-              Try fixed-term loans with test funds. Lenders set the amount,
-              repayment and collateral.
+              Review fixed-term loans. Lenders set the amount, repayment and
+              collateral.
             </p>
             <a className="textLink" href="#/activity">
               View transaction history
@@ -177,7 +175,7 @@ export function Basket() {
             </h3>
             <p>
               Pledge Compute to borrow USDC. Repay before the grace period ends
-              or lose the entire pledge.
+              or lose up to 80% of your collateral.
             </p>
             <h3>
               <a className="textLink" href="#/earn">
@@ -197,6 +195,20 @@ export function Basket() {
 
 export function Network() {
   const basket = useBasket();
+  if (MAINNET)
+    return (
+      <article className="reading">
+        <h1>Elysium mainnet</h1>
+        <p>
+          Use HYPE for gas and Compute for payments. Check the network before
+          signing.
+        </p>
+        <Snapshot {...basket} network />
+        <a className="action" href="#/create">
+          Create invoice
+        </a>
+      </article>
+    );
   return (
     <article className="reading">
       <h1>

@@ -106,7 +106,7 @@ export function ReviewTotals({
   if (!current) return <p role="status">Checking invoice status…</p>;
   if (!snapshot)
     return (
-      <p role="alert">Could not verify the local fork. Refresh to try again.</p>
+      <p role="alert">Could not verify the network. Refresh to try again.</p>
     );
   const { outstanding, incomplete, openCount, paid } = summarizeRows(
     snapshot.rows,

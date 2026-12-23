@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import { useRef, useState } from "react";
 import { Plus, Menu, X, Layers, Link2, BadgeCheck, Server } from "lucide-react";
 import { MONTRA_SECURITY_DOCS } from "../ui";
@@ -141,9 +142,11 @@ function Home() {
             </a>
             <a className="networkNote" href="/#/network">
               <Server />
-              {SANDBOX
-                ? "Payfold sandbox, test funds only"
-                : "Local Elysium fork, test funds only"}
+              {MAINNET
+                ? "Elysium mainnet"
+                : SANDBOX
+                  ? "Payfold sandbox, test funds only"
+                  : "Local Elysium fork, test funds only"}
             </a>
           </div>
           <InvoiceFolder payout={payout} />
@@ -218,7 +221,7 @@ function Home() {
 const questions = [
   [
     "Can I convert my payment to USDC?",
-    "Choose to keep Compute shares. After payment, open your wallet portfolio to review a separate USDC swap on the local conversion fork. Each approval and swap requires its own signature.",
+    "Choose to keep Compute shares. After payment, open your wallet portfolio to review a separate USDC swap on Elysium. Each approval and swap requires its own signature.",
   ],
   [
     "What is Compute?",
@@ -242,15 +245,17 @@ const questions = [
   ],
   [
     "Do I need a wallet to check a receipt?",
-    "Anyone with the invoice link and access to the same network can check the receipt. The local app checks the contract, payment event and transaction against the chain.",
+    "Anyone with the invoice link and access to the same network can check the receipt. Payfold checks the contract, payment event and transaction against the chain.",
   ],
   [
     "Where can I find my transactions?",
-    "Open Activity in the app. Connect a wallet to filter the list to that account. Select a lending transaction or the block number beside an invoice to see its receipt. History covers the current fork session.",
+    "Open Activity in the app. Connect a wallet to filter the list to that account. Select a lending transaction or the block number beside an invoice to see its receipt.",
   ],
   [
     "Can I send real funds here?",
-    `No. Payfold runs on an isolated fork of Elysium. Your wallet signs transactions on chain ${LOCAL_CHAIN_ID} using test balances. Both parties need access to the same fork.`,
+    MAINNET
+      ? "Yes. Transactions on Elysium mainnet use real funds. Check amounts and addresses before signing."
+      : `No. Payfold runs on an isolated fork of Elysium. Your wallet signs transactions on chain ${LOCAL_CHAIN_ID} using test balances. Both parties need access to the same fork.`,
   ],
 ];
 
@@ -346,7 +351,7 @@ function Page({ page }: { page: string }) {
           </h1>
           <p>
             Check the address. If you have an invoice number, you can look it up
-            on the current fork.
+            on Elysium.
           </p>
           <a className="action" href="/">
             Back to Payfold
@@ -357,7 +362,7 @@ function Page({ page }: { page: string }) {
 }
 export function Site({ hash }: { hash: string }) {
   const page = location.pathname === "/" ? hash || "#/" : "#/missing";
-  const invitation = page.match(/^#\/invite\/([a-f0-9]{64})$/);
+  const invitation = MAINNET ? null : page.match(/^#\/invite\/([a-f0-9]{64})$/);
   const title = invitation
     ? "Contributor invitation"
     : (titles[page] ?? "Page unavailable");
@@ -370,7 +375,7 @@ export function Site({ hash }: { hash: string }) {
         tabIndex={-1}
         className={page === "#/" ? "" : "wrap inner"}
       >
-        {invitation ? (
+        {!MAINNET && invitation ? (
           <Invitation token={invitation[1]} />
         ) : (
           <Page page={page} />
@@ -380,7 +385,11 @@ export function Site({ hash }: { hash: string }) {
         <div className="wrap">
           <div>
             <Brand />
-            <p>Local Elysium fork, test funds only</p>
+            <p>
+              {MAINNET
+                ? "Elysium mainnet"
+                : "Local Elysium fork, test funds only"}
+            </p>
           </div>
           <div>
             <a href="/#/create">Create invoice</a>

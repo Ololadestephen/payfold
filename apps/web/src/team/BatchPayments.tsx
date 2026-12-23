@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import { useState } from "react";
 import { zeroAddress } from "viem";
 import type { Account } from "../account";
@@ -96,8 +97,8 @@ function Confirmation({
                 " Compute differs from this total. Clear it before approving the new amount."}
         </p>
         <p className="hint">
-          Local fork · Test funds only · Estimated gas{" "}
-          {gas.toLocaleString("en-US")}
+          {MAINNET ? "Elysium mainnet ·" : "Local fork · Test funds only ·"}{" "}
+          Estimated gas {gas.toLocaleString("en-US")}
         </p>
       </div>
       <button className="primary" onClick={confirm}>

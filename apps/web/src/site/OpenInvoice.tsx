@@ -45,13 +45,13 @@ export function InvoiceLookup() {
       const hash = await resolveInvoice(parsed);
       if (!form.isConnected) return;
       if (!hash) {
-        setMessage("Check the invoice number and the original fork session.");
+        setMessage("Check the invoice number and the network.");
         return;
       }
       location.hash = hash;
     } catch {
       setMessage(
-        "The local session is unavailable. Check the network and try again.",
+        "The session is unavailable. Check the network and try again.",
       );
     } finally {
       setBusy(false);
@@ -99,7 +99,7 @@ export function OpenInvoice() {
       </p>
       <InvoiceLookup />
       <a className="textLink" href="#/network">
-        Check the local network
+        Check the network
       </a>
     </article>
   );
@@ -115,7 +115,7 @@ export function ReceiptSearch() {
           </h2>
           <p>
             Reopen an invoice to check the recipient, the shares spent and every
-            amount delivered. Anyone on the same fork can verify the receipt
+            amount delivered. Anyone on the same network can verify the receipt
             without a wallet.
           </p>
         </div>

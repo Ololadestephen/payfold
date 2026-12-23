@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import {
   Access,
   appId,
@@ -125,9 +126,11 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
       <main className={view ? "deskMain" : undefined}>
         <a className="network" href="#/settings/network">
           <Server size={16} />
-          {SANDBOX
-            ? "Payfold sandbox, test funds only"
-            : "Local Elysium fork, test funds only"}
+          {MAINNET
+            ? "Elysium mainnet"
+            : SANDBOX
+              ? "Payfold sandbox, test funds only"
+              : "Local Elysium fork, test funds only"}
         </a>
         {appId && (intent || connected) && (
           <Access
@@ -246,7 +249,7 @@ function Loading() {
   return (
     <div className="loading" role="status">
       <LoaderCircle />
-      Checking local fork…
+      Checking network…
     </div>
   );
 }
@@ -291,7 +294,14 @@ export default function LocalApp({ hash }: { hash: string }) {
           </nav>
         </header>
         <main>
-          <Problem offline text={error + " Start the local fork and reload."} />
+          <Problem
+            offline
+            text={
+              MAINNET
+                ? "Payfold couldn’t verify the Elysium deployment. Try again later."
+                : error + " Start the local fork and reload."
+            }
+          />
         </main>
       </>
     );

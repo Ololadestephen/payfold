@@ -1,3 +1,4 @@
+import { MAINNET } from "../network/release";
 import type { Account } from "../account";
 import { useEffect, useState } from "react";
 import { type Address } from "viem";
@@ -71,7 +72,9 @@ function Payment({
         if (active) setBalance(funds.balance);
       } catch {
         if (active)
-          setError("Check your fork and saved wallet activity before sending.");
+          setError(
+            "Check your network and saved wallet activity before sending.",
+          );
       }
     }
     void refresh();
@@ -231,8 +234,11 @@ function Payment({
           <p className="wallet-address">From {from}</p>
           <p className="wallet-address">To {review.order.to}</p>
           <p>
-            Local Elysium fork · Test funds only. Check the full address. This
-            sends tokens directly, independently of any invoices.
+            {MAINNET
+              ? "Elysium mainnet."
+              : "Local Elysium fork · Test funds only."}{" "}
+            Check the full address. This sends tokens directly, independently of
+            any invoices.
           </p>
           <button className="primary" disabled={busy} onClick={confirm}>
             Confirm transfer

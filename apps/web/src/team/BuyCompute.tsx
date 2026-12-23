@@ -39,7 +39,7 @@ function PurchaseAmounts({ quote }: { quote: PurchaseQuote }) {
       </small>
       {quote.balance <= quote.value && (
         <p role="alert">
-          Insufficient test HYPE. Lower the budget to leave room for gas.
+          Insufficient HYPE. Lower the budget to leave room for gas.
         </p>
       )}
     </>
@@ -179,8 +179,7 @@ function PurchaseForm({
   return (
     <>
       <p>
-        Buy Montra Compute with test HYPE. The shares go to your connected
-        wallet.
+        Buy Montra Compute with HYPE. The shares go to your connected wallet.
       </p>
       <CopyValue full label="receiving wallet" value={buyer} />
       <label>
@@ -246,7 +245,7 @@ export function BuyCompute(props: Props) {
       <div className="buyCompute">
         <div>
           <strong>Need Compute for payroll?</strong>
-          <small>Buy shares with test HYPE in one transaction.</small>
+          <small>Buy shares with HYPE in one transaction.</small>
         </div>
         <button className="outline" onClick={() => setOpen(true)}>
           Buy now

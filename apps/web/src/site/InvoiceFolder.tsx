@@ -111,8 +111,7 @@ export function InvoiceFolder({ payout }: { payout?: Payout }) {
           <AssetBreakdown quote={payout.quote} />
           <small>
             {payout.quote
-              ? "Estimated at local block " +
-                payout.quote.at.toLocaleString("en-US")
+              ? "Estimated at block " + payout.quote.at.toLocaleString("en-US")
               : "See calculator for availability"}
           </small>
           <div>

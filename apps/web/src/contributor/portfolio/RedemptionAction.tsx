@@ -37,8 +37,8 @@ function Review({
   return (
     <Modal title="Confirm redemption" onClose={close}>
       <p>
-        Redeem <strong>{display(terms.shares)} Compute</strong> on the local
-        fork. The four tokens go to the signing wallet. Gas is separate.
+        Redeem <strong>{display(terms.shares)} Compute</strong> on Elysium. The
+        four tokens go to the signing wallet. Gas is separate.
       </p>
       <CopyValue full value={terms.holder} label="holder address" />
       <dl className="connection">

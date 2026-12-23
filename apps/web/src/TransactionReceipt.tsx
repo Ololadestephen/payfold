@@ -1,3 +1,4 @@
+import { MAINNET } from "./network/release";
 import { fixedEvent } from "./lending/fixedHistory";
 import { useEffect, useState } from "react";
 import {
@@ -38,7 +39,7 @@ async function readReceipt(hash: string) {
       block.hash === receipt.blockHash &&
       tx?.hash === hash &&
       isAddressEqual(tx.from, receipt.from),
-    "Receipt does not match this fork.",
+    "Receipt does not match this network.",
   );
   const operation =
     fixedEvent(receipt, config.address) ??
@@ -97,12 +98,25 @@ export default function ReceiptPage({ hash }: { hash: string }) {
   return (
     <main className="txDetails sheet body stack">
       <title>Transaction details | Payfold</title>
-      <p>{NETWORK_NAME} · Test funds only</p>
+      <p>
+        {NETWORK_NAME}
+        {!MAINNET && " · Test funds only"}
+      </p>
       <h1>Transaction details</h1>
+      {MAINNET && isHash(hash) && (
+        <a
+          className="textLink"
+          href={"https://elysium.kinetiq.xyz/tx/" + hash}
+          target="_blank"
+          rel="noreferrer"
+        >
+          View on explorer
+        </a>
+      )}
       {failed ? (
         <p role="alert">
-          We couldn’t verify this transaction. Check that the original local
-          session is still running.
+          We couldn’t verify this transaction. Wait for confirmation and check
+          again.
         </p>
       ) : receipt ? (
         <>
