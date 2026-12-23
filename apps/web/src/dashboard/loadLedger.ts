@@ -1,3 +1,4 @@
+import { readLogRanges } from "../network/logRanges";
 import type { MinedHeader } from "../network/confirmation";
 import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 import { abi } from "../abi";
@@ -53,13 +54,17 @@ async function invoiceEvents(
   toBlock: bigint,
   matches: (address: Address) => boolean,
 ) {
-  const logs = await client.getContractEvents({
-    address: config.address,
-    abi,
-    strict: true,
-    fromBlock: BigInt(config.deploymentBlock),
+  const logs = await readLogRanges(
+    BigInt(config.deploymentBlock),
     toBlock,
-  });
+    (bounds) =>
+      client.getContractEvents({
+        address: config.address,
+        abi,
+        strict: true,
+        ...bounds,
+      }),
+  );
   const ids = new Set<bigint>();
   const events: Entry[] = [];
 

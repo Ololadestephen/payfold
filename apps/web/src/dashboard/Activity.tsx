@@ -21,7 +21,7 @@ const filters = [
 type Filter = (typeof filters)[number];
 const pageSize = 20;
 async function history(config: Config, wallet?: Address) {
-  const head = await client.getBlock();
+  const head = await client.getBlock(MAINNET ? { blockTag: "finalized" } : {});
   const [loans, invoices] = await Promise.allSettled([
     lendingHistory(config, head, wallet),
     invoiceHistory(config, head, wallet),
@@ -147,6 +147,12 @@ export function Activity({ config, wallet }: Props) {
             : "All wallets on this local fork"}
         {result && " · Block " + result.block.toLocaleString("en-US")}
       </p>
+      {MAINNET && (
+        <p>
+          Finalized events only. Pending and reverted transactions are excluded.
+          {!wallet && " Sign in to include wallet transfers."}
+        </p>
+      )}
       {(config.fixedTerm || config.lendingOracle || config.payer) && (
         <div
           className="activityFilter"

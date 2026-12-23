@@ -1,3 +1,5 @@
+import { eventBlocks } from "./eventBlocks";
+import { MAINNET } from "../network/release";
 import { fixedEntry } from "./fixedHistory";
 import { checkLocalChain, checkLocalDeployment } from "../network/local";
 import type { MinedHeader } from "../network/confirmation";
@@ -246,13 +248,20 @@ export async function lendingHistory(
   }
   const entries: LendingEntry[] = [];
   const start = BigInt(config.deploymentBlock);
+  const candidates = MAINNET
+    ? await eventBlocks(config, head.number, wallet)
+    : undefined;
   let current = head.number;
-  while (current >= start) {
-    const batch = [];
-    while (current >= start && batch.length < 12)
-      batch.push(blockEntries(current--, config, wallet));
-    entries.push(...(await Promise.all(batch)).flat());
-  }
+  if (candidates) {
+    for (const number of candidates)
+      entries.push(...(await blockEntries(number, config, wallet)));
+  } else
+    while (current >= start) {
+      const batch = [];
+      while (current >= start && batch.length < 12)
+        batch.push(blockEntries(current--, config, wallet));
+      entries.push(...(await Promise.all(batch)).flat());
+    }
   requireCheck(
     (await client.getBlock({ blockNumber: head.number })).hash === head.hash,
     "Lending history changed.",
