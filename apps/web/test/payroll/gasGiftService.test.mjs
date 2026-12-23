@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { encodeEventTopics, encodeAbiParameters, encodeFunctionData, erc20Abi } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import { abi } from "../../src/abi.ts";
 import { compute } from "../../src/lending/market.ts";
-import { verifyTransfer } from "../../scripts/teams/forkPayment.mjs";
+import { forkPayments, verifyTransfer } from "../../scripts/teams/forkPayment.mjs";
 import { teamMailer } from "../../scripts/teams/mail.mjs";
+import { teamService } from "../../scripts/teams/service.mjs";
+import { teamStore } from "../../scripts/teams/store.mjs";
 
 const payfold = "0x000000000000000000000000000000000000f01d";
 const payer = "0x0000000000000000000000000000000000000001";
@@ -90,6 +93,94 @@ describe("email payroll verifier and mail stub with optional HYPE", () => {
         payfold,
       ),
     ).rejects.toThrow(/doesn’t match/);
+
+    // Explicit zero gift rejects a contract tx that sent positive HYPE
+    await expect(
+      verifyTransfer(
+        fakeNode(tx, logs),
+        { head: "10", payer, recipient, shares: "0.05", nativeGift: "0" },
+        txHash,
+        payfold,
+      ),
+    ).rejects.toThrow(/doesn’t match/);
+  });
+
+  it("reconciles an un-locked prepared email payment with HYPE gift from the original tx hash alone", async ({
+    onTestFinished,
+  }) => {
+    const store = teamStore(":memory:", randomBytes(32));
+    onTestFinished(() => store.close());
+    const shares = 50_000_000_000_000_000n;
+    const gift = 5_000_000_000_000_000n;
+    const scope = "0x" + "1".repeat(64);
+    const tx = {
+      hash: txHash,
+      blockHash,
+      from: payer,
+      to: payfold,
+      value: gift,
+      input: encodeFunctionData({
+        abi,
+        functionName: "sendCompute",
+        args: [recipient, shares, gift],
+      }),
+    };
+    const logs = [
+      transferLog(payer, recipient, shares),
+      directPaymentLog(payer, recipient, shares, gift),
+    ];
+    const node = {
+      ...fakeNode(tx, logs),
+      getBlockNumber: async () => 10n,
+    };
+    const sent = [];
+    const mailer = teamMailer(
+      {
+        PAYFOLD_MAIL: "resend",
+        PAYFOLD_FROM: "payments@payfold.heclab.xyz",
+        PAYFOLD_TREASURY: payer,
+        RESEND_API_KEY: "re_test_key",
+      },
+      async (_url, init) => {
+        sent.push(JSON.parse(init.body));
+        return new Response(JSON.stringify({ id: "msg-rec" }), { status: 200 });
+      },
+      true,
+    );
+    const owner = { id: "payer-id", wallet: payer, emails: ["payer@example.com"] };
+    const member = { id: "member-id", wallet: recipient, emails: ["user@example.com"] };
+    const service = teamService({
+      store,
+      origin: "https://payfold.heclab.xyz",
+      mailer,
+      payroll: {
+        recipient: async () => member,
+        treasury: payer,
+        fork: forkPayments(node, async () => ({
+          config: { address: payfold, deploymentBlockHash: scope },
+        })),
+      },
+    });
+
+    // Prepared without pre-locking a gift (as SendPayment/EmailPayroll do before TransferForm).
+    const prepared = await service(owner, scope, {
+      action: "preparePayment",
+      email: member.emails[0],
+      shares: "0.05",
+    });
+
+    // Recover using ONLY { id, hash } (no localStorage / no client nativeGift).
+    const recovered = await service(owner, scope, {
+      action: "confirmPayment",
+      id: prepared.id,
+      hash: txHash,
+    });
+    expect(recovered.hash).toBe(txHash);
+    expect(recovered.nativeGift).toBe("0.005");
+    expect(recovered.mail).toBe("Submitted");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain("0.05 Compute");
+    expect(sent[0].text).toContain("0.005 HYPE");
   });
 
   it("mentions HYPE in mail only when confirmed positive and never promises a transaction count", async () => {

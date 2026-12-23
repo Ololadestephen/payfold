@@ -119,15 +119,20 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
     requireTeam(!draft.hash, "Payment already recorded.");
     const row = db.prepare("SELECT * FROM email_payments WHERE id=?").get(id);
     const stored = open(row);
+    const hasLockedGift = !!stored.nativeGift && stored.nativeGift !== "0";
     const reviewedGift =
-      nativeGift !== undefined ? normalizeGift(nativeGift) : stored.nativeGift;
-    if (stored.nativeGift && stored.nativeGift !== "0" && nativeGift !== undefined) {
+      nativeGift !== undefined
+        ? normalizeGift(nativeGift)
+        : hasLockedGift
+          ? stored.nativeGift
+          : undefined;
+    if (hasLockedGift && nativeGift !== undefined) {
       requireTeam(
         reviewedGift === stored.nativeGift,
         "Gift amount does not match the prepared payment.",
       );
     }
-    const candidate = { ...stored, nativeGift: reviewedGift ?? "0" };
+    const candidate = { ...stored, nativeGift: reviewedGift };
     const proof = await verify(scope, candidate, hash);
     const confirmedGift =
       proof?.nativeGift && proof.nativeGift > 0n

@@ -175,6 +175,7 @@ type Props = {
   initial?: string;
   emailPayment?: {
     email: string;
+    beforeSign?: (nativeGift?: string) => void;
     verified: (hash: string, nativeGift?: string) => Promise<void>;
   };
 };
@@ -338,6 +339,13 @@ function Payment({
     const checked = review;
     setReview(undefined);
     void run(async () => {
+      if (emailPayment?.beforeSign && (checked.step ?? "send") === "send") {
+        emailPayment.beforeSign(
+          checked.order.nativeGift && checked.order.nativeGift > 0n
+            ? display(checked.order.nativeGift)
+            : undefined,
+        );
+      }
       const tx = await submitTransfer(config, account, checked);
       await verify(tx);
     });

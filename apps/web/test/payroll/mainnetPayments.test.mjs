@@ -244,13 +244,13 @@ describe("hosted mainnet dual-RPC payment verification", () => {
       /confirmation pending/,
     );
 
-    // Disagreement on verified nativeGift across endpoints (when draft leaves gift flexible) -> 409
+    // Disagreement on verified nativeGift across endpoints during hash-only recovery -> 409
     const splitGift = mainnetPayments(release, [
       makeReader({ txHash, giftWei: parseEther("0.005") }),
       makeReader({ txHash, giftWei: parseEther("0.006") }),
     ]);
     await expect(
-      splitGift.verify(scope, { ...draft, nativeGift: "0" }, txHash),
-    ).rejects.toThrow();
+      splitGift.verify(scope, { ...draft, nativeGift: undefined }, txHash),
+    ).rejects.toThrow(/confirmation pending/);
   });
 });

@@ -12,7 +12,12 @@ import {
   type Directory,
   type EmailPayment,
 } from "../team/directory/api";
-import { EmailPaymentList } from "../team/directory/EmailPayroll";
+import {
+  clearReviewedEmailGift,
+  EmailPaymentList,
+  readReviewedEmailGift,
+  saveReviewedEmailGift,
+} from "../team/directory/EmailPayroll";
 import {
   classifyDestination,
   resolveComputeAmount,
@@ -248,15 +253,18 @@ export function SendPayment({ config, account, connect }: Props) {
     if (!account?.team) return;
     setEmailDraft(undefined);
     setStatus({ busy: true, error: "" });
+    const persistedGift =
+      nativeGift ?? readReviewedEmailGift(config.deploymentBlockHash, id);
     try {
       const row = await teamApi(account, config.deploymentBlockHash).request(
         "confirmPayment",
         {
           id,
           hash: hash.trim(),
-          ...(nativeGift ? { nativeGift } : {}),
+          ...(persistedGift ? { nativeGift: persistedGift } : {}),
         },
       );
+      clearReviewedEmailGift(config.deploymentBlockHash, id);
       saveEmailRow(row);
       resetForm();
       if (row.mail === "Rejected" || row.mail === "Unconfirmed") {
@@ -434,6 +442,12 @@ export function SendPayment({ config, account, connect }: Props) {
                   destination={emailDraft.recipient}
                   emailPayment={{
                     email: emailDraft.email,
+                    beforeSign: (nativeGift) =>
+                      saveReviewedEmailGift(
+                        config.deploymentBlockHash,
+                        emailDraft.id,
+                        nativeGift,
+                      ),
                     verified: (hash, nativeGift) =>
                       confirmEmail(emailDraft.id, hash, nativeGift),
                   }}

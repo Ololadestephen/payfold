@@ -5,6 +5,44 @@ import { MAINNET, type Config } from "../../network/local";
 import { TransferForm } from "../../payroll/TransferForm";
 import { teamApi, TeamFailure, type Directory, type EmailPayment } from "./api";
 
+function emailGiftKey(scope: string, id: string) {
+  return `payfold:email-gift:${scope}:${id}`;
+}
+
+export function saveReviewedEmailGift(
+  scope: string,
+  id: string,
+  nativeGift?: string,
+) {
+  try {
+    const key = emailGiftKey(scope, id);
+    if (nativeGift) localStorage.setItem(key, nativeGift);
+    else localStorage.removeItem(key);
+  } catch {
+    // Storage may be unavailable; server-side recovery still reconciles from the on-chain tx.
+  }
+}
+
+export function readReviewedEmailGift(
+  scope: string,
+  id: string,
+): string | undefined {
+  try {
+    const value = localStorage.getItem(emailGiftKey(scope, id))?.trim();
+    return value || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function clearReviewedEmailGift(scope: string, id: string) {
+  try {
+    localStorage.removeItem(emailGiftKey(scope, id));
+  } catch {
+    // Ignore storage cleanup errors.
+  }
+}
+
 export function emailDeliveryStatus(mail: string | null) {
   switch (mail) {
     case "Submitted":
@@ -142,14 +180,17 @@ export function EmailPayroll({
     setDraft(undefined);
     setBusy(true);
     setError("");
+    const persistedGift =
+      nativeGift ?? readReviewedEmailGift(config.deploymentBlockHash, id);
     try {
       save(
         await request("confirmPayment", {
           id,
           hash: hash.trim(),
-          ...(nativeGift ? { nativeGift } : {}),
+          ...(persistedGift ? { nativeGift: persistedGift } : {}),
         }),
       );
+      clearReviewedEmailGift(config.deploymentBlockHash, id);
     } catch {
       setError(
         "We couldn’t confirm the receipt. Don’t pay again. Check Activity and verify the original transaction below.",
@@ -189,6 +230,12 @@ export function EmailPayroll({
             destination={draft.recipient}
             emailPayment={{
               email: draft.email,
+              beforeSign: (nativeGift) =>
+                saveReviewedEmailGift(
+                  config.deploymentBlockHash,
+                  draft.id,
+                  nativeGift,
+                ),
               verified: (hash, nativeGift) =>
                 confirm(draft.id, hash, nativeGift),
             }}

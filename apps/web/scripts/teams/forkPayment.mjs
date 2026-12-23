@@ -32,7 +32,8 @@ export function forkPayments(node, session) {
 }
 function expectedGiftWei(draft) {
   const raw = draft.nativeGift;
-  if (!raw || raw === "0") return 0n;
+  if (raw === undefined || raw === null) return undefined;
+  if (raw === "" || raw === "0") return 0n;
   return amount(raw, 18);
 }
 export async function verifyTransfer(node, draft, hash, payfoldAddress) {
@@ -42,7 +43,7 @@ export async function verifyTransfer(node, draft, hash, payfoldAddress) {
   ]);
   const block = await node.getBlock({ blockNumber: receipt.blockNumber });
   const value = amount(draft.shares);
-  const gift = expectedGiftWei(draft);
+  const expectedGift = expectedGiftWei(draft);
   const transfers = parseEventLogs({
     abi: erc20Abi,
     eventName: "Transfer",
@@ -67,7 +68,7 @@ export async function verifyTransfer(node, draft, hash, payfoldAddress) {
     isAddressEqual(delivery.to, draft.recipient);
 
   const isPlainTransfer =
-    gift === 0n &&
+    (expectedGift === undefined || expectedGift === 0n) &&
     !!tx.to &&
     isAddressEqual(tx.to, compute) &&
     tx.value === 0n &&
@@ -78,17 +79,19 @@ export async function verifyTransfer(node, draft, hash, payfoldAddress) {
         args: [draft.recipient, value],
       });
 
+  const contractGift = expectedGift ?? tx.value;
   let isContractPayment = false;
   if (
     payfoldAddress &&
     !!tx.to &&
     isAddressEqual(tx.to, payfoldAddress) &&
-    tx.value === gift &&
+    contractGift >= 0n &&
+    tx.value === contractGift &&
     tx.input ===
       encodeFunctionData({
         abi,
         functionName: "sendCompute",
-        args: [draft.recipient, value, gift],
+        args: [draft.recipient, value, contractGift],
       })
   ) {
     const directEvents = parseEventLogs({
@@ -104,12 +107,16 @@ export async function verifyTransfer(node, draft, hash, payfoldAddress) {
       isAddressEqual(ev.sender, draft.payer) &&
       isAddressEqual(ev.recipient, draft.recipient) &&
       ev.shares === value &&
-      ev.nativeGift === gift;
+      ev.nativeGift === contractGift;
   }
 
   requireTeam(
     baseValid && (isPlainTransfer || isContractPayment),
     "This transaction doesn’t match the prepared payment. Check Activity before doing anything else.",
   );
-  return { hash: block.hash, blockNumber: receipt.blockNumber, nativeGift: gift };
+  return {
+    hash: block.hash,
+    blockNumber: receipt.blockNumber,
+    nativeGift: isContractPayment ? contractGift : 0n,
+  };
 }
