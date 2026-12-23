@@ -191,7 +191,7 @@ contract Payfold is ReentrancyGuardTransient {
         bytes32 cloneHash =
             keccak256(abi.encodePacked(hex"363d3d373d3d3d363d73", implementation, hex"5af43d82803e903d91602b57fd5bf3"));
         if (
-            candidate.codehash != cloneHash || !issuer.isComposite(candidate)
+            candidate == USDC || candidate.codehash != cloneHash || !issuer.isComposite(candidate)
                 || IComposite(candidate).factory() != factory_
         ) revert UnsupportedComposite();
         SUPPORTED = candidate;
@@ -310,7 +310,9 @@ contract Payfold is ReentrancyGuardTransient {
 
     /// @notice Withdraw an exact held USDC repayment amount when direct transfer to the lender failed.
     function withdrawRepayment(address to, uint256 amount) external nonReentrant {
-        if (to == address(0) || to == address(this) || amount == 0) revert InvalidLoanTerms();
+        if (to == address(0) || to == address(this) || to == USDC || to == SUPPORTED || amount == 0) {
+            revert InvalidLoanTerms();
+        }
         uint256 available = claimableUsdc[msg.sender];
         if (amount > available) revert LoanUnavailable();
         claimableUsdc[msg.sender] = available - amount;
@@ -319,21 +321,17 @@ contract Payfold is ReentrancyGuardTransient {
         emit RepaymentWithdrawn(msg.sender, to, amount);
     }
 
-    /// @notice Moves claimAt to min(block.timestamp + 48 hours, dueAt + 14 days) when USDC rejects zero-value
-    /// self-transfers and the borrower already holds the repayment balance and exact approval.
-    /// @dev Does not detect borrower-specific, amount-specific, or approval-only restrictions.
+    /// @notice Moves claimAt to min(block.timestamp + 48 hours, dueAt + 14 days) while repayment is open,
+    /// USDC rejects zero-value self-transfers, and the borrower holds the full repayment balance.
+    /// @dev Does not require USDC approval (which may be paused) and must be called before claimAt to preserve
+    /// default finality. Does not detect borrower-specific or amount-specific restrictions.
     function extendGraceOnUsdcPause(uint256 id) external nonReentrant {
         Loan storage loan = loans[id];
         if (loan.status != LoanStatus.Active) revert LoanUnavailable();
         if (msg.sender != loan.borrower) revert UnauthorizedLoanParty();
+        if (block.timestamp >= loan.claimAt) revert RepaymentClosed();
         uint64 cap = loan.dueAt + GRACE_PERIOD + MAX_GRACE_EXTENSION;
-        if (block.timestamp >= cap) revert GraceExtensionExhausted();
-        if (
-            IERC20(USDC).allowance(msg.sender, address(this)) != loan.repayment
-                || IERC20(USDC).balanceOf(msg.sender) < loan.repayment
-        ) {
-            revert LoanApprovalMismatch();
-        }
+        if (IERC20(USDC).balanceOf(msg.sender) < loan.repayment) revert LoanApprovalMismatch();
         if (_usdcTransferable()) revert UsdcNotRestricted();
         uint64 nextClaimAt = uint64(block.timestamp) + GRACE_PERIOD;
         if (nextClaimAt > cap) nextClaimAt = cap;
@@ -344,7 +342,8 @@ contract Payfold is ReentrancyGuardTransient {
 
     /// @notice Either party can settle after grace. The lender receives at most 80% of shares, without a price oracle.
     /// @dev Blocks collateral claims before dueAt + 14 days while a zero-value USDC self-transfer fails. If a pause
-    /// ends after claimAt without a recorded extension, claims resume while repayment remains closed.
+    /// spans claimAt without an extension recorded before claimAt, repayment stays closed and claims resume once
+    /// transfers work or at dueAt + 14 days.
     function claimCollateral(uint256 id) external nonReentrant {
         Loan storage loan = loans[id];
         if (loan.status != LoanStatus.Active) revert LoanUnavailable();
@@ -367,16 +366,16 @@ contract Payfold is ReentrancyGuardTransient {
         _moveExact(IERC20(SUPPORTED), address(this), loan.borrower, loan.collateral - lenderShare);
     }
 
-    function _callSucceeded(bool ok, bytes memory ret) private pure returns (bool) {
+    function _callSucceeded(address target, bool ok, bytes memory ret) private view returns (bool) {
         if (!ok) return false;
-        if (ret.length == 0) return true;
+        if (ret.length == 0) return target.code.length > 0;
         if (ret.length != 32) return false;
-        return abi.decode(ret, (bool));
+        return abi.decode(ret, (uint256)) == 1;
     }
 
     function _usdcTransferable() private returns (bool) {
         (bool ok, bytes memory ret) = USDC.call(abi.encodeCall(IERC20.transfer, (address(this), 0)));
-        return _callSucceeded(ok, ret);
+        return _callSucceeded(USDC, ok, ret);
     }
 
     function _tryMoveExact(IERC20 token, address from, address to, uint256 amount) private returns (bool) {
@@ -384,7 +383,7 @@ contract Payfold is ReentrancyGuardTransient {
         uint256 beforeFrom = token.balanceOf(from);
         uint256 beforeTo = token.balanceOf(to);
         (bool ok, bytes memory ret) = address(token).call(abi.encodeCall(IERC20.transferFrom, (from, to, amount)));
-        if (!_callSucceeded(ok, ret)) {
+        if (!_callSucceeded(address(token), ok, ret)) {
             if (
                 token.balanceOf(from) != beforeFrom || token.balanceOf(to) != beforeTo
                     || token.allowance(from, address(this)) != amount

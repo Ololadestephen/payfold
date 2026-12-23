@@ -5,7 +5,40 @@ import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {Payfold as S} from "../src/Payfold.sol";
 import {SettlementFixture, MockComposite, MockFactory, MockAsset} from "./SettlementFixture.sol";
 
+interface EtchVm {
+    function etch(address target, bytes calldata code) external;
+}
+
+contract UsdcSpoofFactory {
+    address private immutable IMPL;
+    address private immutable TARGET;
+
+    constructor(address implementation_, address target_) {
+        IMPL = implementation_;
+        TARGET = target_;
+    }
+
+    function implementation() external view returns (address) {
+        return IMPL;
+    }
+
+    function isComposite(address candidate) external view returns (bool) {
+        return candidate == TARGET;
+    }
+}
+
 contract BasketConfigurationTest is SettlementFixture {
+    function testRejectsUsdcAsSupportedComposite() public {
+        address usdc = app.USDC();
+        address impl = issuer.implementation();
+        UsdcSpoofFactory spoof = new UsdcSpoofFactory(impl, usdc);
+        bytes memory cloneCode = abi.encodePacked(hex"363d3d373d3d3d363d73", impl, hex"5af43d82803e903d91602b57fd5bf3");
+        EtchVm(address(VM)).etch(usdc, cloneCode);
+        MockComposite(usdc).configure(address(spoof), basket.assets());
+        VM.expectRevert(S.UnsupportedComposite.selector);
+        new S(address(spoof), singleton(usdc));
+    }
+
     function testFixedFactoryAndSingleBasket() public {
         require(app.factory() == address(issuer) && app.isSupportedComposite(address(basket)));
         require(!app.isSupportedComposite(address(issuer.create(basket.assets()))));

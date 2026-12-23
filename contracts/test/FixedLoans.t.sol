@@ -14,6 +14,8 @@ contract RestrictableUsd is MockAsset {
     bool public paused;
     bool public pauseApprovals;
     bool public blockNonZero;
+    bool public malformedZeroTransfer;
+    mapping(address => bool) public malformedTransferTo;
     mapping(address => bool) public blocked;
 
     error TokenPaused();
@@ -33,6 +35,14 @@ contract RestrictableUsd is MockAsset {
         blockNonZero = value;
     }
 
+    function setMalformedZeroTransfer(bool value) external {
+        malformedZeroTransfer = value;
+    }
+
+    function setMalformedTransferTo(address account, bool value) external {
+        malformedTransferTo[account] = value;
+    }
+
     function setBlocked(address account, bool value) external {
         blocked[account] = value;
     }
@@ -40,6 +50,26 @@ contract RestrictableUsd is MockAsset {
     function approve(address spender, uint256 value) public override returns (bool) {
         if (pauseApprovals) revert ApprovalsPaused();
         return super.approve(spender, value);
+    }
+
+    function transfer(address to, uint256 value) public override returns (bool) {
+        if (malformedZeroTransfer && value == 0) {
+            assembly {
+                mstore(0x00, 2)
+                return(0x00, 0x20)
+            }
+        }
+        return super.transfer(to, value);
+    }
+
+    function transferFrom(address from, address to, uint256 value) public override returns (bool) {
+        if (malformedTransferTo[to]) {
+            assembly {
+                mstore(0x00, 2)
+                return(0x00, 0x20)
+            }
+        }
+        return super.transferFrom(from, to, value);
     }
 
     function _update(address from, address to, uint256 value) internal override {
@@ -312,6 +342,12 @@ contract FixedLoansTest is SettlementFixture {
         app.withdrawRepayment(address(app), loan1.repayment);
         VM.expectRevert(S.InvalidLoanTerms.selector);
         VM.prank(LENDER);
+        app.withdrawRepayment(address(usd), loan1.repayment);
+        VM.expectRevert(S.InvalidLoanTerms.selector);
+        VM.prank(LENDER);
+        app.withdrawRepayment(address(basket), loan1.repayment);
+        VM.expectRevert(S.InvalidLoanTerms.selector);
+        VM.prank(LENDER);
         app.withdrawRepayment(OTHER, 0);
         VM.expectRevert(S.LoanUnavailable.selector);
         VM.prank(LENDER);
@@ -351,27 +387,27 @@ contract FixedLoansTest is SettlementFixture {
         S.Loan memory loan = app.getLoan(id);
 
         // Cannot abuse grace extension while USDC is transferable.
-        approveUsd(PAYER, loan.repayment);
         VM.warp(loan.claimAt - 1 hours);
         VM.expectRevert(S.UsdcNotRestricted.selector);
         VM.prank(PAYER);
         app.extendGraceOnUsdcPause(id);
 
-        // Global USDC pause hits across claimAt.
+        // Borrower with insufficient USDC balance cannot extend even during a pause.
+        uint256 payerBalance = usd.balanceOf(PAYER);
+        VM.prank(PAYER);
+        require(usd.transfer(OTHER, payerBalance - (loan.repayment - 1)));
         usd.setPaused(true);
-        VM.warp(loan.claimAt);
-        VM.expectRevert(S.UsdcTransfersRestricted.selector);
-        VM.prank(LENDER);
-        app.claimCollateral(id);
-
-        // Borrower without exact approval cannot extend.
-        approveUsd(PAYER, 0);
         VM.expectRevert(S.LoanApprovalMismatch.selector);
         VM.prank(PAYER);
         app.extendGraceOnUsdcPause(id);
+        usd.setPaused(false);
+        VM.prank(OTHER);
+        require(usd.transfer(PAYER, payerBalance - (loan.repayment - 1)));
 
-        // Borrower with ready balance + exact approval extends grace by 48 hours from the call.
-        approveUsd(PAYER, loan.repayment);
+        // Global USDC pause hits before claimAt (even with zero USDC allowance and approvals paused).
+        usd.setPaused(true);
+        usd.setPauseApprovals(true);
+        require(usd.allowance(PAYER, address(app)) == 0);
         uint64 expectedClaimAt = uint64(block.timestamp) + 2 days;
         VM.expectEmit(address(app));
         emit S.LoanGraceExtended(id, PAYER, expectedClaimAt);
@@ -379,9 +415,11 @@ contract FixedLoansTest is SettlementFixture {
         app.extendGraceOnUsdcPause(id);
         require(app.getLoan(id).claimAt == expectedClaimAt);
 
-        // Once USDC unpauses during the extended window, borrower repays cleanly.
+        // Once USDC unpauses during the extended window, borrower approves and repays cleanly.
         usd.setPaused(false);
+        usd.setPauseApprovals(false);
         VM.warp(expectedClaimAt - 1);
+        approveUsd(PAYER, loan.repayment);
         VM.prank(PAYER);
         app.repayLoan(id);
         require(app.getLoan(id).status == S.LoanStatus.Repaid && basket.balanceOf(PAYER) == 1e24);
@@ -391,23 +429,37 @@ contract FixedLoansTest is SettlementFixture {
         take(id2);
         S.Loan memory loan2 = app.getLoan(id2);
         usd.setPaused(true);
-        VM.warp(loan2.dueAt + 14 days - 1);
-        VM.expectRevert(S.UsdcTransfersRestricted.selector);
-        VM.prank(LENDER);
-        app.claimCollateral(id2);
 
-        VM.warp(loan2.dueAt + 14 days);
-        approveUsd(PAYER, loan2.repayment);
+        // Repeated extensions before each claimAt cap at dueAt + 14 days, then revert GraceExtensionExhausted.
+        for (uint256 step; step < 6; ++step) {
+            VM.warp(app.getLoan(id2).claimAt - 1);
+            VM.prank(PAYER);
+            app.extendGraceOnUsdcPause(id2);
+        }
+        VM.warp(app.getLoan(id2).claimAt - 1);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id2);
+        require(app.getLoan(id2).claimAt == loan2.dueAt + 14 days);
+
+        VM.warp(loan2.dueAt + 14 days - 1);
         VM.expectRevert(S.GraceExtensionExhausted.selector);
         VM.prank(PAYER);
         app.extendGraceOnUsdcPause(id2);
+        VM.expectRevert(S.GracePeriodActive.selector);
+        VM.prank(LENDER);
+        app.claimCollateral(id2);
 
+        // At dueAt + 14 days, repayment/extension stay closed and lender can claim despite the pause.
+        VM.warp(loan2.dueAt + 14 days);
+        VM.expectRevert(S.RepaymentClosed.selector);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id2);
         VM.prank(LENDER);
         app.claimCollateral(id2);
         require(app.getLoan(id2).status == S.LoanStatus.Claimed && app.lockedCompute() == 0);
     }
 
-    function testGraceLimitationsAmountSpecificApprovalPauseEarlyExtendAndLateUnpause() public {
+    function testGraceLimitationsApprovalPauseConcurrentLoansAndDefaultFinality() public {
         // 1) Amount-specific restriction: zero-value self-transfer succeeds, nonzero transferFrom fails.
         uint256 id1 = offer(PAYER);
         take(id1);
@@ -435,45 +487,108 @@ contract FixedLoansTest is SettlementFixture {
         uint256 id2 = offer(PAYER);
         take(id2);
         S.Loan memory loan2 = app.getLoan(id2);
-        approveUsd(PAYER, loan2.repayment);
         usd.setPaused(true);
         VM.warp(loan2.dueAt + 1 hours);
         VM.prank(PAYER);
         app.extendGraceOnUsdcPause(id2);
         require(app.getLoan(id2).claimAt == loan2.claimAt + 1 hours);
         usd.setPaused(false);
+        approveUsd(PAYER, loan2.repayment);
         VM.prank(PAYER);
         app.repayLoan(id2);
 
-        // 3) Approvals paused during transfer pause + pause ending past claimAt without extension.
+        // 3) M-1: Concurrent loans with different repayment amounts both extend while approve() is paused.
+        usd.mint(LENDER2, 100e6);
         uint256 id3 = offer(PAYER);
         take(id3);
+        approveUsd(LENDER2, 15e6);
+        VM.prank(LENDER2);
+        uint256 id4 = app.createOffer(15e6, 1 ether, 15150000, uint64(block.timestamp + 1 days), 30 days, PAYER);
+        take(id4);
         S.Loan memory loan3 = app.getLoan(id3);
+        S.Loan memory loan4 = app.getLoan(id4);
+        require(loan3.repayment != loan4.repayment);
+
         usd.setPaused(true);
         usd.setPauseApprovals(true);
-
         VM.expectRevert(RestrictableUsd.ApprovalsPaused.selector);
         VM.prank(PAYER);
         usd.approve(address(app), loan3.repayment);
 
-        VM.warp(loan3.claimAt);
-        VM.expectRevert(S.LoanApprovalMismatch.selector);
+        VM.warp(loan3.claimAt - 1 hours);
         VM.prank(PAYER);
         app.extendGraceOnUsdcPause(id3);
-        VM.expectRevert(S.UsdcTransfersRestricted.selector);
-        VM.prank(LENDER);
-        app.claimCollateral(id3);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id4);
+        require(app.getLoan(id3).claimAt == uint64(block.timestamp) + 2 days);
+        require(app.getLoan(id4).claimAt == uint64(block.timestamp) + 2 days);
 
-        // Pause ends 1 hour past claimAt without a recorded extension: repayment stays closed and claim resumes.
         usd.setPaused(false);
         usd.setPauseApprovals(false);
-        VM.warp(loan3.claimAt + 1 hours);
         approveUsd(PAYER, loan3.repayment);
-        VM.expectRevert(S.RepaymentClosed.selector);
         VM.prank(PAYER);
         app.repayLoan(id3);
+        approveUsd(PAYER, loan4.repayment);
+        VM.prank(PAYER);
+        app.repayLoan(id4);
+
+        // 4) M-2: Defaulted borrower past claimAt cannot resurrect an expired loan during a later USDC pause.
+        uint256 id5 = offer(PAYER);
+        take(id5);
+        S.Loan memory loan5 = app.getLoan(id5);
+        // Healthy USDC through claimAt; borrower defaults and lender waits before claiming.
+        VM.warp(loan5.claimAt + 2 days);
+        // Later USDC pause occurs before dueAt + 14 days: borrower still cannot extend or repay.
+        usd.setPaused(true);
+        VM.expectRevert(S.RepaymentClosed.selector);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id5);
+        VM.expectRevert(S.UsdcTransfersRestricted.selector);
         VM.prank(LENDER);
-        app.claimCollateral(id3);
-        require(app.getLoan(id3).status == S.LoanStatus.Claimed);
+        app.claimCollateral(id5);
+
+        // Once pause clears, repayment stays closed and lender claims the vested default split.
+        usd.setPaused(false);
+        approveUsd(PAYER, loan5.repayment);
+        VM.expectRevert(S.RepaymentClosed.selector);
+        VM.prank(PAYER);
+        app.repayLoan(id5);
+        VM.prank(LENDER);
+        app.claimCollateral(id5);
+        require(app.getLoan(id5).status == S.LoanStatus.Claimed);
+    }
+
+    function testMalformedNonBooleanReturnAndCodelessTokenDoNotPanicOrFalsePass() public {
+        uint256 id1 = offer(PAYER);
+        take(id1);
+        S.Loan memory loan1 = app.getLoan(id1);
+
+        // Non-boolean 32-byte word (uint256(2)) in zero-value probe cleanly reports restricted without ABI panic.
+        usd.setMalformedZeroTransfer(true);
+        VM.warp(loan1.claimAt - 1 hours);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id1);
+        require(app.getLoan(id1).claimAt == uint64(block.timestamp) + 2 days);
+
+        // Non-boolean 32-byte word (uint256(2)) in direct transferFrom cleanly triggers held-USDC fallback.
+        usd.setMalformedZeroTransfer(false);
+        usd.setMalformedTransferTo(LENDER, true);
+        approveUsd(PAYER, loan1.repayment);
+        VM.expectEmit(address(app));
+        emit S.RepaymentHeld(id1, LENDER, loan1.repayment);
+        VM.prank(PAYER);
+        app.repayLoan(id1);
+        require(app.getLoan(id1).status == S.LoanStatus.Repaid && app.claimableUsdc(LENDER) == loan1.repayment);
+        usd.setMalformedTransferTo(LENDER, false);
+
+        // Codeless USDC address returns (true, "") on low-level call; _callSucceeded must return false.
+        uint256 id2 = offer(PAYER);
+        take(id2);
+        S.Loan memory loan2 = app.getLoan(id2);
+        VM.warp(loan2.claimAt);
+        FORK.etch(address(usd), "");
+        VM.expectRevert(S.UsdcTransfersRestricted.selector);
+        VM.prank(LENDER);
+        app.claimCollateral(id2);
     }
 }

@@ -48,7 +48,7 @@ contract SettlementForkTest is ComputeFixture {
 
     function testBatchCreditsAndSeparateReceipts() public {
         S settlement = deploySettlement();
-        require(address(settlement).codehash == 0x5f74c5de89ffb3019c0a25f487872393164de9d68d6f4753f9b63b6b5e80b638);
+        require(address(settlement).codehash == 0xf0f5f48fe55098ecc97cb197645e831b50118052ce6c60543eb42809e062f1a8);
         uint256[] memory ids = new uint256[](2);
         ids[0] = issue(settlement, terms(0, "keep"));
         ids[1] = issue(settlement, terms(1, "redeem"));
