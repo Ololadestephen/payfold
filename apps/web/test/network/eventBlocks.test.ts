@@ -1,3 +1,4 @@
+import { readLogRanges } from "../../src/network/logRanges";
 import { expect, it, vi } from "vitest";
 
 import { eventBlocks } from "../../src/lending/eventBlocks";
@@ -31,4 +32,10 @@ it("splits inclusive ranges and deduplicates relevant mined blocks", async () =>
 it("reports incomplete ranges instead of showing empty history", async () => {
   logs.mockRejectedValueOnce(Error("offline"));
   await expect(eventBlocks(config, 11n)).rejects.toThrow("offline");
+});
+
+it("rejects a head behind deployment before reading logs", async () => {
+  const read = vi.fn();
+  await expect(readLogRanges(2n, 1n, read)).rejects.toThrow(/behind/);
+  expect(read).not.toHaveBeenCalled();
 });

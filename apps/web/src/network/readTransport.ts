@@ -35,7 +35,7 @@ function reserve(url: string) {
   const turn = queues.get(url) ?? Promise.resolve();
   queues.set(
     url,
-    turn.then(() => wait(550)),
+    turn.then(() => wait(750)),
   );
   return turn;
 }
@@ -64,7 +64,12 @@ export function readTransport(url: string, batch = true) {
         throw Error("Only public network reads are supported.");
       for (let attempt = 0; ; attempt++) {
         try {
-          return await underlying.request(input, options);
+          return await underlying.request(
+            input,
+            input.method === "eth_getLogs" && !options?.signal
+              ? { ...options, dedupe: true }
+              : options,
+          );
         } catch (error) {
           if (attempt >= 2 || !throttled(error) || options?.signal?.aborted)
             throw error;

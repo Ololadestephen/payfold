@@ -53,3 +53,21 @@ it("retries a limited read, then stops on a real RPC error", async () => {
   await expect(node("throttled").getBlockNumber()).rejects.toThrow();
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+it("shares identical in-flight log reads without caching the next verification", async () => {
+  const fetch = vi.fn(async (_url, init) =>
+    Response.json(
+      JSON.parse(init.body).map(({ id }: { id: number }) => ({
+        id,
+        jsonrpc: "2.0",
+        result: [],
+      })),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const rpc = node("logs");
+  const read = () => rpc.getLogs({ fromBlock: 1n, toBlock: 2n });
+  await Promise.all([read(), read()]);
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toHaveLength(1);
+  await read();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
