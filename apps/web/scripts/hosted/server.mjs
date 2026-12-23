@@ -5,6 +5,43 @@ import { teamServer } from "../teams/http.mjs";
 import { requireTeam } from "../teams/identity.mjs";
 import { teamService } from "../teams/service.mjs";
 
+// Privy's web CSP plus the read endpoints used by the payment app.
+function contentSecurityPolicy(production) {
+  const frames =
+    "https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org";
+  const connections = [
+    "'self'",
+    "https://auth.privy.io",
+    "https://*.rpc.privy.systems",
+    "https://explorer-api.walletconnect.com",
+    "wss://relay.walletconnect.com",
+    "wss://relay.walletconnect.org",
+    "wss://www.walletlink.org",
+  ];
+  if (production)
+    connections.push(
+      "https://api.montramarkets.xyz",
+      "https://rpc.elysium.kinetiq.xyz",
+      "https://rpc.montramarkets.xyz",
+    );
+  return [
+    "default-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "child-src " + frames,
+    "frame-src " + frames + " https://challenges.cloudflare.com",
+    "connect-src " + connections.join(" "),
+    "worker-src 'self'",
+    "manifest-src 'self'",
+  ].join("; ");
+}
+
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -58,15 +95,12 @@ export function hostedServer({
     requireTeam(statSync(join(root, file)).isFile());
   let remaining = 120,
     reset = 0;
+  const policy = contentSecurityPolicy(production);
   function serve(req, res) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
-    res.setHeader(
-      "Content-Security-Policy",
-      "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
-    );
-    if (production)
-      res.setHeader("Strict-Transport-Security", "max-age=31536000");
+    res.setHeader("Content-Security-Policy", policy);
+    res.setHeader("Strict-Transport-Security", "max-age=31536000");
     if (req.method === "GET" || req.method === "HEAD") {
       const url = req.url.split("?")[0];
       if (url === "/healthz") {

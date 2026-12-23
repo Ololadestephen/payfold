@@ -6,6 +6,44 @@ import { once } from "node:events";
 import { hostedServer } from "../../scripts/hosted/server.mjs";
 import { teamStore } from "../../scripts/teams/store.mjs";
 import { randomBytes } from "node:crypto";
+
+function checkPolicy(response, production) {
+  const directives = response.headers
+    .get("content-security-policy")
+    .split("; ");
+  expect(directives).toEqual(
+    expect.arrayContaining([
+      "default-src 'self'",
+      "script-src 'self' https://challenges.cloudflare.com",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
+      expect.stringMatching(/^frame-src https:\/\/auth\.privy\.io /),
+    ]),
+  );
+  const connections = directives
+    .find((d) => d.startsWith("connect-src "))
+    .split(" ");
+  expect(connections).toEqual(
+    expect.arrayContaining([
+      "'self'",
+      "https://auth.privy.io",
+      "wss://relay.walletconnect.com",
+    ]),
+  );
+  expect(connections).not.toContain("*");
+  for (const host of [
+    "rpc.elysium.kinetiq.xyz",
+    "rpc.montramarkets.xyz",
+    "api.montramarkets.xyz",
+  ])
+    expect(connections.includes("https://" + host)).toBe(production);
+  expect(response.headers.get("strict-transport-security")).toBe(
+    "max-age=31536000",
+  );
+}
+
 it("serves only pilot assets and isolates authenticated wallet invitations from payments", async ({
   onTestFinished,
 }) => {
@@ -36,6 +74,7 @@ it("serves only pilot assets and isolates authenticated wallet invitations from 
     store.close();
   });
   const url = "http://127.0.0.1:" + server.address().port;
+  checkPolicy(await fetch(url + "/"), false);
   const { scope } = await (await fetch(url + "/pilot.json")).json();
   expect(await (await fetch(url + "/healthz")).text()).toBe("ok");
   for (const path of [
@@ -120,6 +159,7 @@ it("serves the release shell and authenticated team API without pilot or local d
   }
   const headRes = await fetch(base + "/", { method: "HEAD" });
   expect(headRes.status).toBe(200);
+  checkPolicy(headRes, true);
   expect(await headRes.text()).toBe("");
   for (const file of [
     "/private.db",
