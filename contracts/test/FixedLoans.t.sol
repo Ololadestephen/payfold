@@ -12,21 +12,39 @@ interface LoanVm {
 
 contract RestrictableUsd is MockAsset {
     bool public paused;
+    bool public pauseApprovals;
+    bool public blockNonZero;
     mapping(address => bool) public blocked;
 
     error TokenPaused();
+    error ApprovalsPaused();
+    error NonZeroTransferBlocked();
     error AccountBlocked(address account);
 
     function setPaused(bool value) external {
         paused = value;
     }
 
+    function setPauseApprovals(bool value) external {
+        pauseApprovals = value;
+    }
+
+    function setBlockNonZero(bool value) external {
+        blockNonZero = value;
+    }
+
     function setBlocked(address account, bool value) external {
         blocked[account] = value;
     }
 
+    function approve(address spender, uint256 value) public override returns (bool) {
+        if (pauseApprovals) revert ApprovalsPaused();
+        return super.approve(spender, value);
+    }
+
     function _update(address from, address to, uint256 value) internal override {
         if (paused) revert TokenPaused();
+        if (blockNonZero && from != address(0) && to != address(0) && value > 0) revert NonZeroTransferBlocked();
         if (from != address(0) && blocked[from]) revert AccountBlocked(from);
         if (to != address(0) && blocked[to]) revert AccountBlocked(to);
         super._update(from, to, value);
@@ -36,6 +54,7 @@ contract RestrictableUsd is MockAsset {
 contract FixedLoansTest is SettlementFixture {
     LoanVm private constant FORK = LoanVm(address(VM));
     address private constant LENDER = address(0xA1);
+    address private constant LENDER2 = address(0xA2);
     address private constant OTHER = address(0xB1);
     RestrictableUsd private usd;
 
@@ -235,51 +254,95 @@ contract FixedLoansTest is SettlementFixture {
         app.claimCollateral(id);
     }
 
-    function testRepaymentFallbackWhenLenderRestrictedOnUsdc() public {
-        uint256 id = offer(PAYER);
-        take(id);
-        S.Loan memory loan = app.getLoan(id);
+    function testRepaymentFallbackMultipleLendersSuccessiveCreditsAndExactWithdrawals() public {
+        usd.mint(LENDER2, 100e6);
+        uint256 id1 = offer(PAYER);
+        take(id1);
+        uint256 id2 = offer(PAYER);
+        take(id2);
 
-        // Restrict the lender's address on USDC after loan origination.
+        approveUsd(LENDER2, 15e6);
+        VM.prank(LENDER2);
+        uint256 id3 = app.createOffer(15e6, 1 ether, 15150000, uint64(block.timestamp + 1 days), 30 days, PAYER);
+        take(id3);
+
+        S.Loan memory loan1 = app.getLoan(id1);
+        S.Loan memory loan2 = app.getLoan(id2);
+        S.Loan memory loan3 = app.getLoan(id3);
+
+        // Restrict both lenders on USDC after origination.
         usd.setBlocked(LENDER, true);
-        approveUsd(PAYER, loan.repayment);
+        usd.setBlocked(LENDER2, true);
 
+        // First held credit for LENDER.
+        approveUsd(PAYER, loan1.repayment);
         VM.expectEmit(address(app));
-        emit S.RepaymentHeld(id, LENDER, loan.repayment);
+        emit S.RepaymentHeld(id1, LENDER, loan1.repayment);
         VM.expectEmit(address(app));
-        emit S.LoanRepaid(id, LENDER, PAYER);
+        emit S.LoanRepaid(id1, LENDER, PAYER);
         VM.prank(PAYER);
-        app.repayLoan(id);
+        app.repayLoan(id1);
 
-        // Borrower recovered full Compute collateral; lender's USDC is held safely for withdrawal.
-        require(app.getLoan(id).status == S.LoanStatus.Repaid);
+        // Second successive held credit for LENDER.
+        approveUsd(PAYER, loan2.repayment);
+        VM.expectEmit(address(app));
+        emit S.RepaymentHeld(id2, LENDER, loan2.repayment);
+        VM.prank(PAYER);
+        app.repayLoan(id2);
+
+        // Held credit for independent LENDER2.
+        approveUsd(PAYER, loan3.repayment);
+        VM.expectEmit(address(app));
+        emit S.RepaymentHeld(id3, LENDER2, loan3.repayment);
+        VM.prank(PAYER);
+        app.repayLoan(id3);
+
+        uint256 lenderTotal = loan1.repayment + loan2.repayment;
+        uint256 aggregate = lenderTotal + loan3.repayment;
         require(basket.balanceOf(PAYER) == 1e24 && app.lockedCompute() == 0 && app.activeDebts(PAYER) == 0);
-        require(app.lockedUsdc() == loan.repayment && app.claimableUsdc(LENDER) == loan.repayment);
-        require(usd.balanceOf(address(app)) == loan.repayment && usd.allowance(PAYER, address(app)) == 0);
+        require(app.claimableUsdc(LENDER) == lenderTotal && app.claimableUsdc(LENDER2) == loan3.repayment);
+        require(app.lockedUsdc() == aggregate && usd.balanceOf(address(app)) == aggregate);
 
-        // Blocked or invalid withdrawal targets fail without losing the claimable balance.
+        // Invalid or blocked withdrawals preserve individual and aggregate accounting.
         VM.expectRevert(S.InvalidLoanTerms.selector);
         VM.prank(LENDER);
-        app.withdrawRepayment(address(0));
+        app.withdrawRepayment(address(0), loan1.repayment);
         VM.expectRevert(S.InvalidLoanTerms.selector);
         VM.prank(LENDER);
-        app.withdrawRepayment(address(app));
+        app.withdrawRepayment(address(app), loan1.repayment);
+        VM.expectRevert(S.InvalidLoanTerms.selector);
+        VM.prank(LENDER);
+        app.withdrawRepayment(OTHER, 0);
+        VM.expectRevert(S.LoanUnavailable.selector);
+        VM.prank(LENDER);
+        app.withdrawRepayment(OTHER, lenderTotal + 1);
         VM.expectRevert(abi.encodeWithSelector(RestrictableUsd.AccountBlocked.selector, LENDER));
         VM.prank(LENDER);
-        app.withdrawRepayment(LENDER);
-        require(app.claimableUsdc(LENDER) == loan.repayment && app.lockedUsdc() == loan.repayment);
+        app.withdrawRepayment(LENDER, loan1.repayment);
+        require(app.claimableUsdc(LENDER) == lenderTotal && app.lockedUsdc() == aggregate);
 
-        // Lender withdraws to an unrestricted address.
+        // Exact-amount withdrawal moves ONLY loan1.repayment; loan2.repayment and LENDER2 remain held.
         VM.expectEmit(address(app));
-        emit S.RepaymentWithdrawn(LENDER, OTHER, loan.repayment);
+        emit S.RepaymentWithdrawn(LENDER, OTHER, loan1.repayment);
         VM.prank(LENDER);
-        app.withdrawRepayment(OTHER);
-        require(usd.balanceOf(OTHER) == loan.repayment);
-        require(app.claimableUsdc(LENDER) == 0 && app.lockedUsdc() == 0 && usd.balanceOf(address(app)) == 0);
+        app.withdrawRepayment(OTHER, loan1.repayment);
+        require(usd.balanceOf(OTHER) == loan1.repayment);
+        require(app.claimableUsdc(LENDER) == loan2.repayment);
+        require(app.claimableUsdc(LENDER2) == loan3.repayment);
+        require(app.lockedUsdc() == loan2.repayment + loan3.repayment);
+
+        // Remaining credits withdraw independently to zero aggregate residue.
+        VM.prank(LENDER);
+        app.withdrawRepayment(OTHER, loan2.repayment);
+        VM.prank(LENDER2);
+        app.withdrawRepayment(OTHER, loan3.repayment);
+        require(usd.balanceOf(OTHER) == aggregate);
+        require(app.claimableUsdc(LENDER) == 0 && app.claimableUsdc(LENDER2) == 0);
+        require(app.lockedUsdc() == 0 && usd.balanceOf(address(app)) == 0);
 
         VM.expectRevert(S.LoanUnavailable.selector);
         VM.prank(LENDER);
-        app.withdrawRepayment(OTHER);
+        app.withdrawRepayment(OTHER, 1);
     }
 
     function testGlobalUsdcPauseBlocksSeizureAllowsBoundedExtensionAndUnlocksAtCap() public {
@@ -307,11 +370,11 @@ contract FixedLoansTest is SettlementFixture {
         VM.prank(PAYER);
         app.extendGraceOnUsdcPause(id);
 
-        // Borrower with ready balance + exact approval extends grace by 48 hours.
+        // Borrower with ready balance + exact approval extends grace by 48 hours from the call.
         approveUsd(PAYER, loan.repayment);
         uint64 expectedClaimAt = uint64(block.timestamp) + 2 days;
         VM.expectEmit(address(app));
-        emit S.LoanGraceExtended(id, expectedClaimAt);
+        emit S.LoanGraceExtended(id, PAYER, expectedClaimAt);
         VM.prank(PAYER);
         app.extendGraceOnUsdcPause(id);
         require(app.getLoan(id).claimAt == expectedClaimAt);
@@ -342,5 +405,75 @@ contract FixedLoansTest is SettlementFixture {
         VM.prank(LENDER);
         app.claimCollateral(id2);
         require(app.getLoan(id2).status == S.LoanStatus.Claimed && app.lockedCompute() == 0);
+    }
+
+    function testGraceLimitationsAmountSpecificApprovalPauseEarlyExtendAndLateUnpause() public {
+        // 1) Amount-specific restriction: zero-value self-transfer succeeds, nonzero transferFrom fails.
+        uint256 id1 = offer(PAYER);
+        take(id1);
+        S.Loan memory loan1 = app.getLoan(id1);
+        approveUsd(PAYER, loan1.repayment);
+        usd.setBlockNonZero(true);
+
+        VM.expectRevert(RestrictableUsd.NonZeroTransferBlocked.selector);
+        VM.prank(PAYER);
+        app.repayLoan(id1);
+
+        VM.warp(loan1.claimAt - 1 hours);
+        VM.expectRevert(S.UsdcNotRestricted.selector);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id1);
+
+        VM.warp(loan1.claimAt);
+        VM.prank(LENDER);
+        app.claimCollateral(id1);
+        require(app.getLoan(id1).status == S.LoanStatus.Claimed);
+        usd.setBlockNonZero(false);
+        approveUsd(PAYER, 0);
+
+        // 2) Early extension at dueAt + 1 hour moves claimAt by only 1 hour (48h from call).
+        uint256 id2 = offer(PAYER);
+        take(id2);
+        S.Loan memory loan2 = app.getLoan(id2);
+        approveUsd(PAYER, loan2.repayment);
+        usd.setPaused(true);
+        VM.warp(loan2.dueAt + 1 hours);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id2);
+        require(app.getLoan(id2).claimAt == loan2.claimAt + 1 hours);
+        usd.setPaused(false);
+        VM.prank(PAYER);
+        app.repayLoan(id2);
+
+        // 3) Approvals paused during transfer pause + pause ending past claimAt without extension.
+        uint256 id3 = offer(PAYER);
+        take(id3);
+        S.Loan memory loan3 = app.getLoan(id3);
+        usd.setPaused(true);
+        usd.setPauseApprovals(true);
+
+        VM.expectRevert(RestrictableUsd.ApprovalsPaused.selector);
+        VM.prank(PAYER);
+        usd.approve(address(app), loan3.repayment);
+
+        VM.warp(loan3.claimAt);
+        VM.expectRevert(S.LoanApprovalMismatch.selector);
+        VM.prank(PAYER);
+        app.extendGraceOnUsdcPause(id3);
+        VM.expectRevert(S.UsdcTransfersRestricted.selector);
+        VM.prank(LENDER);
+        app.claimCollateral(id3);
+
+        // Pause ends 1 hour past claimAt without a recorded extension: repayment stays closed and claim resumes.
+        usd.setPaused(false);
+        usd.setPauseApprovals(false);
+        VM.warp(loan3.claimAt + 1 hours);
+        approveUsd(PAYER, loan3.repayment);
+        VM.expectRevert(S.RepaymentClosed.selector);
+        VM.prank(PAYER);
+        app.repayLoan(id3);
+        VM.prank(LENDER);
+        app.claimCollateral(id3);
+        require(app.getLoan(id3).status == S.LoanStatus.Claimed);
     }
 }

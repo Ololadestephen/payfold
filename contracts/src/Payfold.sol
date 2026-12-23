@@ -20,7 +20,9 @@ interface IComposite {
 }
 
 /// @notice Compute invoice settlement and fixed-term USDC lending.
-/// @dev No owner or upgrade path. USDC moves directly between counterparties.
+/// @dev No owner or upgrade path. Compute collateral is held during active loans; USDC moves directly between
+/// counterparties unless a direct repayment transfer to the lender fails, in which case Payfold holds USDC until
+/// withdrawn by the lender.
 contract Payfold is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
 
@@ -67,7 +69,7 @@ contract Payfold is ReentrancyGuardTransient {
     event LoanRepaid(uint256 indexed id, address indexed lender, address indexed borrower);
     event RepaymentHeld(uint256 indexed id, address indexed lender, uint256 amount);
     event RepaymentWithdrawn(address indexed lender, address indexed to, uint256 amount);
-    event LoanGraceExtended(uint256 indexed id, uint64 claimAt);
+    event LoanGraceExtended(uint256 indexed id, address indexed borrower, uint64 claimAt);
     event CollateralClaimed(uint256 indexed id, address indexed lender, address indexed borrower);
 
     error UnsupportedLoanNetwork();
@@ -306,18 +308,20 @@ contract Payfold is ReentrancyGuardTransient {
         emit LoanRepaid(id, loan.lender, msg.sender);
     }
 
-    /// @notice Withdraw USDC repayment held by Payfold when direct transfer to the lender failed.
-    function withdrawRepayment(address to) external nonReentrant {
-        if (to == address(0) || to == address(this)) revert InvalidLoanTerms();
-        uint256 amount = claimableUsdc[msg.sender];
-        if (amount == 0) revert LoanUnavailable();
-        claimableUsdc[msg.sender] = 0;
+    /// @notice Withdraw an exact held USDC repayment amount when direct transfer to the lender failed.
+    function withdrawRepayment(address to, uint256 amount) external nonReentrant {
+        if (to == address(0) || to == address(this) || amount == 0) revert InvalidLoanTerms();
+        uint256 available = claimableUsdc[msg.sender];
+        if (amount > available) revert LoanUnavailable();
+        claimableUsdc[msg.sender] = available - amount;
         lockedUsdc -= amount;
         _moveExact(IERC20(USDC), address(this), to, amount);
         emit RepaymentWithdrawn(msg.sender, to, amount);
     }
 
-    /// @notice Extends repayment grace by 48 hours (up to dueAt + 14 days) if USDC transfers are restricted.
+    /// @notice Moves claimAt to min(block.timestamp + 48 hours, dueAt + 14 days) when USDC rejects zero-value
+    /// self-transfers and the borrower already holds the repayment balance and exact approval.
+    /// @dev Does not detect borrower-specific, amount-specific, or approval-only restrictions.
     function extendGraceOnUsdcPause(uint256 id) external nonReentrant {
         Loan storage loan = loans[id];
         if (loan.status != LoanStatus.Active) revert LoanUnavailable();
@@ -335,11 +339,12 @@ contract Payfold is ReentrancyGuardTransient {
         if (nextClaimAt > cap) nextClaimAt = cap;
         if (nextClaimAt <= loan.claimAt) revert GraceExtensionExhausted();
         loan.claimAt = nextClaimAt;
-        emit LoanGraceExtended(id, nextClaimAt);
+        emit LoanGraceExtended(id, msg.sender, nextClaimAt);
     }
 
     /// @notice Either party can settle after grace. The lender receives at most 80% of shares, without a price oracle.
-    /// @dev Blocks collateral seizure during a temporary USDC transfer restriction until dueAt + 14 days.
+    /// @dev Blocks collateral claims before dueAt + 14 days while a zero-value USDC self-transfer fails. If a pause
+    /// ends after claimAt without a recorded extension, claims resume while repayment remains closed.
     function claimCollateral(uint256 id) external nonReentrant {
         Loan storage loan = loans[id];
         if (loan.status != LoanStatus.Active) revert LoanUnavailable();
