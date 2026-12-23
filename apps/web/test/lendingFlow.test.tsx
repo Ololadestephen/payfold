@@ -17,7 +17,7 @@ afterEach(() => {
 it("shows fixed-term loans on regular forks and isolates the Morpho market", async () => {
   vi.spyOn(fixed, "book").mockRejectedValue(Error("Local fork changed"));
   render(<Lending config={config} view="Earn" />);
-  expect(screen.getByText(/Fixed term/)).toBeTruthy();
+  expect(screen.getByText(/Set a term of 1 to 90 days/)).toBeTruthy();
   expect(
     screen.queryByRole("button", { name: "Morpho simulation" }),
   ).toBeNull();
