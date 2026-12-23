@@ -117,7 +117,7 @@ export function ConversionAction({
 }) {
   const notify = useTransactionNotice();
   const [config, setConfig] = useState<Config>();
-  const [shares, setShares] = useState("0.04");
+  const [shares, setShares] = useState("");
   const { account, setAccount } = usePortfolioWallet();
   const signer =
     account && !account.local && isAddressEqual(account.address, holder)
@@ -235,104 +235,109 @@ export function ConversionAction({
 
   return (
     <section
-      className="portfolioHoldings"
+      className="overviewConversion"
       aria-labelledby="local-conversion-heading"
     >
-      <h2 tabIndex={-1} id="local-conversion-heading">
-        {MAINNET ? "Convert to USDC" : "Convert to USDC on the local fork"}
-      </h2>
-      <p>
-        Without prior approvals, you’ll sign twice to approve and once to swap.
-        Only the swap spends Compute.
-      </p>
-      {state && (
-        <dl className="connection">
-          <dt>Compute approval for Permit2</dt>
-          <dd>{display(state.allowed)} Compute</dd>
-          <dt>Router allowance</dt>
-          <dd>
-            {display(state.granted)} Compute
-            {state.granted > 0n &&
-              (BigInt(state.expiry) <= state.timestamp
-                ? " (expired)"
-                : " until " + date(BigInt(state.expiry)))}
-          </dd>
-        </dl>
-      )}
-      {!entry && (
-        <>
-          {!account && (
-            <button
-              className="outline"
-              disabled={busy}
-              onClick={() => setDialog("wallet")}
-            >
-              Sign in with a wallet
-            </button>
-          )}
-          {account && !signer && (
-            <p className="hint">
-              Disconnect your current wallet and sign in with the wallet that
-              holds this Compute.
-            </p>
-          )}
-          {signer && (
-            <>
-              <p className="wallet-address">{signer.address}</p>
-              <form
-                className="redemptionForm"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  prepare();
-                }}
+      <details className="overviewPanel" id="convert-panel">
+        <summary id="local-conversion-heading">
+          {MAINNET ? "Convert to USDC" : "Convert to USDC on the local fork"}
+        </summary>
+        <p className="hint">
+          You may need two approvals before the swap. Only the swap spends
+          Compute.
+        </p>
+        {state && (
+          <details className="overviewPanel balanceDetails">
+            <summary>Approval details</summary>
+            <dl className="connection">
+              <dt>Compute approval for Permit2</dt>
+              <dd>{display(state.allowed)} Compute</dd>
+              <dt>Router allowance</dt>
+              <dd>
+                {display(state.granted)} Compute
+                {state.granted > 0n &&
+                  (BigInt(state.expiry) <= state.timestamp
+                    ? " (expired)"
+                    : " until " + date(BigInt(state.expiry)))}
+              </dd>
+            </dl>
+          </details>
+        )}
+        {!entry && (
+          <>
+            {!account && (
+              <button
+                className="outline"
+                disabled={busy}
+                onClick={() => setDialog("wallet")}
               >
-                <label htmlFor="local-conversion-shares">
-                  Compute to convert
-                </label>
-                <input
-                  id="local-conversion-shares"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  required
-                  value={shares}
-                  onChange={(event) => setShares(event.target.value)}
-                />
-                {state && state.balance > 0n && (
+                Sign in with a wallet
+              </button>
+            )}
+            {account && !signer && (
+              <p className="hint">
+                Disconnect your current wallet and sign in with the wallet that
+                holds this Compute.
+              </p>
+            )}
+            {signer && (
+              <>
+                <form
+                  className="redemptionForm"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    prepare();
+                  }}
+                >
+                  <label htmlFor="local-conversion-shares">
+                    Compute to convert
+                  </label>
+                  <input
+                    id="local-conversion-shares"
+                    placeholder="0.00"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    required
+                    value={shares}
+                    onChange={(event) => setShares(event.target.value)}
+                  />
+                  {state && state.balance > 0n && (
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={busy}
+                      onClick={() => setShares(display(state.balance))}
+                    >
+                      Use all Compute
+                    </button>
+                  )}
+                  <button className="action" disabled={busy}>
+                    Review next conversion step
+                  </button>
+                </form>
+                {!!state?.allowed && (
                   <button
-                    type="button"
                     className="outline"
                     disabled={busy}
-                    onClick={() => setShares(display(state.balance))}
+                    onClick={() => prepare("token")}
                   >
-                    Use all Compute
+                    Revoke Compute approval
                   </button>
                 )}
-                <button className="action" disabled={busy}>
-                  Review next conversion step
-                </button>
-              </form>
-              {!!state?.allowed && (
-                <button
-                  className="outline"
-                  disabled={busy}
-                  onClick={() => prepare("token")}
-                >
-                  Revoke Compute approval
-                </button>
-              )}
-              {!!state?.granted && (
-                <button
-                  className="outline"
-                  disabled={busy}
-                  onClick={() => prepare("router")}
-                >
-                  Revoke router allowance
-                </button>
-              )}
-            </>
-          )}
-        </>
-      )}
+                {!!state?.granted && (
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => prepare("router")}
+                  >
+                    Revoke router allowance
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </details>
       {dialog === "wallet" && !account && (
         <WalletPicker
           browserOnly
@@ -440,12 +445,8 @@ export function ConversionAction({
         </div>
       )}
       {signer && (config.fixedTerm || config.lendingOracle) && (
-        <div className="paymentOptions">
-          <h2>Send USDC</h2>
-          <p>
-            Send USDC from your balance to an Elysium wallet in a separate
-            transaction.
-          </p>
+        <details className="overviewPanel">
+          <summary>Send USDC</summary>
           <TransferForm
             key={receipt?.hash}
             currency="USDC"
@@ -454,7 +455,7 @@ export function ConversionAction({
               receipt?.delivered ? display(receipt.delivered, 6) : undefined
             }
           />
-        </div>
+        </details>
       )}
       {busy && <p role="status">Checking conversion…</p>}
       {error && <p role="alert">{error}</p>}

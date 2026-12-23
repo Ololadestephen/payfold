@@ -340,6 +340,10 @@ async function checkConversionPreview(page) {
     await route.fulfill({ json: { jsonrpc: "2.0", id, result } });
   });
   try {
+    await page
+      .locator("summary")
+      .filter({ hasText: "Check swap rates" })
+      .click();
     const preview = page.getByRole("region", { name: "Preview a conversion" });
     const check = button(preview, "Check conversion quote");
     await preview.getByLabel("Shares to convert").fill("0.01");
@@ -377,7 +381,8 @@ async function checkRecipientPortfolio(page, after) {
     functionName: "previewRedeem",
     args: [after[1]],
   });
-  const assets = holdings.getByRole("listitem");
+  await holdings.getByText("Balance details").click();
+  const assets = holdings.locator(".portfolioAssets").getByRole("listitem");
   for (const [index, decimals] of [18, 8, 8, 8].entries()) {
     const values = assets.nth(index).getByRole("definition");
     assert.equal(
@@ -389,6 +394,7 @@ async function checkRecipientPortfolio(page, after) {
       formatUnits(amounts[index], decimals),
     );
   }
+  await page.locator("summary").filter({ hasText: "Redeem Compute" }).click();
   const sharesToRedeem = page.getByLabel("Shares to redeem");
   await sharesToRedeem.fill(formatUnits(after[1] + 1n, 18));
   await button(page, "Check redemption estimate").click();
@@ -479,6 +485,7 @@ async function recoverRedemptionWithMissingHash(page, earlierHash) {
     );
     assert.match(actualHash, /^0x[0-9a-f]{64}$/);
     await page.reload();
+    await page.locator("summary").filter({ hasText: "Redeem Compute" }).click();
     await button(page, "Check previous redemption").click();
     const hash = page.getByLabel("Transaction hash from wallet activity");
     await hash.fill(earlierHash);

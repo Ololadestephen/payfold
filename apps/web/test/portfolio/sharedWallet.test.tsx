@@ -87,6 +87,9 @@ it("keeps a linked holder's redemption review visible after connecting from the 
   vi.stubEnv("MODE", "e2e");
   render(<Workspace linked={config.recipient} />);
   fireEvent.click(
+    await screen.findByText("Redeem Compute", { selector: "summary" }),
+  );
+  fireEvent.click(
     await screen.findByRole("button", { name: "Check redemption estimate" }),
   );
   fireEvent.click(
@@ -164,6 +167,11 @@ it("requires a matching browser signer and a fresh conversion review after chang
   rerender(view({ ...browser, address: config.payer }));
   expect(screen.queryByRole("button", review)).toBeNull();
   rerender(view(browser));
+  fireEvent.click(screen.getByText(/Convert to USDC/, { selector: "summary" }));
+  expect(
+    (screen.getByLabelText("Compute to convert") as HTMLInputElement).value,
+  ).toBe("");
+  fireEvent.click(screen.getByText("Use all Compute"));
   fireEvent.click(screen.getByRole("button", review));
   await screen.findByRole("dialog", { name: "Approve Compute for Permit2" });
   rerender(view());

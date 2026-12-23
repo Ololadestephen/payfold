@@ -59,11 +59,13 @@
   padding: var(--s4) 0;
   border-top: 1px solid var(--line);
 }
-.portfolioAssets h3 {
+.portfolioAssets h4 {
   display: flex;
   gap: var(--s2);
   align-items: center;
+  margin: 0;
   font-size: var(--body);
+  font-weight: 600;
   letter-spacing: normal;
 }
 .portfolioAssets dl {

@@ -6,12 +6,17 @@ import { client, type Config } from "../../network/local";
 import { short } from "../../ui";
 import type { PortfolioSnapshot } from "./readPortfolio";
 
+const recentPaymentWindow = 2000n;
+
 // Read only the signed-in wallet's direct payment logs near this snapshot.
 // The transaction detail page separately verifies the receipt and finality.
 export async function recentPayments(config: Config, data: PortfolioSnapshot) {
   const { holder, block, blockHash } = data;
   const start = BigInt(config.deploymentBlock);
-  const fromBlock = block - 1999n > start ? block - 1999n : start;
+  const fromBlock =
+    block >= start + recentPaymentWindow
+      ? block - (recentPaymentWindow - 1n)
+      : start;
   const read = (args: { sender: Address } | { recipient: Address }) =>
     client.getContractEvents({
       address: config.address,
@@ -95,7 +100,7 @@ export function RecentPayments({
       ) : rows === null ? (
         <p>Recent payments are unavailable. Refresh to try again.</p>
       ) : rows.length === 0 ? (
-        <p>No direct payments in the latest 2,000 blocks.</p>
+        <p>No recent direct payments.</p>
       ) : (
         <ul>
           {rows.map(({ args, transactionHash, logIndex }) => {

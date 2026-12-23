@@ -109,6 +109,7 @@ try {
   assert.equal((await balances(worker.address)).shares, parseEther("0.01"));
   console.log("Verified direct credit");
   const p = await connect(worker, "#/portfolio/" + worker.address, 320);
+  await p.locator("#local-conversion-heading").click();
   await p.getByText("Use all Compute", { exact: true }).click();
   for (const label of [
     "Approve Compute for Permit2",
@@ -131,6 +132,7 @@ try {
   const { shares, cash } = await balances(worker.address);
   assert.equal(shares, 0n);
   assert(cash > 0n);
+  await p.locator("summary").filter({ hasText: "Send USDC" }).click();
   await transfer(p, "USDC", external.address, formatUnits(cash, 6));
   assert.equal((await balances(worker.address)).cash, 0n);
   assert.equal((await balances(external.address)).cash, cash);

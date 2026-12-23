@@ -19,8 +19,14 @@
   border-top: 1px solid var(--line);
   padding-top: var(--s4);
 }
+.overviewActions {
+  align-items: stretch;
+}
 .overviewActions > * {
   flex: 1 1 6rem;
+}
+.overviewActions :is(.action, .outline) {
+  min-height: 52px;
 }
 .recentPayments {
   margin: var(--s6) 0;
@@ -63,4 +69,98 @@
   height: 2rem;
   background: var(--tint);
   border-radius: var(--s2);
+}
+.portfolio .overviewPanel {
+  margin-top: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  background: var(--surface);
+  padding-inline: var(--inset);
+  overflow-wrap: anywhere;
+}
+.portfolio .overviewPanel > summary {
+  min-height: 54px;
+  font-weight: 600;
+}
+.overviewPanel > summary::after {
+  content: "+";
+  display: inline-block;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: var(--lead);
+}
+.overviewPanel[open] > summary::after {
+  content: "−";
+}
+.portfolio .overviewPanel[open] {
+  padding-bottom: var(--s4);
+}
+.portfolio .balanceDetails {
+  border: 0;
+  border-radius: 0;
+  padding-inline: 0;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.portfolio .balanceDetails > p,
+.portfolio .balanceDetails > .priceSource {
+  margin-top: var(--s2);
+}
+.portfolio .balanceDetails > .connection {
+  margin-top: var(--s2);
+  color: var(--text);
+}
+.portfolio .balanceDetails h3 {
+  margin-top: var(--s4);
+  color: var(--text);
+}
+.portfolio .balanceDetails .portfolioAssets {
+  color: var(--text);
+}
+.portfolio .overviewPanel > .outline {
+  margin-top: var(--s4);
+}
+.portfolio .overviewPanel > .outline + .outline {
+  margin-inline-start: var(--s2);
+}
+.portfolio .recentPayments {
+  margin: 0;
+}
+.portfolio .recentPayments > div,
+.portfolio .recentPayments h2 {
+  margin: 0;
+}
+.portfolio .recentPayments h2 {
+  font-size: var(--lead);
+}
+.portfolio .recentPayments p {
+  margin: var(--s2) 0 0;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.portfolio .overviewPanel > .portfolioHoldings {
+  margin-top: 0;
+  padding: 0;
+  border: none;
+}
+@media (max-width: 600px) {
+  .portfolio .overviewPanel > .outline {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+}
+@media (max-width: 480px) {
+  .overviewActions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--s1);
+  }
+  .overviewActions :is(.action, .outline) {
+    padding-inline: 0;
+    font-size: var(--small);
+  }
+  .overviewActions svg {
+    display: none;
+  }
 }

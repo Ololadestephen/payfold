@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ArrowLeftRight, ArrowUpRight } from "lucide-react";
 import {
   getAddress,
   isAddress,
@@ -33,6 +34,27 @@ function checkedAddress(input: string): Address | undefined {
     : undefined;
 }
 
+function shortBalance(value: bigint) {
+  const exact = display(value);
+  const [whole, fraction = ""] = exact.split(".");
+  if (fraction.length <= 6) return exact;
+  const digits = fraction.slice(0, 6).replace(/0+$/, "");
+  if (!digits && whole === "0") return "<0.000001";
+  return "≈ " + whole + (digits ? "." + digits : "");
+}
+
+function showConversion() {
+  const panel = document.getElementById("convert-panel");
+  if (panel instanceof HTMLDetailsElement) {
+    panel.open = true;
+    const target =
+      panel.querySelector<HTMLInputElement>("#local-conversion-shares") ??
+      panel.querySelector("summary");
+    target?.focus();
+    panel.scrollIntoView({ block: "nearest" });
+  }
+}
+
 function Holdings({
   data,
   ownConfig,
@@ -45,12 +67,11 @@ function Holdings({
     <section className="portfolioHoldings" aria-label="Wallet holdings">
       <div className="balanceHeading">
         <div>
-          <h2>Compute held</h2>
+          <h2>Compute balance</h2>
           <UsdEstimate shares={data.shares} />
           <p>
-            <strong>{display(data.shares)} Compute</strong>
+            <strong>{shortBalance(data.shares)} Compute</strong>
           </p>
-          <PriceSource />
         </div>
         <img alt="" src="/fold-art.svg" width="210" height="136" />
       </div>
@@ -63,78 +84,86 @@ function Holdings({
         <strong>
           {data.nativeBalance === undefined
             ? "HYPE unavailable"
-            : display(data.nativeBalance) + " HYPE"}
+            : shortBalance(data.nativeBalance) + " HYPE"}
         </strong>
       </div>
       {ownConfig && (
         <div className="overviewActions">
           <a className="action" href="#/send">
+            <ArrowUpRight size={17} aria-hidden />
             Send
           </a>
           <Receive address={data.holder} />
           {!SANDBOX &&
             data.block > conversionPin &&
             BigInt(ownConfig.deploymentBlock) > conversionPin && (
-              <button
-                className="outline"
-                onClick={() =>
-                  document.getElementById("local-conversion-heading")?.focus()
-                }
-              >
+              <button className="outline" onClick={showConversion}>
+                <ArrowLeftRight size={17} aria-hidden />
                 Convert
               </button>
             )}
         </div>
       )}
-      <p className="hint">
-        {MAINNET ? "Balances on Elysium at block " : "Local balances at block "}
-        {data.block.toLocaleString("en-US")}.
-      </p>
-      {ownConfig && <RecentPayments config={ownConfig} data={data} />}
-      <h2>Underlying assets</h2>
-      <ul className="portfolioAssets">
-        {assets.map(({ symbol, decimals }, index) => (
-          <li key={symbol}>
-            <h3>
-              <Coin i={index} />
-              <span>
-                {symbol}
-                <small>{assets[index].name}</small>
-              </span>
-            </h3>
-            <dl>
-              <div>
-                <dt>Held in wallet</dt>
-                <dd>
-                  {display(data.holdings[index], decimals)}
-                  <AssetValue units={data.holdings[index]} index={index} />
-                </dd>
-              </div>
-              {data.estimates && (
+      <details className="overviewPanel balanceDetails">
+        <summary>Balance details</summary>
+        <p>Exact balance · {display(data.shares)} Compute</p>
+        {data.nativeBalance !== undefined && (
+          <p>Gas balance · {display(data.nativeBalance)} HYPE</p>
+        )}
+        <PriceSource />
+        <p className="hint">
+          {MAINNET
+            ? "Balances on Elysium at block "
+            : "Local balances at block "}
+          {data.block.toLocaleString("en-US")}.
+        </p>
+        <h3>Underlying assets</h3>
+        <ul className="portfolioAssets">
+          {assets.map(({ symbol, decimals }, index) => (
+            <li key={symbol}>
+              <h4>
+                <Coin i={index} />
+                <span>
+                  {symbol}
+                  <small>{assets[index].name}</small>
+                </span>
+              </h4>
+              <dl>
                 <div>
-                  <dt>Estimated from redemption</dt>
+                  <dt>Held in wallet</dt>
                   <dd>
-                    {display(data.estimates[index], decimals)}
-                    <AssetValue units={data.estimates[index]} index={index} />
+                    {display(data.holdings[index], decimals)}
+                    <AssetValue units={data.holdings[index]} index={index} />
                   </dd>
                 </div>
-              )}
-            </dl>
-          </li>
-        ))}
-      </ul>
-      {estimateAvailable && (
-        <p className="hint">
-          Estimates show what you’d receive for all the Compute in this wallet.
-        </p>
-      )}
-      {!estimateAvailable && (
-        <p className="hint">
-          {data.shares === 0n
-            ? "This wallet has no Compute shares to redeem."
-            : "A redemption estimate is unavailable for this balance."}
-        </p>
-      )}
+                {data.estimates && (
+                  <div>
+                    <dt>Estimated from redemption</dt>
+                    <dd>
+                      {display(data.estimates[index], decimals)}
+                      <AssetValue units={data.estimates[index]} index={index} />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        {estimateAvailable && (
+          <p className="hint">
+            Estimates show what you’d receive for all the Compute in this
+            wallet.
+          </p>
+        )}
+        {!estimateAvailable && (
+          <p className="hint">
+            {data.shares === 0n
+              ? "This wallet has no Compute shares to redeem."
+              : "A redemption estimate is unavailable for this balance."}
+          </p>
+        )}
+      </details>
+      {ownConfig && <RecentPayments config={ownConfig} data={data} />}
     </section>
   );
 }
@@ -272,12 +301,26 @@ export function Portfolio({
               verifiedConfig={config}
             />
           )}
-          {!SANDBOX && <RedemptionAction snapshot={current.data} />}
+          {(!SANDBOX || current.data.shares > 0n) && (
+            <details
+              className="overviewPanel"
+              key={"redeem-" + current.data.holder}
+            >
+              <summary>Redeem Compute</summary>
+              {current.data.shares > 0n && (
+                <RedemptionPreview snapshot={current.data} />
+              )}
+              {!SANDBOX && <RedemptionAction snapshot={current.data} />}
+            </details>
+          )}
           {current.data.shares > 0n && (
-            <>
-              <RedemptionPreview snapshot={current.data} />
+            <details
+              className="overviewPanel"
+              key={"quote-" + current.data.holder}
+            >
+              <summary>Check swap rates</summary>
               <ConversionPreview balance={current.data.shares} />
-            </>
+            </details>
           )}
           {SANDBOX && (
             <p className="hint">
