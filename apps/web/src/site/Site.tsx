@@ -16,6 +16,7 @@ import { SANDBOX } from "../network/local";
 import "./site.css";
 import "./sections.css";
 import "./responsive.css";
+import "./landing.css";
 
 const networkLabel = MAINNET
   ? "Elysium mainnet"
@@ -45,9 +46,6 @@ function Header({ hash }: { hash: string }) {
     >
       <nav aria-label="Main" className="wrap">
         <Brand />
-        <a className="go" href="/#/dashboard">
-          Launch app
-        </a>
         <button
           ref={trigger}
           className="menu"
@@ -70,6 +68,9 @@ function Header({ hash }: { hash: string }) {
             </a>
           ))}
         </div>
+        <a className="go" href="/#/dashboard">
+          Launch app
+        </a>
       </nav>
     </header>
   );
@@ -168,23 +169,38 @@ function Home() {
       <Calculator payout={payout} />
       <Basket />
       <Confidence />
-      <section className="common wrap">
+      <section
+        className="aboutPayfold wrap split"
+        aria-labelledby="about-title"
+      >
         <div>
-          <h2>
-            Common <em>questions</em>
+          <h2 id="about-title">
+            About <em>Payfold</em>
           </h2>
-          <a href="/#/faq" className="textLink">
-            Read all questions
-          </a>
+          <p>
+            We built Payfold for people who work together but don’t all use the
+            same wallet.
+          </p>
+          <p>
+            Pay a teammate by email, even if they’ve never used a wallet. They
+            can keep their Compute shares, redeem the assets or convert to USDC.
+          </p>
         </div>
+        <div className="aboutArtwork" aria-hidden="true">
+          <img src="/fold-art.svg" alt="" width="420" height="272" />
+        </div>
+      </section>
+      <section className="common wrap" aria-labelledby="common-title">
+        <h2 id="common-title">Questions? We have answers.</h2>
         <CommonQuestions />
+        <a href="/#/faq" className="textLink">
+          Read all questions
+        </a>
       </section>
       <section className="wrap closing">
-        <h2>
-          Send your first <em>payment</em>
-        </h2>
+        <h2>Send your first payment</h2>
+        <p>All you need from the recipient is an email or wallet address.</p>
         <a className="action" href="/#/send">
-          <Send />
           Send payment
         </a>
       </section>

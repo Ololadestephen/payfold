@@ -94,9 +94,6 @@
 .site .lookup p:empty {
   margin: 0;
 }
-.common {
-  align-items: start;
-}
 .common .textLink {
   margin-top: var(--s4);
 }
@@ -148,26 +145,17 @@
   margin-top: var(--s3);
 }
 .teams.split,
-.audience.split,
-.closing {
+.audience.split {
   border-top: 1px solid var(--line);
 }
 .teams.split,
 .audience.split,
-.confidence,
-.closing {
+.confidence {
   padding-block: clamp(var(--s7), 7vw, var(--s9));
 }
 .teams.split h3:first-child,
 .audience.split h3:first-child {
   margin: 0;
-}
-.closing {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s5);
 }
 .confidence > div {
   display: grid;

@@ -161,6 +161,12 @@ it("reveals the portfolio inside the example invoice without starting a payment"
       name: "Send Compute by email or wallet.",
     }),
   ).toBeTruthy();
+  expect(screen.getByRole("region", { name: "About Payfold" })).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: "Read all questions" })
+      .getAttribute("href"),
+  ).toBe("/#/faq");
   expect(screen.queryByText("For teams")).toBeNull();
   expect(document.querySelector('a[href$="#/create"]')).toBeNull();
   expect(screen.queryByText(/Check a receipt/)).toBeNull();

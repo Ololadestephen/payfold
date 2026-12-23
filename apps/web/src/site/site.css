@@ -107,8 +107,7 @@
 .networkNote svg {
   width: 1rem;
 }
-.split,
-.common {
+.split {
   display: grid;
   grid-template-columns: 42% 50%;
   justify-content: space-between;
@@ -181,8 +180,11 @@
   color: var(--muted);
 }
 @media (min-width: 1001px) {
-  .go {
-    order: 1;
+  .site header nav {
+    gap: clamp(var(--s4), 2.6vw, var(--s7));
+  }
+  .pages {
+    margin-left: auto;
   }
 }
 

@@ -3,6 +3,7 @@
     min-height: 76px;
   }
   .menu {
+    order: 1;
     display: inline-flex;
     margin-right: calc(-1 * var(--s2));
   }
@@ -48,8 +49,7 @@
     font-size: var(--small);
   }
   .intro,
-  .split,
-  .common {
+  .split {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s6);
   }

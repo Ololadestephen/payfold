@@ -1,0 +1,92 @@
+.aboutPayfold {
+  padding-block: clamp(var(--s7), 6vw, var(--s9));
+  border-block: 1px solid var(--line);
+}
+.aboutPayfold h2 em {
+  color: var(--accent);
+}
+.site .aboutPayfold p {
+  margin-top: var(--s4);
+}
+.aboutArtwork {
+  background: var(--tint);
+  border-radius: var(--panel);
+  display: grid;
+  place-items: center;
+  padding-block: var(--s5);
+}
+.aboutArtwork img {
+  width: 75%;
+  max-width: 420px;
+  height: auto;
+}
+.common {
+  max-width: 800px;
+  text-align: center;
+}
+.common h2,
+.closing h2 {
+  text-wrap: balance;
+}
+.common .questions {
+  text-align: left;
+  margin-top: var(--s7);
+  border-bottom: 1px solid var(--line);
+}
+.common .questions details summary {
+  padding-block: var(--s5);
+  gap: var(--s4);
+  font-weight: 500;
+}
+.common summary svg {
+  color: var(--muted);
+  flex-shrink: 0;
+  width: 20px;
+}
+.closing a:focus-visible {
+  outline-color: white;
+}
+.closing {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: clamp(18px, 3vw, 42px);
+  color: white;
+
+  text-align: center;
+  margin-bottom: var(--s8);
+  padding: clamp(48px, 7vw, 96px) var(--s5);
+  background: var(--accent);
+}
+.closing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 100% 250% at 110% 130%,
+    #1535b3 0 33%,
+    #1e40cc 33.2% 61%,
+    transparent 61.2% 87%,
+    #365be9 87.2%
+  );
+}
+.closing p {
+  margin: var(--s4) auto var(--s6);
+  font-size: var(--copy);
+  text-wrap: balance;
+}
+.site .closing a.action {
+  border-radius: 999px;
+  padding: var(--s3) var(--s5);
+  background: white;
+  color: var(--accent-hover);
+}
+.site .closing a.action:hover {
+  background: var(--tint);
+}
+@media (max-width: 680px) {
+  .common .questions details summary {
+    padding-block: var(--s4);
+  }
+}
