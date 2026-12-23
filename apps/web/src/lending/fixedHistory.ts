@@ -142,6 +142,57 @@ export async function fixedEntry(
       amount: display(direct.shares) + " Compute" + giftNote,
     };
   }
+  if (
+    receipt.status === "success" &&
+    receipt.to &&
+    isAddressEqual(receipt.to, app)
+  ) {
+    const withdrawn = parseEventLogs({
+      abi,
+      logs: receipt.logs,
+      eventName: "RepaymentWithdrawn",
+    }).filter((ev) => isAddressEqual(ev.address, app));
+    if (withdrawn.length === 1 && !withdrawn[0].removed) {
+      const ev = withdrawn[0].args;
+      if (
+        !wallet ||
+        isAddressEqual(wallet, ev.lender) ||
+        isAddressEqual(wallet, ev.to)
+      ) {
+        return {
+          category: "Earn" as const,
+          action: "Withdraw held USDC",
+          amount: display(ev.amount, 6) + " USDC",
+        };
+      }
+    }
+    const extended = parseEventLogs({
+      abi,
+      logs: receipt.logs,
+      eventName: "LoanGraceExtended",
+    }).filter((ev) => isAddressEqual(ev.address, app));
+    if (extended.length === 1 && !extended[0].removed) {
+      const id = extended[0].args.id;
+      const loan = await client.readContract({
+        address: app,
+        abi,
+        functionName: "getLoan",
+        args: [id],
+        blockNumber: receipt.blockNumber,
+      });
+      if (
+        !wallet ||
+        isAddressEqual(wallet, loan.borrower) ||
+        isAddressEqual(wallet, loan.lender)
+      ) {
+        return {
+          category: "Borrow" as const,
+          action: "Extend grace #" + id,
+          amount: display(loan.repayment, 6) + " USDC",
+        };
+      }
+    }
+  }
   const e = fixedEvent(receipt, app);
   if (!e) return;
   const lender = wallet ? isAddressEqual(wallet, e.lender) : !e.borrowerAction;

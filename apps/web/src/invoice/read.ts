@@ -40,7 +40,7 @@ export type Snapshot = {
   failure?: string;
   wallet?: Awaited<ReturnType<typeof funds>>;
   gas?: bigint;
-  action?: "approve" | "pay";
+  action?: "approve" | "revoke" | "pay";
 };
 async function inspect(
   config: Config,
@@ -85,7 +85,12 @@ async function inspect(
       display(terms.shares - data.wallet.balance) +
       " more Compute.";
   } else {
-    const kind = data.wallet.allowance < terms.shares ? "approve" : "pay";
+    const kind =
+      data.wallet.allowance === terms.shares
+        ? "pay"
+        : data.wallet.allowance === 0n
+          ? "approve"
+          : "revoke";
     try {
       data.gas = await simulate(config, account, { kind, id });
       data.action = kind;

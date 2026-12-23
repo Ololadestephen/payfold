@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { isAddressEqual, zeroAddress } from "viem";
+import { getAddress, isAddress, isAddressEqual, zeroAddress } from "viem";
 import { RefreshCw } from "lucide-react";
 import { display } from "../amounts";
 import type { Account } from "../account";
@@ -40,6 +40,9 @@ const success = {
   cancelOffer: "Offer cancelled. Check the remaining USDC approval.",
   repayLoan: "Loan repaid. Your Compute has been returned.",
   claimCollateral: "Collateral split between both wallets.",
+  withdrawRepayment: "Held USDC repayment withdrawn.",
+  extendGraceOnUsdcPause:
+    "Grace deadline extended while USDC transfers are restricted.",
   revoke: "Approval removed.",
 };
 
@@ -255,10 +258,71 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
         <p>
           {late
             ? "Repayment closed. Either party can now split the collateral."
-            : "Early repayment costs the full amount. After the term and 48 hours of grace, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
+            : "Early repayment costs the full amount. Repayment requires USDC transfers to succeed before the grace deadline; if the lender’s address cannot receive USDC, Payfold holds repayment for withdrawal, and if USDC transfers are restricted you can extend grace up to 14 days past due. After the term and 48 hours of grace, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
         </p>
       )}
       {request && <Next {...c} request={request} />}
+      {l.status === 1 &&
+        isAddressEqual(l.borrower, s.owner) &&
+        s.timestamp >= l.dueAt &&
+        s.timestamp < l.dueAt + 14n * day && (
+          <details>
+            <summary>Blocked from repaying because USDC is paused?</summary>
+            <p>
+              If USDC transfers are globally restricted, you can extend the
+              grace deadline by 48 hours (up to 14 days past due) after
+              approving exact USDC repayment.
+            </p>
+            <Next
+              {...c}
+              request={{ kind: "extendGraceOnUsdcPause", loan: l }}
+            />
+          </details>
+        )}
+    </section>
+  );
+}
+
+function HeldRepayment({
+  state,
+  busy,
+  send,
+  app,
+}: Controls & { app: Config["address"] }) {
+  const held = state.claimableUsdc ?? 0n;
+  const [target, setTarget] = useState("");
+  if (held === 0n) return null;
+  const trimmed = target.trim();
+  const valid =
+    isAddress(trimmed) &&
+    trimmed !== zeroAddress &&
+    !isAddressEqual(trimmed, app);
+  return (
+    <section className="loanMarket">
+      <h2>Held USDC repayment · {cash(held)}</h2>
+      <p>
+        A repayment could not transfer directly to your lender wallet, so
+        Payfold held it safely. Withdraw it to any unrestricted wallet.
+      </p>
+      <label>
+        Destination wallet
+        <input
+          value={target}
+          placeholder="0x…"
+          disabled={busy}
+          onChange={(e) => setTarget(e.target.value)}
+        />
+      </label>
+      <button
+        className="primary"
+        disabled={busy || !valid}
+        onClick={() =>
+          valid &&
+          send({ kind: "withdrawRepayment", to: getAddress(trimmed) })
+        }
+      >
+        Withdraw held USDC
+      </button>
     </section>
   );
 }
@@ -388,6 +452,9 @@ export function FixedLoans({
                 </div>
               ) : null,
             )}
+          {account && earn && (
+            <HeldRepayment {...controls} app={config.address} />
+          )}
           {account && earn && <NewOffer {...controls} app={config.address} />}
           {account && !earn && (
             <div className="loanPair">

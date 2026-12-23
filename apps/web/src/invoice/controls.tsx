@@ -25,6 +25,7 @@ export type InvoiceProps = {
 };
 const titles = {
   approve: "Approve shares",
+  revoke: "Clear previous approval",
   pay: "Pay invoice",
   cancel: "Cancel invoice",
 };
@@ -39,7 +40,9 @@ export function InvoiceControls({
   label,
 }: InvoiceProps & { label: string }) {
   const { invoice, action, wallet, gas } = data;
-  const [confirm, setConfirm] = useState<"cancel" | "approve" | "pay">();
+  const [confirm, setConfirm] = useState<
+    "cancel" | "approve" | "revoke" | "pay"
+  >();
   const [cancelGas, setCancelGas] = useState<bigint>();
   const [payGas, setPayGas] = useState<bigint>();
   const [payFee, setPayFee] = useState<bigint>();
@@ -145,7 +148,11 @@ export function InvoiceControls({
         <>
           <p className="row">
             <strong>
-              {action === "approve" ? "Approval required" : "Ready to submit"}
+              {action === "revoke"
+                ? "Clear existing approval first"
+                : action === "approve"
+                  ? "Approval required"
+                  : "Ready to submit"}
             </strong>
             <span>Est. gas {gas?.toLocaleString("en-US")}</span>
           </p>
@@ -190,18 +197,28 @@ export function InvoiceControls({
           <p>
             {confirm === "approve"
               ? `Allow Payfold to spend exactly ${quantity}. Approval is separate from payment and can remain after a failed payment.`
-              : confirm === "pay"
-                ? reviewedGift > 0n
-                  ? `Spend ${quantity} plus ${display(reviewedGift)} HYPE gift on invoice #${id}. If either transfer fails, the entire payment reverts while network fees may still be spent.`
-                  : `Spend ${quantity} on invoice #${id}. Payment can still revert if conditions change.`
-                : `Retire invoice #${id}? This cannot be undone.`}
+              : confirm === "revoke"
+                ? `Clear your existing ${wallet ? display(wallet.allowance) + " " : ""}Compute approval to Payfold before approving exactly ${quantity}.`
+                : confirm === "pay"
+                  ? reviewedGift > 0n
+                    ? `Spend ${quantity} plus ${display(reviewedGift)} HYPE gift on invoice #${id}. If either transfer fails, the entire payment reverts while network fees may still be spent.`
+                    : `Spend ${quantity} on invoice #${id}. Payment can still revert if conditions change.`
+                  : `Retire invoice #${id}? This cannot be undone.`}
           </p>
           <div className="detailList">
-            <span>{confirm === "approve" ? "Spender" : "Recipient"}</span>
+            <span>
+              {confirm === "approve" || confirm === "revoke"
+                ? "Spender"
+                : "Recipient"}
+            </span>
             <CopyValue
               full
               label="destination"
-              value={confirm === "approve" ? config.address : recipient}
+              value={
+                confirm === "approve" || confirm === "revoke"
+                  ? config.address
+                  : recipient
+              }
             />
             {confirm === "pay" && reviewedGift > 0n && (
               <>
@@ -233,9 +250,11 @@ export function InvoiceControls({
             Confirm{" "}
             {confirm === "approve"
               ? "approval"
-              : confirm === "pay"
-                ? "payment"
-                : "cancellation"}
+              : confirm === "revoke"
+                ? "revocation"
+                : confirm === "pay"
+                  ? "payment"
+                  : "cancellation"}
           </button>
         </Modal>
       )}

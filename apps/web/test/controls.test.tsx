@@ -68,4 +68,38 @@ describe("invoice controls", () => {
       id: 2n,
     });
   });
+
+  it("prompts to revoke a larger or smaller existing allowance before approving exact shares", () => {
+    const props = invoiceProps();
+    const account = localAccount(config, "payer");
+    render(
+      <InvoiceControls
+        {...props}
+        label="Open"
+        account={account}
+        data={{
+          invoice: openInvoice(compute),
+          block: 21n,
+          gas: 45_000n,
+          wallet: { balance: 500n, allowance: 250n },
+          action: "revoke",
+        }}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear previous approval" }),
+    );
+    const dialog = within(
+      screen.getByRole("dialog", { name: "Clear previous approval" }),
+    );
+    expect(dialog.getByText(/Clear your existing/)).toBeDefined();
+    expect(
+      dialog.getByRole("button", { name: "Copy destination" }).textContent,
+    ).toBe(config.address);
+    fireEvent.click(dialog.getByRole("button", { name: "Confirm revocation" }));
+    expect(props.session.send).toHaveBeenCalledExactlyOnceWith(account, {
+      kind: "revoke",
+      id: 2n,
+    });
+  });
 });

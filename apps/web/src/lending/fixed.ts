@@ -84,9 +84,15 @@ export type Asset = "USDC" | "Compute";
 export type Request =
   | { kind: "createOffer"; terms: Offer }
   | {
-      kind: "acceptOffer" | "repayLoan" | "cancelOffer" | "claimCollateral";
+      kind:
+        | "acceptOffer"
+        | "repayLoan"
+        | "cancelOffer"
+        | "claimCollateral"
+        | "extendGraceOnUsdcPause";
       loan: Listing;
     }
+  | { kind: "withdrawRepayment"; to: Address }
   | { kind: "revoke"; asset: Asset };
 export type Book = {
   timestamp: bigint;
@@ -95,6 +101,7 @@ export type Book = {
   rows: Listing[];
   open: bigint;
   debts: bigint;
+  claimableUsdc?: bigint;
   USDC: Funds;
   Compute: Funds;
 };
@@ -148,23 +155,37 @@ export async function book(
   const { number: blockNumber, timestamp, hash } = await client.getBlock();
   const app = config.address,
     c = { address: app, abi, blockNumber };
-  const [version, currency, decimals, count, openId, debts, cash, tokens] =
-    await Promise.all([
-      MAINNET ? null : client.request({ method: "web3_clientVersion" }),
-      client.readContract({ ...c, functionName: "USDC" }),
-      client.readContract({
-        address: usdc,
-        abi: erc20Abi,
-        blockNumber,
-        functionName: "decimals",
-      }),
-      client.readContract({ ...c, functionName: "loanCount" }),
-      client.readContract({ ...c, functionName: "openOffer", args: [owner] }),
-      client.readContract({ ...c, functionName: "activeDebts", args: [owner] }),
-      funds(usdc, owner, app, blockNumber),
-      funds(compute, owner, app, blockNumber),
-      checkChain(config, blockNumber),
-    ]);
+  const [
+    version,
+    currency,
+    decimals,
+    count,
+    openId,
+    debts,
+    claimableUsdc,
+    cash,
+    tokens,
+  ] = await Promise.all([
+    MAINNET ? null : client.request({ method: "web3_clientVersion" }),
+    client.readContract({ ...c, functionName: "USDC" }),
+    client.readContract({
+      address: usdc,
+      abi: erc20Abi,
+      blockNumber,
+      functionName: "decimals",
+    }),
+    client.readContract({ ...c, functionName: "loanCount" }),
+    client.readContract({ ...c, functionName: "openOffer", args: [owner] }),
+    client.readContract({ ...c, functionName: "activeDebts", args: [owner] }),
+    client.readContract({
+      ...c,
+      functionName: "claimableUsdc",
+      args: [owner],
+    }),
+    funds(usdc, owner, app, blockNumber),
+    funds(compute, owner, app, blockNumber),
+    checkChain(config, blockNumber),
+  ]);
   requireCheck(
     (MAINNET || /^anvil\//i.test(version ?? "")) &&
       isAddressEqual(currency, usdc) &&
@@ -186,6 +207,7 @@ export async function book(
     count,
     open,
     debts,
+    claimableUsdc,
     rows,
     USDC: cash,
     Compute: tokens,
@@ -196,6 +218,15 @@ export function action(state: Book, r: Request) {
   if (r.kind === "revoke") {
     requireCheck(state[r.asset].allowance > 0n, "Approval changed.");
     return { asset: r.asset, value: 0n, label: "Revoke " + r.asset };
+  }
+  if (r.kind === "withdrawRepayment") {
+    requireCheck(
+      (state.claimableUsdc ?? 0n) > 0n &&
+        isAddress(r.to) &&
+        r.to !== zeroAddress,
+      "Enter a valid destination wallet for your held USDC repayment.",
+    );
+    return { label: "Withdraw held USDC" };
   }
   if (r.kind === "createOffer") {
     requireCheck(
@@ -213,6 +244,19 @@ export function action(state: Book, r: Request) {
     case "acceptOffer":
       if (canBorrow(state, l))
         return payment(state, "Compute", l.collateral, "Accept loan");
+      break;
+    case "extendGraceOnUsdcPause":
+      if (
+        l.status === 1 &&
+        isAddressEqual(l.borrower, state.owner) &&
+        state.timestamp < l.dueAt + 14n * day
+      )
+        return payment(
+          state,
+          "USDC",
+          l.repayment,
+          "Extend grace (USDC restricted)",
+        );
       break;
     case "repayLoan":
     case "claimCollateral":
@@ -298,6 +342,20 @@ export function buildFixedCall(
       }),
     };
   if (r.kind === "revoke") throw Error("No approval.");
+  if (r.kind === "withdrawRepayment") {
+    requireCheck(
+      !isAddressEqual(r.to, app),
+      "Choose a personal receiving wallet.",
+    );
+    return {
+      to: app,
+      data: encodeFunctionData({
+        abi,
+        functionName: "withdrawRepayment",
+        args: [getAddress(r.to)],
+      }),
+    };
+  }
   if (r.kind === "createOffer") {
     const t = r.terms;
     return {

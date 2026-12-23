@@ -23,7 +23,7 @@ export type Action =
   | import("./batch").BatchAction
   | { kind: "create"; terms: Terms }
   | { kind: "replace"; id: bigint; terms: Terms }
-  | { kind: "cancel" | "approve"; id: bigint }
+  | { kind: "cancel" | "approve" | "revoke"; id: bigint }
   | { kind: "pay"; id: bigint; nativeGift?: bigint };
 export type Call = { to: Address; data: Hex; value?: bigint };
 export type Attempt = {
@@ -71,6 +71,19 @@ export function approvalAmount(config: Config, call: Call) {
       })
   )
     return amount;
+}
+
+export function isRevocationCall(config: Config, call: Call) {
+  return (
+    isAddressEqual(call.to, compute) &&
+    (call.value ?? 0n) === 0n &&
+    call.data ===
+      encodeFunctionData({
+        abi: erc20Abi,
+        functionName: "approve",
+        args: [config.address, 0n],
+      })
+  );
 }
 
 export function sameTerms(expected: Terms, actual: Terms) {

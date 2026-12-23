@@ -39,6 +39,13 @@ export function recoveryFeedback(
           ? "Exact allowance found on chain. Review the invoice again before paying."
           : "Approval confirmed. Check the terms again before paying.",
     };
+  if (attempt.action.kind === "revoke")
+    return {
+      message:
+        outcome.status === "allowance-observed"
+          ? "Previous approval cleared on chain. Review the invoice to approve the exact amount."
+          : "Previous approval cleared. Review the invoice to approve the exact amount.",
+    };
   return {};
 }
 
@@ -71,6 +78,8 @@ function notifyInvoice(
       create: "Invoice " + number + " is ready to share.",
       replace: "Your replacement invoice " + number + " is ready.",
       approve: "Compute approved. Review the invoice before paying.",
+      revoke:
+        "Previous Compute approval cleared. Review the invoice to approve the exact amount.",
       cancel: "Invoice " + number + " was cancelled.",
       pay: "Payment verified for invoice " + number + ".",
     };

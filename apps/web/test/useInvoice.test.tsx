@@ -78,3 +78,28 @@ it("keeps a stored paid status unverified when receipt evidence is unavailable",
   );
   expect(result.current?.data?.receipt).toBeUndefined();
 });
+
+it.each([
+  ["0 allowance -> approve", 0n, "approve"],
+  ["smaller allowance -> revoke", 50n, "revoke"],
+  ["larger allowance -> revoke", 250n, "revoke"],
+  ["exact allowance -> pay", 100n, "pay"],
+] as const)(
+  "selects the exact single-invoice action for %s",
+  async (_label, allowanceValue, expectedAction) => {
+    rpc.readContract.mockImplementation(async ({ functionName }) =>
+      functionName === "allowance" ? allowanceValue : 500n,
+    );
+    rpc.simulate.mockResolvedValue(80_000n);
+    const { result } = renderHook(() =>
+      useInvoice(config, 1n, config.payer, 0),
+    );
+    await waitFor(() =>
+      expect(result.current?.data?.action).toBe(expectedAction),
+    );
+    expect(rpc.simulate).toHaveBeenLastCalledWith(config, config.payer, {
+      kind: expectedAction,
+      id: 1n,
+    });
+  },
+);

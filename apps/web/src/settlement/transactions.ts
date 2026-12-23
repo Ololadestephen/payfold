@@ -36,6 +36,7 @@ import {
 import {
   approvalAmount,
   invoiceCall,
+  isRevocationCall,
   issueCall,
   sameTerms,
   type Action,
@@ -118,12 +119,26 @@ async function payerCall(
     throw Error("Below invoice minimum.");
   }
   if (balance < terms.shares) throw Error("Insufficient shares.");
+  if (action.kind === "revoke") {
+    if (allowed === 0n) throw Error("No approval to clear.");
+    if (allowed === terms.shares)
+      throw Error("Approval already matches this invoice.");
+    return { call: approvalCall(config, 0n), allowed };
+  }
   if (action.kind === "approve") {
-    if (allowed >= terms.shares || terms.shares === maxUint256)
+    if (allowed === terms.shares || terms.shares === maxUint256)
       throw Error("Approval is unnecessary or unsafe.");
+    if (allowed > 0n)
+      throw Error(
+        "Clear your existing Compute approval before approving this exact amount.",
+      );
     return { call: approvalCall(config, terms.shares), allowed };
   }
   if (allowed < terms.shares) throw Error("Approval required.");
+  if (allowed > terms.shares)
+    throw Error(
+      "Your current approval exceeds this invoice. Clear it before approving the exact amount.",
+    );
   return {
     call: invoiceCall(
       config,
@@ -176,6 +191,7 @@ async function prepare(
   const { data } = await client.call(request);
   if (
     (action.kind === "approve" ||
+      action.kind === "revoke" ||
       (action.kind === "batch" && batchStep(action) !== "pay")) &&
     (!data ||
       !decodeFunctionResult({ abi: erc20Abi, functionName: "approve", data }))
@@ -487,6 +503,13 @@ async function resolveAttempt(
   switch (action.kind) {
     case "approve":
       return resolveApproval(config, attempt, invoice, invoiceId, blockNumber);
+    case "revoke":
+      if (isRevocationCall(config, attempt.call)) {
+        if (attempt.hash) return { status: "confirmed", invoiceId };
+        if ((await allowance(config, attempt.account, blockNumber)) === 0n)
+          return { status: "allowance-observed" };
+      }
+      return { status: "checking" };
     case "cancel":
       return invoice.status === 2 && isAddressEqual(invoice.recipient, account)
         ? { status: "confirmed", invoiceId }

@@ -205,3 +205,67 @@ it("offers a separate publish step and shows the gross interest", async () => {
   await screen.findByRole("button", { name: "Publish offer" });
   expect(send).toHaveBeenCalledOnce();
 });
+
+it("supports withdrawing held USDC repayment to another wallet and extending grace when USDC is restricted", async () => {
+  const active = {
+    ...loan,
+    status: 1,
+    borrower: recipient,
+    dueAt: 500n,
+    claimAt: 500n + 2n * fixed.day,
+  };
+  const lenderWithHeld: fixed.Book = {
+    ...state,
+    owner: payer,
+    claimableUsdc: active.repayment,
+    rows: [],
+  };
+  const withdrawCall = fixed.buildFixedCall(address, lenderWithHeld, {
+    kind: "withdrawRepayment",
+    to: recipient,
+  });
+  expect(decodeFunctionData({ abi, data: withdrawCall.data })).toEqual({
+    functionName: "withdrawRepayment",
+    args: [recipient],
+  });
+
+  const borrowerWithApproval: fixed.Book = {
+    ...state,
+    owner: recipient,
+    timestamp: active.dueAt + fixed.day,
+    rows: [active],
+    USDC: { balance: active.repayment, allowance: active.repayment },
+  };
+  const extendCall = fixed.buildFixedCall(address, borrowerWithApproval, {
+    kind: "extendGraceOnUsdcPause",
+    loan: active,
+  });
+  expect(decodeFunctionData({ abi, data: extendCall.data })).toEqual({
+    functionName: "extendGraceOnUsdcPause",
+    args: [active.id],
+  });
+
+  vi.spyOn(fixed, "book").mockResolvedValue(lenderWithHeld);
+  const send = vi
+    .spyOn(fixed, "submitFixed")
+    .mockResolvedValue(config.codeHash);
+  render(
+    <Lending
+      account={localAccount(config, "payer")}
+      config={config}
+      view="Earn"
+    />,
+  );
+  await screen.findByText(/Held USDC repayment/);
+  fireEvent.change(screen.getByLabelText("Destination wallet"), {
+    target: { value: recipient },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw held USDC" }));
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    config,
+    expect.objectContaining({ address: payer }),
+    lenderWithHeld,
+    0n,
+    { kind: "withdrawRepayment", to: recipient },
+  );
+});

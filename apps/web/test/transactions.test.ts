@@ -147,8 +147,8 @@ describe("preflight and exact calls", () => {
       args: [10n],
     });
   });
-  it("approves only invoice shares even with partial allowance and journals before prompting", async () => {
-    allowance = 50n;
+  it("approves only exact invoice shares from zero allowance and journals before prompting", async () => {
+    allowance = 0n;
     send.mockImplementation(() => {
       expect(readAttempt(config, connected)!.action).toEqual(approve);
       return hash;
@@ -172,6 +172,54 @@ describe("preflight and exact calls", () => {
     ).toBeUndefined();
     await expect(write(approve)).rejects.toThrow(/earlier/);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires revoking a smaller or larger existing allowance before approving or paying a single invoice", async () => {
+    const revoke: Action = { kind: "revoke", id: 10n };
+
+    // Existing smaller allowance (50 < 100): blocks both approve and pay until revoked to 0
+    allowance = 50n;
+    await expect(simulate(config, connected, approve)).rejects.toThrow(
+      /Clear your existing Compute approval/,
+    );
+    await expect(simulate(config, connected, pay)).rejects.toThrow(
+      /Approval required/,
+    );
+
+    // Existing larger allowance (250 > 100): blocks pay (with or without gas gift) and approve until revoked
+    allowance = 250n;
+    await expect(simulate(config, connected, pay)).rejects.toThrow(
+      /exceeds this invoice/,
+    );
+    await expect(
+      simulate(config, connected, { kind: "pay", id: 10n, nativeGift: 5n }),
+    ).rejects.toThrow(/exceeds this invoice/);
+    await expect(simulate(config, connected, approve)).rejects.toThrow(
+      /Clear your existing Compute approval/,
+    );
+
+    // Revoking clears to 0 and recovers cleanly when allowance drops to 0
+    send.mockRejectedValueOnce(Error("offline"));
+    await write(revoke);
+    const attempt = readAttempt(config, connected)!;
+    expect(
+      decodeFunctionData({ abi: erc20Abi, data: attempt.call.data }),
+    ).toEqual({ functionName: "approve", args: [config.address, 0n] });
+    expect(await reconcile(config, attempt)).toEqual({ status: "checking" });
+    allowance = 0n;
+    expect(await reconcile(config, attempt)).toEqual({
+      status: "allowance-observed",
+    });
+    expect(readAttempt(config, connected)).toBeUndefined();
+
+    // Cannot revoke when allowance is already 0 or already exact
+    await expect(simulate(config, connected, revoke)).rejects.toThrow(
+      /No approval to clear/,
+    );
+    allowance = 100n;
+    await expect(simulate(config, connected, revoke)).rejects.toThrow(
+      /already matches/,
+    );
   });
 
   it("rechecks authorization, allowance, status and floors after prior simulation", async () => {
@@ -342,7 +390,7 @@ describe("preflight and exact calls", () => {
         return blockNumber === advanced.number ? 150n : 100n;
       return 100n;
     });
-    await expect(write(pay)).rejects.toThrow(/conditions changed/);
+    await expect(write(pay)).rejects.toThrow(/exceeds this invoice/);
 
     expect(send).not.toHaveBeenCalled();
     expect(readAttempt(config, connected)).toBeUndefined();

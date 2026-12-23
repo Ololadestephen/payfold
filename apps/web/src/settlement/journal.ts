@@ -12,6 +12,7 @@ import type { Config } from "../network/protocol";
 import {
   approvalAmount,
   invoiceCall,
+  isRevocationCall,
   issueCall,
   positive,
   validTerms,
@@ -121,6 +122,8 @@ function validCall(config: Config, attempt: Attempt) {
   switch (action.kind) {
     case "approve":
       return !("terms" in action) && approvalAmount(config, call) !== undefined;
+    case "revoke":
+      return !("terms" in action) && isRevocationCall(config, call);
     case "create":
     case "replace":
       return validIssueCall(config, attempt, action);
