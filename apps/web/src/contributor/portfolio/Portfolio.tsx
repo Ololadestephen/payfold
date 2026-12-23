@@ -41,7 +41,7 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
           </p>
           {data.nativeBalance !== undefined && (
             <p className="hint">
-              Native gas balance · {display(data.nativeBalance)} HYPE
+              Gas balance · {display(data.nativeBalance)} HYPE
             </p>
           )}
           <PriceSource />
@@ -49,11 +49,8 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
         <img alt="" src="/fold-art.svg" width="210" height="136" />
       </div>
       <p className="hint">
-        {MAINNET
-          ? "Balances on Elysium at block "
-          : "Local balances at block "}
-        {data.block.toLocaleString("en-US")}. USD uses Montra’s current market
-        valuation.
+        {MAINNET ? "Balances on Elysium at block " : "Local balances at block "}
+        {data.block.toLocaleString("en-US")}.
       </p>
       <h2>Underlying assets</h2>
       <ul className="portfolioAssets">
@@ -67,19 +64,21 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
               </span>
             </h3>
             <dl>
-              <dt>
-                Held in wallet{" "}
-                <AssetValue units={data.holdings[index]} index={index} />
-              </dt>
-              <dd>{display(data.holdings[index], decimals)}</dd>
+              <div>
+                <dt>Held in wallet</dt>
+                <dd>
+                  {display(data.holdings[index], decimals)}
+                  <AssetValue units={data.holdings[index]} index={index} />
+                </dd>
+              </div>
               {data.estimates && (
-                <>
-                  <dt>
-                    <span>Estimated from redemption</span>{" "}
+                <div>
+                  <dt>Estimated from redemption</dt>
+                  <dd>
+                    {display(data.estimates[index], decimals)}
                     <AssetValue units={data.estimates[index]} index={index} />
-                  </dt>
-                  <dd>{display(data.estimates[index], decimals)}</dd>
-                </>
+                  </dd>
+                </div>
               )}
             </dl>
           </li>
@@ -87,8 +86,7 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
       </ul>
       {estimateAvailable && (
         <p className="hint">
-          The estimate covers all Compute shares held at this block. Your token
-          balances are shown separately.
+          Estimates show what you’d receive for all the Compute in this wallet.
         </p>
       )}
       {!estimateAvailable && (
@@ -167,7 +165,7 @@ export function Portfolio({
       <h1>
         Wallet <em>portfolio</em>
       </h1>
-      <p>Enter a wallet address to see its balances.</p>
+      <p>Check any wallet’s Compute and underlying assets.</p>
       <form className="lookup quickLookup" onSubmit={submit}>
         <label htmlFor="portfolio-address">Wallet address</label>
         <input

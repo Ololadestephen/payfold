@@ -40,7 +40,7 @@ afterEach(() => {
 test("the older invoice fork does not expose a conversion signing control", () => {
   render(<ConversionAction holder={config.payer} block={conversionPin - 1n} />);
   expect(
-    screen.queryByRole("button", { name: "Connect browser wallet" }),
+    screen.queryByRole("button", { name: "Sign in with a wallet" }),
   ).toBeNull();
 });
 

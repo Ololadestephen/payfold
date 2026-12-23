@@ -47,10 +47,7 @@ export function RedemptionPreview({
   return (
     <section className="portfolioHoldings" aria-labelledby="redemption-heading">
       <h2 id="redemption-heading">Preview a redemption</h2>
-      <p>
-        Choose how many Compute shares to preview using the checked portfolio
-        balance.
-      </p>
+      <p>See how much of each of the four tokens you’d receive.</p>
       <form className="redemptionForm" onSubmit={submit}>
         <label htmlFor="redemption-shares">Shares to redeem</label>
         <div className="field">
@@ -92,9 +89,8 @@ export function RedemptionPreview({
             block={snapshot.block}
           />
           <p className="hint">
-            Suggested minimums apply to token quantities. This estimate uses the
-            portfolio’s checked block. Check the portfolio again for newer
-            balances.
+            Minimums apply to token quantities. Check the portfolio again to
+            update this estimate.
           </p>
           {!SANDBOX && (
             <RedemptionAction

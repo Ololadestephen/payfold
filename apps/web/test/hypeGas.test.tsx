@@ -90,7 +90,7 @@ it("shows ownership statement only for verified funds, opens Add HYPE modal, and
   expect(screen.getByText("You need a little HYPE")).toBeTruthy();
   expect(
     screen.getByText(
-      /Your Compute is in your wallet\. Add HYPE on Elysium to cover network fees when you send, convert, redeem or borrow\./,
+      /Your Compute is in your wallet\. Add test HYPE on this network to cover fees when you send, convert, redeem or borrow\./,
     ),
   ).toBeTruthy();
 
@@ -98,6 +98,7 @@ it("shows ownership statement only for verified funds, opens Add HYPE modal, and
   fireEvent.click(screen.getByRole("button", { name: "Add HYPE" }));
   expect(screen.getByRole("dialog", { name: "Add HYPE" })).toBeTruthy();
   expect(screen.getByText(alice)).toBeTruthy();
+  expect(screen.getByText(/Don’t send real funds/)).toBeTruthy();
   expect(screen.queryByText(/\$\d/)).toBeNull();
 
   // Check HYPE balance triggers refresh callback without auto-submitting
@@ -133,7 +134,7 @@ it("shows ownership statement only for verified funds, opens Add HYPE modal, and
       onRefresh={onRefresh}
     />,
   );
-  expect(screen.getByText("Not enough HYPE for estimated fees")).toBeTruthy();
+  expect(screen.getByText("Not enough HYPE for this transaction")).toBeTruthy();
   expect(screen.getByText(/0\.0005 HYPE/)).toBeTruthy();
   expect(screen.getByText(/0\.0015 HYPE/)).toBeTruthy();
 

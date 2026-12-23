@@ -110,10 +110,7 @@ export function ConversionPreview({ balance }: { balance: bigint }) {
   return (
     <section className="portfolioHoldings" aria-labelledby="conversion-heading">
       <h2 id="conversion-heading">Preview a conversion</h2>
-      <p>
-        Compare a Compute sale using an Elysium mainnet quote. This preview
-        sends no transaction.
-      </p>
+      <p>Get an Elysium mainnet quote without sending a transaction.</p>
       <form className="redemptionForm" onSubmit={submit}>
         <label htmlFor="conversion-shares">Shares to convert</label>
         <div className="field">

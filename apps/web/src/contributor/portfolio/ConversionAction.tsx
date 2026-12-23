@@ -240,9 +240,8 @@ export function ConversionAction({
         {MAINNET ? "Convert to USDC" : "Convert to USDC on the local fork"}
       </h2>
       <p>
-        Keep your Compute by leaving it in your wallet, or convert it to USDC.
-        With no existing allowances, you’ll sign twice for approvals and once
-        for the swap. Only the swap converts your Compute.
+        Without prior approvals, you’ll sign twice to approve and once to swap.
+        Only the swap spends Compute.
       </p>
       {state && (
         <dl className="connection">
@@ -266,13 +265,13 @@ export function ConversionAction({
               disabled={busy}
               onClick={() => setDialog("wallet")}
             >
-              Connect browser wallet
+              Sign in with a wallet
             </button>
           )}
           {account && !signer && (
             <p className="hint">
-              Disconnect your current wallet and connect the browser wallet that
-              holds these shares to convert them.
+              Disconnect your current wallet and sign in with the wallet that
+              holds this Compute.
             </p>
           )}
           {signer && (
@@ -442,8 +441,8 @@ export function ConversionAction({
         <div className="paymentOptions">
           <h2>Send USDC</h2>
           <p>
-            Send the swap proceeds or an amount from your existing balance to an
-            Elysium wallet. This is a separate transfer on Elysium.
+            Send USDC from your balance to an Elysium wallet in a separate
+            transaction.
           </p>
           <TransferForm
             key={receipt?.hash}

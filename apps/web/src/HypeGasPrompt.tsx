@@ -36,8 +36,7 @@ export function HypeGasPrompt({
       <section className="notice" aria-label="HYPE gas balance unavailable">
         <strong>HYPE balance unavailable</strong>
         <p>
-          We couldn’t verify this wallet’s HYPE balance right now. You can keep
-          viewing balances, or refresh before signing a transaction.
+          You can still view balances. Check your HYPE again before signing.
         </p>
         {onRefresh && (
           <button
@@ -63,20 +62,21 @@ export function HypeGasPrompt({
         <strong>
           {isZero
             ? "You need a little HYPE"
-            : "Not enough HYPE for estimated fees"}
+            : "Not enough HYPE for this transaction"}
         </strong>
         {isZero ? (
           <p>
-            {verifiedFunds ? "Your Compute is in your wallet. " : ""}Add HYPE on
-            Elysium to cover network fees when you send, convert, redeem or
-            borrow.
+            {verifiedFunds ? "Your Compute is in your wallet. " : ""}
+            {MAINNET
+              ? "Add HYPE on Elysium"
+              : "Add test HYPE on this network"}{" "}
+            to cover fees when you send, convert, redeem or borrow.
           </p>
         ) : (
           <p>
-            {verifiedFunds ? "Your Compute is in your wallet. " : ""}This wallet
-            has {display(status.balance)} HYPE, which is below the estimated{" "}
-            {display(status.required)} HYPE needed for this transaction. Network
-            fees can change.
+            {verifiedFunds ? "Your Compute is in your wallet. " : ""}You have{" "}
+            {display(status.balance)} HYPE. This transaction needs about{" "}
+            {display(status.required)} HYPE including fees.
           </p>
         )}
         <div className="sendLinks">
@@ -98,10 +98,7 @@ export function HypeGasPrompt({
       </section>
 
       {showInstructions && (
-        <Modal
-          title="Add HYPE"
-          onClose={() => setInstructionsFor(undefined)}
-        >
+        <Modal title="Add HYPE" onClose={() => setInstructionsFor(undefined)}>
           <dl className="connection">
             <dt>Network</dt>
             <dd>{networkLabel}</dd>
@@ -109,18 +106,21 @@ export function HypeGasPrompt({
             <dd>Native HYPE</dd>
             <dt>Receiving wallet</dt>
             <dd>
-              <CopyValue full label="receiving wallet address" value={address} />
+              <CopyValue
+                full
+                label="receiving wallet address"
+                value={address}
+              />
             </dd>
           </dl>
           <p>
-            Send native HYPE on {MAINNET ? "Elysium" : NETWORK_NAME} to your
-            wallet address above to cover network fees. Fee requirements vary
-            with network activity.
+            {MAINNET
+              ? "Send native HYPE on Elysium to the address above. Network fees can change."
+              : "Use test HYPE only. Don’t send real funds to this test network."}
           </p>
           <p className="hint">
             Payfold never buys, bridges or submits transactions automatically.
-            Once your HYPE arrives, check your balance below and review your
-            action again.
+            Check your balance after the transfer.
           </p>
           <div className="sendLinks">
             {onRefresh && (

@@ -119,7 +119,7 @@ try {
     name: "Convert to USDC on the local fork",
   });
   await panel
-    .getByRole("button", { name: "Connect browser wallet", exact: true })
+    .getByRole("button", { name: "Sign in with a wallet", exact: true })
     .click();
   await page.getByRole("button", { name: "Browser wallet" }).click();
   const review = panel.getByRole("button", {

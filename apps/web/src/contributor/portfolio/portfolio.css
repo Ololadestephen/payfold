@@ -52,10 +52,10 @@
 .portfolioAssets dl {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
   gap: var(--s3);
 }
 .portfolioAssets li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   padding: var(--s4) 0;
   border-top: 1px solid var(--line);
 }
@@ -70,6 +70,11 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   margin: 0;
   text-align: right;
+}
+.portfolioAssets .assetUsd {
+  font-size: var(--caption);
+  color: var(--muted);
+  font-weight: 400;
 }
 .portfolioAssets dt {
   font-size: var(--caption);
@@ -113,7 +118,8 @@
 }
 @media (max-width: 600px) {
   .portfolioAssets li {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
   }
   .portfolioAssets dl {
     grid-template-columns: minmax(0, 1fr);
@@ -121,13 +127,5 @@
   .redemptionForm button,
   .portfolioHoldings > .outline {
     width: 100%;
-  }
-}
-.portfolioAssets li {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-}
-@media (max-width: 600px) {
-  .portfolioAssets li {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 }
