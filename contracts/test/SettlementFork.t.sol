@@ -12,6 +12,7 @@ interface SettlementForkVm {
     }
 
     function deployCode(string calldata artifactPath, bytes calldata constructorArgs) external returns (address);
+    function deal(address account, uint256 balance) external;
     function recordLogs() external;
     function getRecordedLogs() external returns (Log[] memory);
 }
@@ -46,7 +47,7 @@ contract SettlementForkTest is ComputeFixture {
 
     function testBatchCreditsAndSeparateReceipts() public {
         S settlement = deploySettlement();
-        require(address(settlement).codehash == 0x47ff8d656ce3edca51152d2db6fe667e33243e810540b49376a5ab5aebd6becf);
+        require(address(settlement).codehash == 0xe2297bac3163ed6a672ec089dead756adf86573694e7a8431f9087237e4cb0b2);
         uint256[] memory ids = new uint256[](2);
         ids[0] = issue(settlement, terms(0, "keep"));
         ids[1] = issue(settlement, terms(1, "redeem"));
@@ -66,6 +67,38 @@ contract SettlementForkTest is ComputeFixture {
         Balances memory end = balances(settlement);
         require(start.payer - end.payer == 2 * SHARE && end.recipient - start.recipient == SHARE);
         require(start.wrapper == end.wrapper && end.allowance == 0 && start.supply - end.supply == SHARE);
+        for (uint256 i; i < 4; ++i) {
+            require(end.credits[i] - start.credits[i] == expectedPreview()[i]);
+        }
+    }
+
+    function testDirectAndBatchWithGasGifts() public {
+        S settlement = deploySettlement();
+        FORK_VM.deal(HOLDER, 2 ether);
+        FORK_VM.deal(RECIPIENT, 0);
+        uint256 directShares = SHARE / 10;
+        uint256 directGift = 0.01 ether;
+        VM.prank(HOLDER);
+        require(COMPUTE.approve(address(settlement), directShares));
+        VM.prank(HOLDER);
+        settlement.sendCompute{value: directGift}(RECIPIENT, directShares, directGift);
+        require(COMPUTE.balanceOf(RECIPIENT) == directShares && RECIPIENT.balance == directGift);
+        require(address(settlement).balance == 0 && COMPUTE.allowance(HOLDER, address(settlement)) == 0);
+
+        uint256[] memory ids = new uint256[](2);
+        ids[0] = issue(settlement, terms(0, "gas-keep"));
+        ids[1] = issue(settlement, terms(1, "gas-redeem"));
+        uint256[] memory gifts = new uint256[](2);
+        gifts[0] = 0;
+        gifts[1] = 0.02 ether;
+        Balances memory start = balances(settlement);
+        VM.prank(HOLDER);
+        require(COMPUTE.approve(address(settlement), 2 * SHARE));
+        VM.prank(HOLDER);
+        settlement.payBatchWithGas{value: 0.02 ether}(ids, 2 * SHARE, gifts);
+        Balances memory end = balances(settlement);
+        require(start.payer - end.payer == 2 * SHARE && end.recipient - start.recipient == SHARE);
+        require(RECIPIENT.balance == directGift + 0.02 ether && address(settlement).balance == 0);
         for (uint256 i; i < 4; ++i) {
             require(end.credits[i] - start.credits[i] == expectedPreview()[i]);
         }

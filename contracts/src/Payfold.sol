@@ -106,6 +106,12 @@ contract Payfold is ReentrancyGuardTransient {
     error UnorderedInvoiceIds();
     error BatchTotalMismatch();
     error BatchAllowanceMismatch();
+    error InvalidDirectRecipient();
+    error DirectAllowanceMismatch();
+    error NativeGiftMismatch();
+    error NativeGiftLengthMismatch();
+    error NativeTransferFailed(address recipient);
+    error NativeResidue();
     error InvalidFactory();
     error UnsupportedComposite();
     error InvalidAssetList();
@@ -150,6 +156,8 @@ contract Payfold is ReentrancyGuardTransient {
     );
     event InvoiceCanceled(uint256 indexed id, address indexed recipient);
     event InvoiceReplaced(uint256 indexed oldId, uint256 indexed newId, address indexed recipient);
+    event DirectPayment(address indexed sender, address indexed recipient, uint256 shares, uint256 nativeGift);
+    event GasGiftPaid(uint256 indexed id, address indexed payer, address indexed recipient, uint256 amount);
 
     address private immutable FACTORY;
     address private immutable SUPPORTED;
@@ -366,6 +374,19 @@ contract Payfold is ReentrancyGuardTransient {
         _pay(id);
     }
 
+    /// @notice Settle one invoice and optionally deliver native HYPE to its stored recipient atomically.
+    function payWithGas(uint256 id, uint256 nativeGift) external payable nonReentrant {
+        if (msg.value != nativeGift) revert NativeGiftMismatch();
+        uint256 openingNative = address(this).balance - msg.value;
+        address recipient = _pay(id);
+        if (nativeGift > 0) {
+            _sendNative(recipient, nativeGift);
+            emit GasGiftPaid(id, msg.sender, recipient, nativeGift);
+        }
+        if (address(this).balance != openingNative) revert NativeResidue();
+        if (IERC20(SUPPORTED).balanceOf(address(this)) < lockedCompute) revert ShareResidue();
+    }
+
     /// @notice Pay 2 to 12 invoices atomically. Strict ordering prevents duplicate IDs.
     /// @dev Each invoice emits its own receipt. A revert preserves the prior approval.
     function payBatch(uint256[] calldata ids, uint256 expectedTotal) external nonReentrant {
@@ -383,10 +404,76 @@ contract Payfold is ReentrancyGuardTransient {
         if (IERC20(SUPPORTED).allowance(msg.sender, address(this)) != 0) revert BatchAllowanceMismatch();
     }
 
-    function _pay(uint256 id) private {
+    /// @notice Pay 2 to 12 invoices atomically with optional per-invoice native HYPE gifts.
+    /// @dev Destinations come from stored invoices. Any failed transfer reverts the entire batch.
+    function payBatchWithGas(uint256[] calldata ids, uint256 expectedTotal, uint256[] calldata nativeGifts)
+        external
+        payable
+        nonReentrant
+    {
+        if (ids.length < 2 || ids.length > 12) revert InvalidBatchSize();
+        if (nativeGifts.length != ids.length) revert NativeGiftLengthMismatch();
+        uint256 total;
+        uint256 totalGifts;
+        for (uint256 i; i < ids.length; ++i) {
+            if (i > 0 && ids[i] <= ids[i - 1]) revert UnorderedInvoiceIds();
+            total += _open(ids[i]).terms.shares;
+            totalGifts += nativeGifts[i];
+        }
+        if (total != expectedTotal) revert BatchTotalMismatch();
+        if (msg.value != totalGifts) revert NativeGiftMismatch();
+        IERC20 token = IERC20(SUPPORTED);
+        if (token.allowance(msg.sender, address(this)) != total) revert BatchAllowanceMismatch();
+        uint256 openingNative = address(this).balance - msg.value;
+        for (uint256 i; i < ids.length; ++i) {
+            address recipient = _pay(ids[i]);
+            uint256 gift = nativeGifts[i];
+            if (gift > 0) {
+                _sendNative(recipient, gift);
+                emit GasGiftPaid(ids[i], msg.sender, recipient, gift);
+            }
+        }
+        if (token.allowance(msg.sender, address(this)) != 0) revert BatchAllowanceMismatch();
+        if (address(this).balance != openingNative) revert NativeResidue();
+        if (token.balanceOf(address(this)) < lockedCompute) revert ShareResidue();
+    }
+
+    /// @notice Deliver exact Compute shares and an optional native HYPE gift atomically.
+    /// @dev Requires exact Compute approval to Payfold. Never retains gift funds or touches locked collateral.
+    function sendCompute(address recipient, uint256 shares, uint256 nativeGift) external payable nonReentrant {
+        if (
+            recipient == address(0) || recipient == msg.sender || recipient == address(this) || recipient == SUPPORTED
+                || recipient == USDC
+        ) revert InvalidDirectRecipient();
+        if (shares == 0) revert InvalidShareAmount();
+        if (msg.value != nativeGift) revert NativeGiftMismatch();
+        IERC20 token = IERC20(SUPPORTED);
+        if (token.allowance(msg.sender, address(this)) != shares) revert DirectAllowanceMismatch();
+        uint256 openingShares = token.balanceOf(address(this));
+        uint256 openingNative = address(this).balance - msg.value;
+        uint256 payerBefore = token.balanceOf(msg.sender);
+        uint256 recipientBefore = token.balanceOf(recipient);
+        token.safeTransferFrom(msg.sender, recipient, shares);
+        if (token.allowance(msg.sender, address(this)) != 0) revert DirectAllowanceMismatch();
+        if (
+            !_exactIncrease(token.balanceOf(msg.sender), payerBefore, shares)
+                || !_exactIncrease(recipientBefore, token.balanceOf(recipient), shares)
+        ) revert ShareAmountMismatch();
+        if (token.balanceOf(address(this)) != openingShares || openingShares < lockedCompute) revert ShareResidue();
+        if (nativeGift > 0) _sendNative(recipient, nativeGift);
+        if (address(this).balance != openingNative) revert NativeResidue();
+        emit DirectPayment(msg.sender, recipient, shares, nativeGift);
+    }
+
+    function _sendNative(address recipient, uint256 amount) private {
+        (bool ok,) = recipient.call{value: amount}("");
+        if (!ok) revert NativeTransferFailed(recipient);
+    }
+
+    function _pay(uint256 id) private returns (address recipient) {
         Invoice storage invoice = _open(id);
         InvoiceTerms storage terms = invoice.terms;
-        address recipient = invoice.recipient;
+        recipient = invoice.recipient;
         if (recipient == msg.sender) revert SelfPayment();
         if (terms.expectedPayer != address(0) && terms.expectedPayer != msg.sender) revert UnexpectedPayer();
 
