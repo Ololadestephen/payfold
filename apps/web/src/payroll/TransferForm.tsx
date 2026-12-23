@@ -204,17 +204,20 @@ function Payment({
   emailPayment,
 }: Props & { account: Account }) {
   const from = account.address;
-  const [to, setTo] = useState<string>(destination ?? "");
-  const [text, setText] = useState(initial ?? "");
-  const [giftEnabled, setGiftEnabled] = useState(false);
-  const [giftText, setGiftText] = useState("");
+  const [draft, setDraft] = useState({
+    to: destination ?? "",
+    text: initial ?? "",
+    giftEnabled: false,
+    giftText: "",
+  });
   const [balance, setBalance] = useState<bigint>();
   const [recipientGas, setRecipientGas] = useState<RecipientGasInfo>();
   const [review, setReview] =
     useState<Awaited<ReturnType<typeof reviewTransfer>>>();
   const [pending, setPending] = useState<ReturnType<typeof pendingTransfer>>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [status, setStatus] = useState({ busy: false, error: "" });
+  const { to, text, giftEnabled, giftText } = draft;
+  const { busy, error } = status;
 
   const notify = useTransactionNotice();
   const format = (value: bigint) => display(value, decimals[currency]);
@@ -244,9 +247,10 @@ function Payment({
         }
       } catch {
         if (active)
-          setError(
-            "Check your network and saved wallet activity before sending.",
-          );
+          setStatus((s) => ({
+            ...s,
+            error: "Check your network and saved wallet activity before sending.",
+          }));
       }
     }
     void refresh();
@@ -257,16 +261,15 @@ function Payment({
     };
   }, [config, from, currency, destination]);
   async function run(action: () => Promise<void>) {
-    setBusy(true);
-    setError("");
+    setStatus({ busy: true, error: "" });
     try {
       await action();
     } catch (e) {
       const message = explain(e);
-      setError(message);
+      setStatus({ busy: false, error: message });
       notify(message, "attention");
     } finally {
-      setBusy(false);
+      setStatus((s) => ({ ...s, busy: false }));
       window.dispatchEvent(new Event("payfold:transfer"));
     }
   }
@@ -323,10 +326,12 @@ function Payment({
         );
       return;
     }
-    setText("");
-    setGiftEnabled(false);
-    setGiftText("");
-    if (!destination) setTo("");
+    setDraft({
+      to: destination ?? "",
+      text: "",
+      giftEnabled: false,
+      giftText: "",
+    });
   }
   function confirm() {
     if (!review) return;
@@ -383,7 +388,7 @@ function Payment({
               value={to}
               placeholder="0x…"
               onChange={(e) => {
-                setTo(e.target.value);
+                setDraft((d) => ({ ...d, to: e.target.value }));
                 setReview(undefined);
               }}
             />
@@ -397,7 +402,7 @@ function Payment({
               value={text}
               placeholder="0.00"
               onChange={(e) => {
-                setText(e.target.value);
+                setDraft((d) => ({ ...d, text: e.target.value }));
                 setReview(undefined);
               }}
             />
@@ -412,12 +417,15 @@ function Payment({
               value={giftText}
               disabled={busy}
               onToggle={(next, suggested) => {
-                setGiftEnabled(next);
-                setGiftText(next ? (giftText || suggested || "") : "");
+                setDraft((d) => ({
+                  ...d,
+                  giftEnabled: next,
+                  giftText: next ? d.giftText || suggested || "" : "",
+                }));
                 setReview(undefined);
               }}
               onChange={(value) => {
-                setGiftText(value);
+                setDraft((d) => ({ ...d, giftText: value }));
                 setReview(undefined);
               }}
             />
@@ -427,7 +435,7 @@ function Payment({
               type="button"
               className="textLink"
               disabled={busy}
-              onClick={() => setText(format(balance))}
+              onClick={() => setDraft((d) => ({ ...d, text: format(balance) }))}
             >
               Use all USDC
             </button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Address } from "viem";
 import { display } from "./amounts";
 import type { GasStatus } from "./network/gas";
@@ -21,11 +21,9 @@ export function HypeGasPrompt({
   refreshing = false,
 }: Props) {
   const [dismissedFor, setDismissedFor] = useState<Address>();
-  const [showInstructions, setShowInstructions] = useState(false);
-
-  useEffect(() => {
-    setShowInstructions(false);
-  }, [address]);
+  const [instructionsFor, setInstructionsFor] = useState<Address>();
+  const showInstructions =
+    instructionsFor?.toLowerCase() === address.toLowerCase();
 
   if (status.kind === "ok") return null;
 
@@ -85,7 +83,7 @@ export function HypeGasPrompt({
           <button
             type="button"
             className="primary"
-            onClick={() => setShowInstructions(true)}
+            onClick={() => setInstructionsFor(address)}
           >
             Add HYPE
           </button>
@@ -100,7 +98,10 @@ export function HypeGasPrompt({
       </section>
 
       {showInstructions && (
-        <Modal title="Add HYPE" onClose={() => setShowInstructions(false)}>
+        <Modal
+          title="Add HYPE"
+          onClose={() => setInstructionsFor(undefined)}
+        >
           <dl className="connection">
             <dt>Network</dt>
             <dd>{networkLabel}</dd>
@@ -129,7 +130,7 @@ export function HypeGasPrompt({
                 disabled={refreshing}
                 onClick={() => {
                   onRefresh();
-                  setShowInstructions(false);
+                  setInstructionsFor(undefined);
                 }}
               >
                 {refreshing ? "Checking HYPE…" : "Check HYPE balance"}
@@ -138,7 +139,7 @@ export function HypeGasPrompt({
             <button
               type="button"
               className="outline"
-              onClick={() => setShowInstructions(false)}
+              onClick={() => setInstructionsFor(undefined)}
             >
               Done
             </button>

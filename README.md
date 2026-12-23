@@ -1,20 +1,31 @@
 # Payfold
 
-Payfold is an invoicing contract for people who already hold [Montra Composites](https://composites.montramarkets.xyz/docs/integrate). A contractor requests an exact number of basket shares and chooses how to receive payment. They can keep the shares or receive the assets inside the basket.
+**Send Compute to any email or wallet — for individuals or teams.**
 
-Montra supports redemption to a designated address. Payfold adds a recipient-defined agreement that can settle once, a way to replace obsolete terms, and a receipt anyone can check without a wallet.
+Payfold lets anyone send [Montra Composites](https://composites.montramarkets.xyz/docs/integrate) to an email address or Elysium wallet — with no existing wallet required to receive — alongside recipient-defined invoices, team batch payroll, optional native HYPE gas gifts, USDC conversion, and fixed-term P2P lending.
 
-**Payments run locally.** Invoices, transfers, cash-out, Borrow and Earn use an isolated Anvil fork. There is no public settlement contract or supported address to fund. The [hosted team pilot](https://payfold.heclab.xyz) handles invitations and receiving wallet confirmation only.
+Montra supports redemption to a designated address. Payfold builds on that primitive for both direct payments and invoices: recipients can keep Compute shares, redeem the four underlying assets in kind with enforced minimums, convert to USDC, send onward, or borrow USDC against Compute when a lender is available — with receipts anyone can verify without a wallet.
+
+**Payments run locally.** Invoices, direct transfers, optional HYPE gas gifts, cash-out, Borrow and Earn run on an isolated Anvil fork. There is no public settlement contract or supported address to fund. The [hosted team pilot](https://payfold.heclab.xyz) handles invitations and receiving wallet confirmation only.
 
 ## Elysium release candidate · undeployed
 
-The release includes invoices, batches, direct payroll, conversion and fixed-term lending. Each verified email or Google treasury can manage its own teams. The existing hosted pilot remains separate. Production records use a separate database. No funds, team records or wallet sessions migrate automatically.
+The release candidate centers on **Send Payment** (`#/send`) for individuals and teams, alongside Team Payroll (`#/team`), Invoices (`#/invoices`), Portfolio (`#/portfolio`), Fixed-Term Borrow & Earn (`#/borrow`, `#/earn`), Activity (`#/activity`), and Settings (`#/settings`). Each verified email or Google sender can also manage independent teams. The existing hosted pilot remains separate. Production records use a separate database. No funds, team records or wallet sessions migrate automatically.
+
+### Single production contract & Morpho research history
+
+All payment, invoice, batch, optional HYPE gas gift, and fixed-term lending paths live in one immutable contract ([contracts/src/Payfold.sol](contracts/src/Payfold.sol)).
+
+- **Removed simulator:** The fork-only price simulator (`setLocalPrices`, `localPrices`, `price`, `localReporter`) from the earlier local Morpho basket-oracle experiment (preserved as local research in Git commits `21e742a`, `f5e6363`, and `b2c4605`) was removed from `Payfold.sol`. No production oracle, relayer, pool, liquidation bot, proxy, or token was added.
+- **Optional atomic HYPE gas delivery:** Relative to the `f85bf5b` fixed-term baseline (14,045 bytes), `Payfold.sol` adds three `payable` `nonReentrant` entry points — `sendCompute(recipient, shares, nativeGift)`, `payWithGas(id, nativeGift)`, and `payBatchWithGas(ids, expectedTotal, nativeGifts)` — emitting `DirectPayment` and `GasGiftPaid` events. Zero-gift payments preserve the ordinary non-payable paths; positive gifts require exact `msg.value`, skip zero-value calls, retain zero native balance, never touch locked loan collateral (`lockedCompute`), and roll back the entire single payment or batch if any transfer fails.
+- **Recipient gas guidance:** Recipients can receive and view Compute with zero native HYPE. Verified holders with zero or insufficient HYPE see a dismissible **You need a little HYPE** prompt with copyable Elysium funding instructions (**Add HYPE** · **Maybe later**), and pre-sign checks distinguish zero, insufficient, and unavailable native balance data before approvals and follow-up actions.
+- **Verified artifact hashes:** Runtime **17,593 bytes** (initcode 19,314 bytes; 6,983 bytes below the 24,576-byte EVM limit). ABI hash `0x2a90b94401040751ee1c4fb338617202e29e548664f8b4c9badb8ce4c1e779dc`, creation bytecode hash `0x6007bfc09048c676d66c757030d38f737787abae048b30bbbe157aa00e19e364`, and deployed Elysium runtime hash `0xe2297bac3163ed6a672ec089dead756adf86573694e7a8431f9087237e4cb0b2` (pinned in `apps/web/src/network/settlement.ts` and reproduced on the pinned Elysium fork at block 28,273,272).
 
 ### Local release checks
 
-From `apps/web` with Node 24+, run `npm test`, `npm run mainnet:check` and `node scripts/release/browser.mjs`. The offline package check discards a build with synthetic metadata. The browser check blocks remote requests and verifies public browsing and unavailable deployment handling at 360 and 1280 pixels. Neither proves live wallet operation. Use `npm run finality:sample` and `node scripts/release/estimate.mjs` for read-only checks after building the reviewed contract.
+From `apps/web` with Node 24+, run `npm test`, `npm run build`, `npm run mainnet:check` and `node scripts/release/browser.mjs`. The offline package check discards a build with synthetic metadata. The browser check blocks remote requests and verifies public browsing and unavailable deployment handling at 360 and 1280 pixels across home, `#/send`, `#/borrow`, `#/earn`, and `#/team`. Neither proves live wallet operation. Use `npm run finality:sample` and `node scripts/release/estimate.mjs` for read-only checks after building the reviewed contract.
 
-The 14,045-byte runtime is pinned in `src/network/settlement.ts`. Both RPCs estimated 3,176,808 gas for creation at blocks 29,875,799 and 29,875,822. Their gas prices differed by about 2×, implying 0.00159–0.00318 HYPE for deployment alone. Refresh before approval. The $10 pilot limit must cover actual funding, purchase and transaction costs across wallets. Lender USDC is separate. The UI limits individual fee requests and cannot enforce an aggregate dollar limit.
+Both Elysium RPCs estimated 3,949,299 gas for creation at blocks 30,010,342 and 30,010,367 (`0.5` vs `1.0001` gwei, implying 0.00197–0.00395 HYPE for deployment alone). Refresh before approval. The $10 pilot ceiling is a planning limit, not authorization to spend, and must cover actual funding, purchase and transaction costs across wallets. Lender USDC is separate. The UI limits individual fee requests and cannot enforce an aggregate dollar limit.
 
 ### Release and recovery
 

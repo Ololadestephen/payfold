@@ -45,20 +45,51 @@ type Props = {
 export function SendPayment({ config, account, connect }: Props) {
   const price = useMarketPrice();
   const notify = useTransactionNotice();
-  const [recipientInput, setRecipientInput] = useState("");
-  const [amountInput, setAmountInput] = useState("");
-  const [mode, setMode] = useState<AmountMode>("Compute");
-  const [giftEnabled, setGiftEnabled] = useState(false);
-  const [giftText, setGiftText] = useState("");
-  const [balance, setBalance] = useState<bigint>();
-  const [pending, setPending] = useState<ReturnType<typeof pendingTransfer>>();
-  const [review, setReview] = useState<TransferReview>();
-  const [directory, setDirectory] = useState<Directory>();
-  const [directoryError, setDirectoryError] = useState("");
-  const [emailDraft, setEmailDraft] = useState<EmailPayment>();
-  const [emailNotice, setEmailNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [form, setForm] = useState({
+    recipient: "",
+    amount: "",
+    mode: "Compute" as AmountMode,
+    giftEnabled: false,
+    giftText: "",
+  });
+  const [walletState, setWalletState] = useState<{
+    balance?: bigint;
+    pending?: ReturnType<typeof pendingTransfer>;
+    review?: TransferReview;
+  }>({});
+  const [emailState, setEmailState] = useState<{
+    directory?: Directory;
+    directoryError: string;
+    draft?: EmailPayment;
+    notice: string;
+  }>({ directoryError: "", notice: "" });
+  const [status, setStatus] = useState({ busy: false, error: "" });
+
+  const {
+    recipient: recipientInput,
+    amount: amountInput,
+    mode,
+    giftEnabled,
+    giftText,
+  } = form;
+  const { balance, pending, review } = walletState;
+  const { directory, directoryError, draft: emailDraft, notice: emailNotice } =
+    emailState;
+  const { busy, error } = status;
+  const clearError = () => setStatus((s) => ({ ...s, error: "" }));
+  const setError = (msg: string) => setStatus((s) => ({ ...s, error: msg }));
+  const setReview = (next?: TransferReview) =>
+    setWalletState((w) => ({ ...w, review: next }));
+  const setEmailDraft = (next?: EmailPayment) =>
+    setEmailState((e) => ({ ...e, draft: next }));
+  const resetForm = () =>
+    setForm((f) => ({
+      ...f,
+      recipient: "",
+      amount: "",
+      giftEnabled: false,
+      giftText: "",
+    }));
 
   const available = !SANDBOX && !!(config.fixedTerm || config.lendingOracle);
   const destination = classifyDestination(recipientInput);
@@ -75,22 +106,27 @@ export function SendPayment({ config, account, connect }: Props) {
 
   useEffect(() => {
     if (!account || !available) {
-      setBalance(undefined);
-      setPending(undefined);
+      setWalletState({});
       return;
     }
     const from = account.address;
     let active = true;
     async function refresh() {
       try {
-        setPending(pendingTransfer(config, from));
+        const nextPending = pendingTransfer(config, from);
         const funds = await walletFunds(config, from, "Compute");
-        if (active) setBalance(funds.balance);
+        if (active)
+          setWalletState((w) => ({
+            ...w,
+            pending: nextPending,
+            balance: funds.balance,
+          }));
       } catch {
         if (active)
-          setError(
-            "Check your network and saved wallet activity before sending.",
-          );
+          setStatus((s) => ({
+            ...s,
+            error: "Check your network and saved wallet activity before sending.",
+          }));
       }
     }
     void refresh();
@@ -103,27 +139,27 @@ export function SendPayment({ config, account, connect }: Props) {
 
   useEffect(() => {
     if (!account?.team || !available) {
-      setDirectory(undefined);
-      setDirectoryError("");
-      setEmailDraft(undefined);
+      setEmailState({ directoryError: "", notice: "" });
       return;
     }
     let active = true;
-    setDirectoryError("");
+    setEmailState((e) => ({ ...e, directoryError: "" }));
     teamApi(account, config.deploymentBlockHash)
       .request("list")
       .then(
         (list) => {
-          if (active) setDirectory(list);
+          if (active) setEmailState((e) => ({ ...e, directory: list }));
         },
         (e) => {
           if (active) {
-            setDirectory(undefined);
-            setDirectoryError(
-              e instanceof TeamFailure
-                ? e.message
-                : "Email sending is currently unavailable. You can still send directly to a wallet address.",
-            );
+            setEmailState((prev) => ({
+              ...prev,
+              directory: undefined,
+              directoryError:
+                e instanceof TeamFailure
+                  ? e.message
+                  : "Email sending is currently unavailable. You can still send directly to a wallet address.",
+            }));
           }
         },
       );
@@ -133,32 +169,36 @@ export function SendPayment({ config, account, connect }: Props) {
   }, [account, available, config.deploymentBlockHash]);
 
   function saveEmailRow(row: EmailPayment) {
-    setDirectory((current) =>
-      current
+    setEmailState((current) =>
+      current.directory
         ? {
             ...current,
-            payments: [
-              row,
-              ...(current.payments ?? []).filter((p) => p.id !== row.id),
-            ],
+            directory: {
+              ...current.directory,
+              payments: [
+                row,
+                ...(current.directory.payments ?? []).filter(
+                  (p) => p.id !== row.id,
+                ),
+              ],
+            },
           }
         : current,
     );
   }
 
   async function run(action: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    setEmailNotice("");
+    setStatus({ busy: true, error: "" });
+    setEmailState((e) => ({ ...e, notice: "" }));
     try {
       await action();
     } catch (e) {
       const message =
         e instanceof TeamFailure ? e.message : explain(e);
-      setError(message);
+      setStatus({ busy: false, error: message });
       notify(message, "attention");
     } finally {
-      setBusy(false);
+      setStatus((s) => ({ ...s, busy: false }));
       window.dispatchEvent(new Event("payfold:transfer"));
     }
   }
@@ -166,7 +206,7 @@ export function SendPayment({ config, account, connect }: Props) {
   async function verifyDirect(supplied?: string) {
     if (!account) return;
     const result = await verifyTransfer(config, account.address, supplied);
-    setPending(undefined);
+    setWalletState((w) => ({ ...w, pending: undefined }));
     if (result.status === "reverted") {
       notify(
         result.step === "send" && (result.order.nativeGift ?? 0n) > 0n
@@ -201,17 +241,13 @@ export function SendPayment({ config, account, connect }: Props) {
       "success",
       result.hash,
     );
-    setRecipientInput("");
-    setAmountInput("");
-    setGiftEnabled(false);
-    setGiftText("");
+    resetForm();
   }
 
   async function confirmEmail(id: string, hash: string, nativeGift?: string) {
     if (!account?.team) return;
     setEmailDraft(undefined);
-    setBusy(true);
-    setError("");
+    setStatus({ busy: true, error: "" });
     try {
       const row = await teamApi(account, config.deploymentBlockHash).request(
         "confirmPayment",
@@ -222,21 +258,20 @@ export function SendPayment({ config, account, connect }: Props) {
         },
       );
       saveEmailRow(row);
-      setRecipientInput("");
-      setAmountInput("");
-      setGiftEnabled(false);
-      setGiftText("");
+      resetForm();
       if (row.mail === "Rejected" || row.mail === "Unconfirmed") {
-        setEmailNotice(
-          "Payment confirmed on-chain, but the email notification wasn’t delivered. Share the receipt link below instead of paying again.",
-        );
+        setEmailState((e) => ({
+          ...e,
+          notice:
+            "Payment confirmed on-chain, but the email notification wasn’t delivered. Share the receipt link below instead of paying again.",
+        }));
       }
     } catch {
       setError(
         "Your transfer succeeded, but we couldn’t record or send the email notification. Don’t pay again — verify the original transaction hash under Recent email payments below.",
       );
     } finally {
-      setBusy(false);
+      setStatus((s) => ({ ...s, busy: false }));
     }
   }
 
@@ -430,8 +465,8 @@ export function SendPayment({ config, account, connect }: Props) {
                     placeholder="name@example.com or 0x…"
                     value={recipientInput}
                     onChange={(e) => {
-                      setRecipientInput(e.target.value);
-                      setError("");
+                      setForm((f) => ({ ...f, recipient: e.target.value }));
+                      clearError();
                     }}
                   />
                 </label>
@@ -485,11 +520,15 @@ export function SendPayment({ config, account, connect }: Props) {
                       className="choice"
                       aria-pressed={mode === "Compute"}
                       onClick={() => {
-                        if (mode === "USD" && previewShares) {
-                          setAmountInput(display(previewShares));
-                        }
-                        setMode("Compute");
-                        setError("");
+                        setForm((f) => ({
+                          ...f,
+                          amount:
+                            f.mode === "USD" && previewShares
+                              ? display(previewShares)
+                              : f.amount,
+                          mode: "Compute",
+                        }));
+                        clearError();
                       }}
                     >
                       Compute
@@ -499,8 +538,8 @@ export function SendPayment({ config, account, connect }: Props) {
                       className="choice"
                       aria-pressed={mode === "USD"}
                       onClick={() => {
-                        setMode("USD");
-                        setError("");
+                        setForm((f) => ({ ...f, mode: "USD" }));
+                        clearError();
                       }}
                     >
                       USD estimate
@@ -516,8 +555,8 @@ export function SendPayment({ config, account, connect }: Props) {
                   placeholder={mode === "USD" ? "25.00" : "0.05"}
                   value={amountInput}
                   onChange={(e) => {
-                    setAmountInput(e.target.value);
-                    setError("");
+                    setForm((f) => ({ ...f, amount: e.target.value }));
+                    clearError();
                   }}
                 />
 
@@ -548,12 +587,15 @@ export function SendPayment({ config, account, connect }: Props) {
                     value={giftText}
                     disabled={busy}
                     onToggle={(next, suggested) => {
-                      setGiftEnabled(next);
-                      setGiftText(next ? giftText || suggested || "" : "");
+                      setForm((f) => ({
+                        ...f,
+                        giftEnabled: next,
+                        giftText: next ? f.giftText || suggested || "" : "",
+                      }));
                       setReview(undefined);
                     }}
                     onChange={(value) => {
-                      setGiftText(value);
+                      setForm((f) => ({ ...f, giftText: value }));
                       setReview(undefined);
                     }}
                   />
