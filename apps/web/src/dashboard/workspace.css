@@ -1,0 +1,106 @@
+.deskMain {
+  width: var(--wrap);
+  padding-block: var(--s3) var(--s8);
+}
+.deskMain .network {
+  justify-content: flex-start;
+  width: fit-content;
+  margin-bottom: var(--s3);
+}
+.desk {
+  display: grid;
+  grid-template-columns: clamp(165px, 17vw, 222px) minmax(0, 1fr);
+  gap: clamp(var(--s5), 4vw, var(--s8));
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.deskNav {
+  position: sticky;
+  top: var(--s4);
+  margin: 0;
+  display: grid;
+  width: 100%;
+  gap: var(--s1);
+  justify-content: stretch;
+}
+.deskNav :is(a, button),
+.pageLinks a {
+  padding: var(--s3) var(--s4);
+  gap: var(--s3);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.deskNav a[aria-current],
+.deskNav a:hover,
+.deskNav button[data-active="true"],
+.pageLinks a:is([aria-current], :hover) {
+  background: var(--tint);
+  color: var(--accent-hover);
+  text-decoration: none;
+}
+.deskNav svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  transition: transform var(--motion);
+}
+.pageLinks {
+  display: grid;
+}
+.pageLinks a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+.deskNav .morePages {
+  display: none;
+}
+@media (max-width: 920px) {
+  .desk {
+    display: block;
+  }
+  .deskMain {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  .deskNav {
+    display: grid;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: var(--surface);
+    min-height: 68px;
+    padding: var(--s1) 0 calc(var(--s1) + env(safe-area-inset-bottom));
+    gap: 0;
+    border-top: 1px solid var(--line);
+  }
+  .deskNav a.secondaryPage {
+    display: none;
+  }
+  .deskNav .morePages {
+    display: flex;
+  }
+  .deskNav :is(a, button) {
+    flex-direction: column;
+    justify-content: center;
+    padding: var(--s1) 0;
+    gap: var(--s1);
+    min-height: 56px;
+    font-size: clamp(0.6875rem, 3.1vw, 0.875rem);
+    line-height: 1.3;
+  }
+  .deskNav :is(a, button):focus-visible {
+    outline-offset: -3px;
+  }
+  .deskMain :is(button, input, select, a, summary) {
+    scroll-margin-bottom: 96px;
+  }
+  .deskNav a[aria-current],
+  .deskNav button[data-active="true"] {
+    background: none;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .deskNav a:is(:hover, :focus-visible) svg {
+    transform: scale(1.12);
+  }
+}

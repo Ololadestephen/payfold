@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
+import { CommonQuestions, FAQ } from "../src/site/Questions";
 import { Confidence, ForTeams } from "../src/site/Confidence";
 import { MarketPrice } from "../src/MarketPrice";
 import { payoutDraft } from "../src/invoice/payoutDraft";
@@ -321,4 +322,21 @@ it("searches the FAQ across topics and answers without loading a wallet", () => 
     topics.length,
   );
   expect(rpc.loadConfig).not.toHaveBeenCalled();
+});
+
+it("keeps the homepage answers consistent with the complete FAQ", () => {
+  const featured = render(<CommonQuestions />);
+  const answers = Array.from(
+    featured.container.querySelectorAll("details"),
+    (element) => element.textContent,
+  );
+  expect(answers).toHaveLength(4);
+  featured.unmount();
+  const full = render(<FAQ />);
+  const all = Array.from(
+    full.container.querySelectorAll("details"),
+    (element) => element.textContent,
+  );
+  expect(all).toEqual(expect.arrayContaining(answers));
+  expect(new Set(all).size).toBe(all.length);
 });
