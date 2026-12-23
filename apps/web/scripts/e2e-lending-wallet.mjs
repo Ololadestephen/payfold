@@ -96,7 +96,7 @@ try {
   await click("Sign in");
   await click("Continue with wallet");
   await click("OKX Wallet");
-  await page.getByText("Inside 1 Compute").waitFor();
+  await click("Morpho simulation");
   await enter("Deposit", "1");
   await click("Approve Compute");
   await page
@@ -168,15 +168,14 @@ try {
   await confirmed("Release Compute");
   await dismissPrevious();
   await page.getByRole("link", { name: "Activity", exact: true }).click();
-  await page.getByText("11 transactions · Newest first").waitFor();
+  await page.getByText("9 transactions · Newest first").waitFor();
   const rows = page.locator(".marketEvent a");
   assert.equal(await rows.nth(1).getAttribute("href"), href);
   for (const [filter, total] of Object.entries({
     Borrow: 4,
     Earn: 2,
     Approvals: 3,
-    Transfers: 2, // Initial Compute and USDC funding
-    All: 11,
+    All: 9,
   })) {
     await click(filter);
     assert.equal(await rows.count(), total);

@@ -42,7 +42,7 @@ const config: Required<Omit<Config, "lendingOracle" | "fixedTerm">> = {
   payer: address(2),
   recipient: address(3),
   codeHash:
-    "0xd82ff17575d9dc5098b9662cedcc21338970f8d4da773e9a8d7e79f29be3ea7a",
+    "0x47ff8d656ce3edca51152d2db6fe667e33243e810540b49376a5ab5aebd6becf",
   deploymentBlockHash: hash(9),
   invoiceId: "12",
   deploymentBlock: "100",

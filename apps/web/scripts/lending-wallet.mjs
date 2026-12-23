@@ -62,11 +62,10 @@ export async function lendingSession() {
   );
   if (config.fixedTerm === true && !config.lendingOracle)
     return { config, instance: meta.instanceId };
-  if (config.lendingOracle !== config.address)
-    assert.equal(
-      await node.getCode({ address: config.lendingOracle }),
-      oracleCode,
-    );
+  assert.equal(
+    await node.getCode({ address: config.lendingOracle }),
+    oracleCode,
+  );
   assert.equal(keccak256(await node.getCode({ address: core })), coreHash);
   const { id } = marketFor(config.lendingOracle);
   const totals = await node.readContract({

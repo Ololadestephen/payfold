@@ -306,14 +306,7 @@ async function initialize({ abi, bytecode }) {
   }
   if (buy) await preparePools(getAddress(addresses[0]));
   const lendingOracle = lending
-    ? await seedLending({
-        local,
-        write,
-        send,
-        payer,
-        recipient,
-        oracle: deploymentConfig.address,
-      })
+    ? await seedLending({ local, write, send, payer, recipient })
     : undefined;
   const config = {
     ...deploymentConfig,

@@ -1,18 +1,11 @@
-import type { Basket } from "./basket";
 import { lltv, price } from "./market";
 const virtualShares = 1_000_000n;
 const basisPoints = 10_000n;
 const secondsPerYear = 365n * 24n * 60n * 60n;
 const wad = 10n ** 18n;
 const up = (a: bigint, b: bigint) => (a + b - 1n) / b;
-// Morpho's oracle scales the ratio of USDC and Compute base units by 1e36.
-const oracleScale = 10n ** 36n;
-const oraclePrice = (basket?: Basket) =>
-  basket ? basket.quote : price * 10n ** 24n;
-export const collateralValue = (collateral: bigint, basket?: Basket) =>
-  (collateral * (oraclePrice(basket) ?? 0n)) / oracleScale;
-export const ceiling = (collateral: bigint, basket?: Basket) =>
-  (collateralValue(collateral, basket) * lltv) / wad;
+export const ceiling = (collateral: bigint) =>
+  (((collateral * price) / 10n ** 12n) * lltv) / wad;
 export const percent = (ratio: bigint) =>
   Number((ratio * basisPoints) / wad) / 100 + "%";
 
@@ -22,7 +15,6 @@ export function position(
   user: readonly bigint[],
   rate: bigint,
   time: bigint,
-  basket?: Basket,
 ) {
   const [assets, shares, loans, loanShares, last, fee] = market;
   const [supplyShares, borrowShares, collateral] = user;
@@ -38,10 +30,9 @@ export function position(
   );
   const supply =
     (supplyShares * (assets + interest + 1n)) / (shares + virtualShares);
-  const limit = ceiling(collateral, basket);
+  const limit = ceiling(collateral);
   const apr = rate * secondsPerYear;
   return {
-    basket,
     debt,
     supply,
     collateral,
@@ -76,15 +67,14 @@ export function maximum(s: Snapshot, a: Action) {
   switch (a) {
     case "Deposit":
       return s.tokens;
-    case "Release": {
-      if (!s.debt) return s.collateral;
-      const quote = oraclePrice(s.basket);
-      if (!quote) return 0n;
-      const requiredValue = up((s.debt + 1n) * wad, lltv);
-      return (
-        s.collateral - min(s.collateral, up(requiredValue * oracleScale, quote))
-      );
-    }
+    case "Release":
+      return s.debt
+        ? s.collateral -
+            min(
+              s.collateral,
+              (up((s.debt + 1n) * wad, lltv) * 10n ** 12n) / price,
+            )
+        : s.collateral;
     case "Borrow":
       return min(s.liquidity, s.limit - min(s.debt + 1n, s.limit));
     case "Repay":
@@ -98,28 +88,12 @@ export function maximum(s: Snapshot, a: Action) {
   }
 }
 export function validate(s: Snapshot, a: Action, n: bigint) {
-  checkPriceAvailability(s, a);
   if (n <= 0n || n > maximum(s, a))
     throw Error("Amount exceeds the available limit.");
   if (a === "Borrow" && n + s.debt >= s.limit)
     throw Error("Leave a buffer below the liquidation threshold.");
-  if (
-    a === "Release" &&
-    s.debt &&
-    ceiling(s.collateral - n, s.basket) <= s.debt
-  )
+  if (a === "Release" && s.debt && ceiling(s.collateral - n) <= s.debt)
     throw Error("Repay more before releasing this collateral.");
-  if (
-    a === "Deposit" &&
-    s.basket?.quote !== null &&
-    ceiling(n, s.basket) === 0n
-  )
+  if (a === "Deposit" && ceiling(n) === 0n)
     throw Error("Deposit enough Compute to back at least 0.000001 USDC.");
-}
-function checkPriceAvailability(s: Snapshot, a: Action) {
-  if (
-    s.basket?.quote === null &&
-    (a === "Borrow" || (a === "Release" && s.debt))
-  )
-    throw Error("Refresh the basket prices first.");
 }

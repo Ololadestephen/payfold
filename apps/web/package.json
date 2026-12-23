@@ -24,8 +24,7 @@
     "rehearse:usdc": "node scripts/rehearse-usdc.mjs",
     "teams": "node --env-file-if-exists=.env.local scripts/teams/start.mjs",
     "mainnet:check": "npm run abi && tsc --noEmit && node scripts/release/package.mjs --check",
-    "mainnet:package": "npm run abi && tsc --noEmit && node scripts/release/package.mjs",
-    "basket:refresh": "node scripts/basket.mjs"
+    "mainnet:package": "npm run abi && tsc --noEmit && node scripts/release/package.mjs"
   },
   "dependencies": {
     "@fontsource/figtree": "5.3.1",

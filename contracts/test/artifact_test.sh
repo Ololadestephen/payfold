@@ -10,8 +10,8 @@ abi_hash=$(cast keccak "$abi")
 creation_hash=$(cast keccak "$bytecode")
 echo "ABI (Forge JSON without trailing newline): $abi_hash"
 echo "Creation bytecode: $creation_hash"
-if [[ "$abi_hash" != 0x6d405aa8dbdea61b86576e9709ff0145ef3de4404dd1029faad43f103475236c ||
-      "$creation_hash" != 0x1f41a3e6891411e3af58b072021431d94941e3e46455dc4e4e03779d8acce9aa ]]; then
+if [[ "$abi_hash" != 0x971127060fe4efe487cff7e7b9615627d0150667221745b4a0f1784650497de4 ||
+      "$creation_hash" != 0x5a056ce3381bbc6969c0fff63ee30f4d59d9cee3a5015993b1f2210295f889fd ]]; then
     echo "Settlement ABI or bytecode differs from the reviewed baseline. Check toolchain and source." >&2
     exit 1
 fi

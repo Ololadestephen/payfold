@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { publishBasket } from "./basket.mjs";
+import { randomBytes } from "node:crypto";
 import {
   encodeFunctionData,
   erc20Abi,
+  getAddress,
   keccak256,
   toHex,
   parseEther,
@@ -13,18 +14,12 @@ import {
   usdc,
   marketFor,
   blue,
+  oracleCode,
   pinHash,
 } from "../src/lending/market.ts";
 import { conversionDependencies } from "../src/network/conversionRoute.ts";
 
-export async function seedLending({
-  local,
-  write,
-  send,
-  payer,
-  recipient,
-  oracle,
-}) {
+export async function seedLending({ local, write, send, payer, recipient }) {
   assert.equal(await local.getChainId(), 31337);
   assert.equal(
     (await local.request({ method: "anvil_metadata" })).forkedNetwork
@@ -32,8 +27,10 @@ export async function seedLending({
     pinHash,
   );
   assert.equal(keccak256(await local.getCode({ address: core })), coreHash);
+  const oracle = getAddress(toHex(randomBytes(20)));
+  assert.equal(await local.getCode({ address: oracle }), undefined);
+  await write("anvil_setCode", oracle, oracleCode);
   await write("anvil_setBlockTimestampInterval", 1);
-  await publishBasket(local, oracle, recipient, send);
   const { params, id } = marketFor(oracle);
   await send(
     payer,
