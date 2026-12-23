@@ -34,7 +34,34 @@ export type Directory = {
   testSender?: boolean;
   canInvite: boolean;
 };
-type Result = {
+export type Role = "Member" | "Admin" | "Owner";
+export type Workspace = {
+  id: string;
+  name: string;
+  treasury: Address;
+  role: Role;
+  members: { id: string; wallet: Address; email: string; role: Role }[];
+  pending: { id: string; email: string; expires: number }[];
+};
+export type WorkspaceReview = Pick<Workspace, "name" | "treasury"> & {
+  email: string;
+  expires: number;
+};
+export type WorkspaceAction =
+  | "workspaceList"
+  | "workspaceCreate"
+  | "workspaceRename"
+  | "workspaceInvite"
+  | "workspaceRole"
+  | "workspaceRemove"
+  | "workspaceRevoke"
+  | "workspaceAccept"
+  | "workspaceDecline";
+type Result = Record<
+  WorkspaceAction,
+  { teams: Workspace[]; id?: string; link?: string }
+> & {
+  workspaceReview: WorkspaceReview;
   list: Directory;
   preparePayment: EmailPayment;
   confirmPayment: EmailPayment;

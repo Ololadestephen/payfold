@@ -1,3 +1,4 @@
+import { JoinTeam } from "./JoinTeam";
 import { useEffect, useRef, useState } from "react";
 import { MailOpen } from "lucide-react";
 import type { Account } from "../../account";
@@ -144,7 +145,13 @@ export function TeamInvitation(props: Props) {
       <MailOpen aria-hidden size={32} />
       <h1>{paid ? "Your Compute payment" : "Team invitation"}</h1>
       {account?.team ? (
-        paid ? (
+        token.startsWith("team-") ? (
+          <JoinTeam
+            key={account.address + token}
+            {...props}
+            account={account}
+          />
+        ) : paid ? (
           <ReceivedPayment
             key={account.address + token}
             account={account}
@@ -157,7 +164,11 @@ export function TeamInvitation(props: Props) {
         )
       ) : (
         <>
-          {paid ? (
+          {token.startsWith("team-") ? (
+            <p>
+              Sign in with your invited email to review your team membership.
+            </p>
+          ) : paid ? (
             <p>
               Sign in with the email that received this payment to open your
               wallet. No signature is needed to receive Compute.

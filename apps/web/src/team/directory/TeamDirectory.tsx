@@ -1,3 +1,4 @@
+import { Workspaces } from "./Workspaces";
 import { useEffect, useMemo, useState } from "react";
 import type { Account } from "../../account";
 import { usePortfolioWallet } from "../../contributor/portfolio/WalletContext";
@@ -248,6 +249,11 @@ export function TeamDirectory({ config }: { config: Config }) {
   if (SANDBOX) return null;
   return (
     <>
+      <Workspaces
+        key={config.deploymentBlockHash + account?.address}
+        config={config}
+        account={account}
+      />
       {config.lendingOracle && (
         <button
           className="outline"

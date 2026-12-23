@@ -8,7 +8,7 @@ export function pendingInvite() {
   }
 }
 export function captureInvite() {
-  const match = /^#\/join\/([a-f0-9]{64})$/.exec(location.hash);
+  const match = /^#\/join\/((?:team-)?[a-f0-9]{64})$/.exec(location.hash);
   const paid = /^#\/paid\/(0x[a-f0-9]{64})$/.exec(location.hash);
   if (!match && !paid) return;
   memory = (paid ?? match)![1];

@@ -403,3 +403,81 @@ it("locks prepared email terms and keeps a failed notification separate from pay
   expect(account.team?.signInvitation).not.toHaveBeenCalled();
   expect(calls).toEqual(["list", "preparePayment", "confirmPayment"]);
 });
+const workspace = {
+  id: "alpha",
+  name: "Alpha",
+  role: "Owner",
+  treasury: config.recipient,
+  members: [
+    {
+      id: "owner",
+      wallet: config.recipient,
+      email: "owner@team.test",
+      role: "Owner",
+    },
+  ],
+  pending: [],
+};
+it("creates and switches local teams without leaking one-time links", async () => {
+  const teams = [workspace, { ...workspace, id: "beta", name: "Beta" }];
+  const link = location.origin + "/#/join/team-" + key;
+  const { calls } = setup({
+    workspaceList: { teams: [] },
+    workspaceCreate: { teams, id: "alpha" },
+    workspaceInvite: { link, teams, id: "alpha" },
+  });
+  fireEvent.click(screen.getByText("My teams"));
+  const button = await screen.findByText("Create team");
+  await waitFor(() => expect(button.matches(":disabled")).toBe(false));
+  fireEvent.change(screen.getByLabelText("Team name"), {
+    target: { value: "Alpha" },
+  });
+  fireEvent.click(button);
+  const invite = await screen.findByLabelText("Member email");
+  fireEvent.change(invite, { target: { value: "member@team.test" } });
+  fireEvent.click(screen.getByText("Create private link"));
+  expect(await screen.findByDisplayValue(link)).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "beta" } });
+  expect(screen.queryByDisplayValue(link)).toBeNull();
+  expect(calls).toEqual([
+    "workspaceList",
+    "workspaceCreate",
+    "workspaceInvite",
+  ]);
+});
+it("keeps treasury actions and member data out of a member session", async () => {
+  setup({
+    workspaceList: {
+      teams: [
+        {
+          ...workspace,
+          role: "Member",
+          members: [{ ...workspace.members[0], role: "Member" }],
+        },
+      ],
+    },
+  });
+  fireEvent.click(screen.getByText("My teams"));
+  expect(await screen.findByText("Leave team")).toBeTruthy();
+  expect(screen.queryByText("Invite a member")).toBeNull();
+  expect(screen.queryByText("Rename team")).toBeNull();
+  expect(screen.queryByText("Make admin")).toBeNull();
+});
+it("joins a workspace through a scrubbed private link without creating an invoice", async () => {
+  history.replaceState(null, "", "/#/join/team-" + key);
+  captureInvite();
+  expect(location.hash).toBe("#/team");
+  const { calls } = setup({
+    workspaceReview: {
+      ...workspace,
+      email: "worker@team.test",
+      expires: row.expires,
+    },
+    workspaceAccept: { teams: [workspace] },
+  });
+  fireEvent.click(await screen.findByText("Join team"));
+  fireEvent.click(await screen.findByText("Go to Team"));
+  expect(pendingInvite()).toBeUndefined();
+  expect(location.hash).toBe("#/team");
+  expect(calls).toEqual(["workspaceReview", "workspaceAccept"]);
+});
