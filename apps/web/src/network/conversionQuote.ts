@@ -2,7 +2,6 @@ import {
   createPublicClient,
   encodeAbiParameters,
   erc20Abi,
-  http,
   keccak256,
   parseAbi,
   stringToHex,
@@ -10,6 +9,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
+import { readTransport } from "./readTransport.ts";
 import endpoints from "./montra-endpoints.json" with { type: "json" };
 
 const chainId = 99901;
@@ -54,15 +54,7 @@ const quoterAbi = parseAbi([
   "function poolManager() view returns (address)",
 ]);
 const client = createPublicClient({
-  transport: http(endpoints.marketRpc, {
-    timeout: 15_000,
-    retryCount: 0,
-    fetchOptions: {
-      redirect: "error",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-    },
-  }),
+  transport: readTransport(endpoints.marketRpc),
 });
 
 function keyId(key: PoolKey) {

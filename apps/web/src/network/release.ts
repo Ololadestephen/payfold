@@ -1,12 +1,12 @@
 import {
   createPublicClient,
-  http,
   numberToHex,
   isHash,
   zeroHash,
   type Hex,
   type Address,
 } from "viem";
+import { readTransport } from "./readTransport";
 import endpoints from "./montra-endpoints.json";
 export const MAINNET = import.meta.env.MODE === "mainnet";
 export function receiptWait(interval?: number) {
@@ -19,10 +19,7 @@ export function receiptWait(interval?: number) {
 const readers = [endpoints.marketRpc, "https://rpc.montramarkets.xyz"].map(
   (url) =>
     createPublicClient({
-      transport: http(url, {
-        retryCount: 0,
-        fetchOptions: { redirect: "error" },
-      }),
+      transport: readTransport(url, url === endpoints.marketRpc),
       cacheTime: 0,
     }),
 );
@@ -99,10 +96,7 @@ export async function capTransaction(tx: Tx) {
   };
 }
 export function releaseTransport() {
-  const transport = http(endpoints.marketRpc, {
-    retryCount: 0,
-    fetchOptions: { redirect: "error" },
-  });
+  const transport = readTransport(endpoints.marketRpc);
   return (...args: Parameters<typeof transport>) => {
     const underlying = transport(...args);
     const request = async (
