@@ -4,7 +4,25 @@ import { requireTeam, emailAddress } from "./identity.mjs";
 export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
   db.exec(`CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY,scope TEXT NOT NULL,details BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS team_access(team TEXT,identity TEXT,PRIMARY KEY(team,identity));
+  CREATE TABLE IF NOT EXISTS workspace_mail(id TEXT PRIMARY KEY, created INTEGER NOT NULL, status TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS by_identity ON team_access(identity);`);
+  // This database belongs to one Privy app. Only local membership survives
+  // fork resets. Never combine rosters from different legacy deployments.
+  function directoryScope(current) {
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS local_directory(slot INTEGER PRIMARY KEY CHECK(slot=1),scope TEXT NOT NULL)",
+    );
+    const saved = db
+      .prepare("SELECT scope FROM local_directory WHERE slot=1")
+      .get();
+    if (saved) return saved.scope;
+    const prior = db
+      .prepare("SELECT DISTINCT scope FROM workspaces LIMIT 2")
+      .all();
+    const scope = prior.length === 1 ? prior[0].scope : current;
+    db.prepare("INSERT INTO local_directory VALUES(1,?)").run(scope);
+    return scope;
+  }
   function save(team) {
     const { id, scope, members, pending } = team;
     db.prepare("INSERT OR REPLACE INTO workspaces VALUES(?,?,?)").run(
@@ -46,6 +64,10 @@ export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
                 id,
                 email,
                 expires,
+                mail:
+                  db
+                    .prepare("SELECT status FROM workspace_mail WHERE id=?")
+                    .get(id)?.status ?? "Link only",
               })),
       };
     });
@@ -147,15 +169,22 @@ export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
     const owner = me.role === "Owner";
     const manager = owner || me.role === "Admin";
     const member = team.members.find((m) => m.id === target);
-    let token;
+    let token, delivery;
     switch (action) {
       case "workspaceRename":
         requireTeam(owner);
         team.name = input.name.trim();
         break;
+      case "workspaceResend":
       case "workspaceInvite": {
+        const renew = action === "workspaceResend";
+        const previous = renew && team.pending.find((i) => i.id === target);
+        if (renew) {
+          requireTeam(owner && previous && input.delivery === "email");
+          team.pending = team.pending.filter((i) => i !== previous);
+        }
         requireTeam(manager);
-        const email = emailAddress(input.email);
+        const email = previous ? previous.email : emailAddress(input.email);
         requireTeam(
           !user.emails.includes(email) &&
             ![...team.members, ...team.pending].some((m) => m.email === email),
@@ -166,12 +195,37 @@ export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
           "Local teams support up to 100 people including pending invitations.",
         );
         token = "team-" + randomBytes(32).toString("hex");
+        const id = randomUUID();
+        const expires = clock() + 7 * 86400000;
+        if (input.delivery === "email") {
+          requireTeam(owner);
+          const recent = db
+            .prepare("SELECT count(*) AS n FROM workspace_mail WHERE created>?")
+            .get(clock() - 3600000);
+          requireTeam(
+            recent.n < 30,
+            "Too many email invitations. Please try again later.",
+            429,
+          );
+          db.prepare("INSERT INTO workspace_mail VALUES(?,?,?)").run(
+            id,
+            clock(),
+            "Unconfirmed",
+          );
+          delivery = {
+            id,
+            email,
+            expires,
+            workspace: true,
+            payer: team.treasury,
+          };
+        }
         team.pending.push({
-          id: randomUUID(),
+          id,
           email,
           identity: digest("team", token),
           issuer: identity,
-          expires: clock() + 7 * 86400000,
+          expires,
         });
         break;
       }
@@ -205,11 +259,12 @@ export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
         requireTeam(false, "Unknown team action.");
     }
     save(team);
-    return { id: team.id, token };
+    return { id: team.id, token, delivery };
   }
-  return (scope, user, input) => {
+  function workspace(deployment, user, input, persistent = false) {
     db.exec("BEGIN IMMEDIATE");
     try {
+      const scope = persistent ? directoryScope(deployment) : deployment;
       const result =
         input.action === "workspaceList" ? {} : apply(scope, user, input);
       const response =
@@ -222,5 +277,8 @@ export function workspaceStore({ db, userKey, digest, seal, open, clock }) {
       db.exec("ROLLBACK");
       throw error;
     }
-  };
+  }
+  workspace.recordMail = (id, status) =>
+    db.prepare("UPDATE workspace_mail SET status=? WHERE id=?").run(status, id);
+  return workspace;
 }

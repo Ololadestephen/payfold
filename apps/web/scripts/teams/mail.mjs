@@ -13,7 +13,17 @@ export function teamMailer(env, request = fetch) {
     live: true,
     testSender: from.endsWith("@resend.dev"),
     treasury,
-    async send({ email, payer, id, link, expires, direct, hash, shares }) {
+    async send({
+      email,
+      payer,
+      id,
+      link,
+      expires,
+      direct,
+      hash,
+      shares,
+      workspace,
+    }) {
       const response = await request("https://api.resend.com/emails", {
         method: "POST",
         redirect: "error",
@@ -26,33 +36,45 @@ export function teamMailer(env, request = fetch) {
         body: JSON.stringify({
           from: "Payfold <" + from + ">",
           to: [email],
-          subject: hash
-            ? "You received Compute on the Payfold local fork"
-            : direct
-              ? "Confirm your wallet for a Payfold payment"
-              : "Review your Payfold team invitation",
-          text: hash
+          subject: workspace
+            ? "Join a team on Payfold"
+            : hash
+              ? "You received Compute on the Payfold local fork"
+              : direct
+                ? "Confirm your wallet for a Payfold payment"
+                : "Review your Payfold team invitation",
+          text: workspace
             ? [
-                "Your wallet received " +
-                  shares +
-                  " test Compute from " +
-                  payer +
-                  " on the local Elysium fork. These test funds have no cash value.",
-                "Open Payfold on the test computer and sign in with this email to view your payment. You can keep Compute or try converting it to test USDC.",
-                link,
-                "No payment approval is needed. Never share a sign-in code or wallet key.",
-              ].join("\n\n")
-            : [
-                direct
-                  ? "Someone would like to send you Compute on the Payfold test network. Confirm your receiving wallet first. No funds have been sent. The sender must still approve the transfer."
-                  : "You have a private invitation to review a Compute proposal on the Payfold test network.",
+                "You’ve been invited to join a team on Payfold.",
                 "Treasury wallet: " + payer,
-                "Open this link and sign in with the invited email to review or decline:",
+                "Open this link on the computer running Payfold and sign in with the invited email to review the invitation.",
                 link,
-                "This invitation expires " +
+                "Expires " +
                   new Date(expires).toUTCString() +
-                  ". It does not authorize a payment. Never share a wallet key or sign-in code. If you do not recognize this request, ignore it.",
-              ].join("\n\n"),
+                  ". Joining does not authorize a payment. Never share your sign-in code or wallet key.",
+              ].join("\n\n")
+            : hash
+              ? [
+                  "Your wallet received " +
+                    shares +
+                    " test Compute from " +
+                    payer +
+                    " on the local Elysium fork. These test funds have no cash value.",
+                  "Open Payfold on the test computer and sign in with this email to view your payment. You can keep Compute or try converting it to test USDC.",
+                  link,
+                  "No payment approval is needed. Never share a sign-in code or wallet key.",
+                ].join("\n\n")
+              : [
+                  direct
+                    ? "Someone would like to send you Compute on the Payfold test network. Confirm your receiving wallet first. No funds have been sent. The sender must still approve the transfer."
+                    : "You have a private invitation to review a Compute proposal on the Payfold test network.",
+                  "Treasury wallet: " + payer,
+                  "Open this link and sign in with the invited email to review or decline:",
+                  link,
+                  "This invitation expires " +
+                    new Date(expires).toUTCString() +
+                    ". It does not authorize a payment. Never share a wallet key or sign-in code. If you do not recognize this request, ignore it.",
+                ].join("\n\n"),
         }),
       });
       if (!response.ok)

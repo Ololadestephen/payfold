@@ -154,3 +154,36 @@ it("clears the previous directory immediately when switching wallets", async () 
   );
   expect(screen.queryByText(/worker@example.test/)).toBeNull();
 });
+
+it("lets an owner email an existing pending invitation and shows a rejected delivery with a usable fallback", async () => {
+  const team = {
+    ...workspace,
+    role: "Owner",
+    pending: [
+      {
+        id: "pending",
+        email: "member@example.test",
+        expires: review.expires,
+        mail: "Link only",
+      },
+    ],
+  };
+  const data = { canEmail: true, teams: [team] };
+  const link = "http://127.0.0.1:5173/#/join/" + token;
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(data))
+    .mockResolvedValueOnce(Response.json({ ...data, mail: "Rejected", link }));
+  vi.stubGlobal("fetch", request);
+  render(<Workspaces account={owner} config={config} />);
+  fireEvent.click(screen.getByText("My teams"));
+  fireEvent.click(await screen.findByText("Confirm and send"));
+  expect((await screen.findByRole("status")).textContent).toMatch(/rejected/);
+  expect(screen.getByDisplayValue(link)).toBeTruthy();
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
+    action: "workspaceResend",
+    target: "pending",
+    delivery: "email",
+    id: "project",
+  });
+});

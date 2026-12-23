@@ -41,7 +41,7 @@ export type Workspace = {
   treasury: Address;
   role: Role;
   members: { id: string; wallet: Address; email: string; role: Role }[];
-  pending: { id: string; email: string; expires: number }[];
+  pending: { id: string; email: string; expires: number; mail?: string }[];
 };
 export type WorkspaceReview = Pick<Workspace, "name" | "treasury"> & {
   email: string;
@@ -52,6 +52,7 @@ export type WorkspaceAction =
   | "workspaceCreate"
   | "workspaceRename"
   | "workspaceInvite"
+  | "workspaceResend"
   | "workspaceRole"
   | "workspaceRemove"
   | "workspaceRevoke"
@@ -59,7 +60,13 @@ export type WorkspaceAction =
   | "workspaceDecline";
 type Result = Record<
   WorkspaceAction,
-  { teams: Workspace[]; id?: string; link?: string }
+  {
+    teams: Workspace[];
+    id?: string;
+    link?: string;
+    canEmail?: boolean;
+    mail?: string;
+  }
 > & {
   workspaceReview: WorkspaceReview;
   list: Directory;

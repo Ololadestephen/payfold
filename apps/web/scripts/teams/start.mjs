@@ -60,6 +60,7 @@ const server = teamServer({
     origin,
     mailer,
     payroll,
+    persistentTeams: origin === endpoints.appOrigin,
     localTeams: env.PAYFOLD_LOCAL_TEAMS ?? "links",
   }),
   deployment: () => {

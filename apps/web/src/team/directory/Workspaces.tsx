@@ -17,9 +17,11 @@ type Update = (
 function TeamForm({
   action,
   update,
+  canEmail = false,
 }: {
   action: "workspaceCreate" | "workspaceRename" | "workspaceInvite";
   update: Update;
+  canEmail?: boolean;
 }) {
   const invite = action === "workspaceInvite";
   const create = action === "workspaceCreate";
@@ -37,6 +39,9 @@ function TeamForm({
           form.reset();
       }}
     >
+      {invite && canEmail && (
+        <input type="hidden" name="delivery" value="email" />
+      )}
       <label>
         {invite ? "Member email" : create ? "Team name" : "New team name"}
         <input
@@ -48,7 +53,9 @@ function TeamForm({
       </label>
       <button className="primary">
         {invite
-          ? "Create private link"
+          ? canEmail
+            ? "Send invitation email"
+            : "Create private link"
           : create
             ? "Create team"
             : "Rename team"}
@@ -61,7 +68,8 @@ function Roster({
   config,
   account,
   update,
-}: Props & { team: Workspace; update: Update }) {
+  canEmail,
+}: Props & { team: Workspace; update: Update; canEmail: boolean }) {
   const owner = team.role === "Owner";
   return (
     <>
@@ -78,15 +86,20 @@ function Roster({
         <>
           <h3>Invite a member</h3>
           <p>
-            Share a private link on this computer. Only the invited email can
-            join within seven days. No email will be sent.
+            {canEmail
+              ? "We’ll email a private link that expires in seven days. Open it on this computer."
+              : "Share the link yourself. Only the invited email can join within seven days. No email will be sent."}
           </p>
-          <TeamForm action="workspaceInvite" update={update} />
+          <TeamForm
+            action="workspaceInvite"
+            update={update}
+            canEmail={canEmail}
+          />
           {team.pending.length > 0 && (
             <ul>
               {team.pending.map((p) => (
                 <li key={p.id}>
-                  {p.email} · Pending until{" "}
+                  {p.email} · {p.mail ?? "Link only"} · Pending until{" "}
                   {new Date(p.expires).toLocaleDateString()}{" "}
                   <button
                     className="textLink"
@@ -94,6 +107,30 @@ function Roster({
                   >
                     Revoke invitation
                   </button>
+                  {canEmail && (
+                    <details>
+                      <summary>
+                        {p.mail === "Link only"
+                          ? "Send invitation email"
+                          : "Send a new invitation"}
+                      </summary>
+                      <p>
+                        This replaces the previous link. Only the new link will
+                        work.
+                      </p>
+                      <button
+                        className="outline"
+                        onClick={() =>
+                          update("workspaceResend", {
+                            target: p.id,
+                            delivery: "email",
+                          })
+                        }
+                      >
+                        Confirm and send
+                      </button>
+                    </details>
+                  )}
                 </li>
               ))}
             </ul>
@@ -178,6 +215,8 @@ function TeamPicker({ account, config }: Props) {
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [canEmail, setCanEmail] = useState(false);
+  const [delivery, setDelivery] = useState("");
   const [link, setLink] = useState("");
   const current = teams.find((t) => t.id === selected) ?? teams[0];
   const update: Update = async (action, fields) => {
@@ -188,6 +227,16 @@ function TeamPicker({ account, config }: Props) {
         ...(current ? { id: current.id } : {}),
         ...fields,
       });
+      setCanEmail(!!result.canEmail);
+      setDelivery(
+        result.mail === "Submitted"
+          ? "Invitation submitted for delivery."
+          : result.mail === "Rejected"
+            ? "The email was rejected. Share the private link below."
+            : result.mail
+              ? "We couldn’t confirm delivery. Check the inbox or share the link below."
+              : "",
+      );
       setTeams(result.teams);
       setSelected(result.id ?? current?.id ?? "");
       setLink(result.link ?? "");
@@ -232,6 +281,7 @@ function TeamPicker({ account, config }: Props) {
           </select>
         </label>
       )}
+      {link && delivery && <p role="status">{delivery}</p>}
       {link && (
         <label>
           Private team link · Save now
@@ -242,6 +292,7 @@ function TeamPicker({ account, config }: Props) {
         <Roster
           key={current.id}
           team={current}
+          canEmail={canEmail && current.role === "Owner"}
           {...{ config, account, update }}
         />
       )}

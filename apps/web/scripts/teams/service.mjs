@@ -37,6 +37,7 @@ export function teamService({
   mailer,
   payroll,
   localTeams,
+  persistentTeams = false,
   clock = Date.now,
 }) {
   const selfService = origin === endpoints.appOrigin && localTeams === "links";
@@ -132,17 +133,41 @@ export function teamService({
   }
   return async (user, scope, input) => {
     const { action, id, token } = input;
+    const canEmail = mailer.live && user.wallet === mailer.treasury;
     if (
       workspace &&
       typeof action === "string" &&
       action.startsWith("workspace")
     ) {
-      const { token: linkToken, ...result } = workspace(scope, user, input);
-      return linkToken
-        ? { ...result, link: origin + "/#/join/" + linkToken }
-        : result;
+      if (input.delivery === "email" || action === "workspaceResend")
+        requireTeam(
+          canEmail,
+          "Email is unavailable for this treasury. Create a private link instead.",
+          403,
+        );
+      const {
+        token: linkToken,
+        delivery,
+        ...result
+      } = workspace(scope, user, input, persistentTeams);
+      if (action === "workspaceReview") return result;
+      const link = linkToken ? origin + "/#/join/" + linkToken : undefined;
+      if (!delivery) return { ...result, link, canEmail: !!canEmail };
+      let mail = "Unconfirmed";
+      try {
+        mail = await mailer.send({ ...delivery, link });
+      } catch {
+        // Keep the pending link usable after a timeout. Never automatically retry.
+      }
+      workspace.recordMail(delivery.id, mail);
+      const fresh = workspace(
+        scope,
+        user,
+        { action: "workspaceList" },
+        persistentTeams,
+      );
+      return { ...fresh, id: result.id, link, mail, canEmail: true };
     }
-    const canEmail = mailer.live && user.wallet === mailer.treasury;
     const canInvite = !mailer.live || canEmail || selfService;
     switch (action) {
       case "list":
