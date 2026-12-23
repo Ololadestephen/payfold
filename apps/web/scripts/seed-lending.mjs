@@ -41,34 +41,7 @@ export async function seedLending({ local, write, send, payer, recipient }) {
     }),
     core,
   );
-  // Move existing fork balances only inside this disposable Anvil session.
-  const [inventory] = conversionDependencies.poolManager;
-  const nativeBalance = await local.getBalance({ address: inventory });
-  await write("anvil_impersonateAccount", inventory);
-  try {
-    await write(
-      "anvil_setBalance",
-      inventory,
-      toHex(nativeBalance + parseEther("10")),
-    );
-    for (const [to, amount] of [
-      [payer, 200000000n],
-      [recipient, 25000000n],
-    ]) {
-      await send(
-        inventory,
-        encodeFunctionData({
-          abi: erc20Abi,
-          functionName: "transfer",
-          args: [to, amount],
-        }),
-        usdc,
-      );
-    }
-  } finally {
-    await write("anvil_stopImpersonatingAccount", inventory);
-    await write("anvil_setBalance", inventory, toHex(nativeBalance));
-  }
+  await seedTestDollars({ local, write, send, payer, recipient });
   const seed = 100000000n;
   await send(
     payer,
@@ -105,4 +78,47 @@ export async function seedLending({ local, write, send, payer, recipient }) {
     0n,
   );
   return oracle;
+}
+
+export async function seedTestDollars({
+  local,
+  write,
+  send,
+  payer,
+  recipient,
+}) {
+  assert.equal(await local.getChainId(), 31337);
+  assert.equal(
+    (await local.request({ method: "anvil_metadata" })).forkedNetwork
+      ?.forkBlockHash,
+    pinHash,
+  );
+  // Move existing fork balances only inside this disposable Anvil session.
+  const [inventory] = conversionDependencies.poolManager;
+  const nativeBalance = await local.getBalance({ address: inventory });
+  await write("anvil_impersonateAccount", inventory);
+  try {
+    await write(
+      "anvil_setBalance",
+      inventory,
+      toHex(nativeBalance + parseEther("10")),
+    );
+    for (const [to, amount] of [
+      [payer, 200000000n],
+      [recipient, 25000000n],
+    ]) {
+      await send(
+        inventory,
+        encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "transfer",
+          args: [to, amount],
+        }),
+        usdc,
+      );
+    }
+  } finally {
+    await write("anvil_stopImpersonatingAccount", inventory);
+    await write("anvil_setBalance", inventory, toHex(nativeBalance));
+  }
 }

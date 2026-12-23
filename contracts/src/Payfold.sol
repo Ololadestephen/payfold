@@ -19,12 +19,59 @@ interface IComposite {
     function assets() external view returns (address[] memory);
 }
 
-/// @notice Recipient-issued invoices for one reviewed Montra basket. No owner or upgrade path.
+/// @notice Compute invoice settlement and a development-only fixed-term loan prototype.
+/// @dev No owner or upgrade path. USDC moves directly between counterparties.
 contract Payfold is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
 
     uint8 private constant SHARES = 0;
     uint8 private constant UNDERLYING = 1;
+
+    address public constant USDC = 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65;
+
+    enum LoanStatus {
+        Open,
+        Active,
+        Repaid,
+        Claimed,
+        Cancelled,
+        Expired
+    }
+
+    struct Loan {
+        address lender;
+        address borrower;
+        uint256 principal;
+        uint256 collateral;
+        uint256 repayment;
+        uint64 offerExpiry;
+        uint64 duration;
+        uint64 dueAt;
+        uint64 claimAt;
+        LoanStatus status;
+    }
+
+    uint256 public loanCount;
+    uint256 public lockedCompute;
+    mapping(uint256 => Loan) private loans;
+    mapping(address => uint256) public openOffer;
+    mapping(address => uint256) public activeDebts;
+
+    event LoanOffered(uint256 indexed id, address indexed lender, address indexed borrower);
+    event OfferCancelled(uint256 indexed id, address indexed lender);
+    event LoanAccepted(uint256 indexed id, address indexed lender, address indexed borrower);
+    event LoanRepaid(uint256 indexed id, address indexed lender, address indexed borrower);
+    event CollateralClaimed(uint256 indexed id, address indexed lender, address indexed borrower);
+
+    error LocalLoansOnly();
+    error InvalidLoanTerms();
+    error LoanUnavailable();
+    error UnauthorizedLoanParty();
+    error ConflictingOfferOrDebt();
+    error LoanApprovalMismatch();
+    error LoanTransferMismatch();
+    error RepaymentClosed();
+    error GracePeriodActive();
 
     enum Status {
         Open,
@@ -136,6 +183,139 @@ contract Payfold is ReentrancyGuardTransient {
             previous = asset;
         }
         ASSET_COMMITMENT = keccak256(abi.encode(assets));
+    }
+
+    function getLoan(uint256 id) external view returns (Loan memory loan) {
+        loan = loans[id];
+        if (loan.lender == address(0)) revert LoanUnavailable();
+        if (loan.status == LoanStatus.Open && block.timestamp >= loan.offerExpiry) loan.status = LoanStatus.Expired;
+    }
+
+    function _hasOffer(address account) private view returns (bool) {
+        uint256 id = openOffer[account];
+        return id != 0 && block.timestamp < loans[id].offerExpiry;
+    }
+
+    /// @notice One offer may be live at a time. An outstanding debt cannot fund an offer
+    /// with the USDC allowance intended for repayment. A zero borrower means anyone else.
+    function createOffer(
+        uint256 principal,
+        uint256 collateral,
+        uint256 repayment,
+        uint64 offerExpiry,
+        uint64 duration,
+        address borrower
+    ) external nonReentrant returns (uint256 id) {
+        if (block.chainid != 31337) revert LocalLoansOnly();
+        if (
+            principal == 0 || collateral == 0 || repayment < principal || repayment - principal > principal / 10
+                || offerExpiry <= block.timestamp || offerExpiry > block.timestamp + 7 days || duration < 1 days
+                || duration > 90 days || borrower == msg.sender || borrower == address(this)
+        ) {
+            revert InvalidLoanTerms();
+        }
+        if (_hasOffer(msg.sender) || activeDebts[msg.sender] != 0) revert ConflictingOfferOrDebt();
+        if (
+            IERC20(USDC).allowance(msg.sender, address(this)) != principal
+                || IERC20(USDC).balanceOf(msg.sender) < principal
+        ) {
+            revert LoanApprovalMismatch();
+        }
+        id = ++loanCount;
+        loans[id] = Loan({
+            lender: msg.sender,
+            borrower: borrower,
+            principal: principal,
+            collateral: collateral,
+            repayment: repayment,
+            offerExpiry: offerExpiry,
+            duration: duration,
+            dueAt: 0,
+            claimAt: 0,
+            status: LoanStatus.Open
+        });
+        openOffer[msg.sender] = id;
+        emit LoanOffered(id, msg.sender, borrower);
+    }
+
+    /// @dev Cancellation stops acceptance. Only the lender can revoke the token allowance.
+    function cancelOffer(uint256 id) external nonReentrant {
+        Loan storage loan = loans[id];
+        if (loan.lender != msg.sender) revert UnauthorizedLoanParty();
+        if (loan.status != LoanStatus.Open || block.timestamp >= loan.offerExpiry) revert LoanUnavailable();
+        loan.status = LoanStatus.Cancelled;
+        delete openOffer[msg.sender];
+        emit OfferCancelled(id, msg.sender);
+    }
+
+    function acceptOffer(uint256 id) external nonReentrant {
+        Loan storage loan = loans[id];
+        if (loan.status != LoanStatus.Open || block.timestamp >= loan.offerExpiry) revert LoanUnavailable();
+        if (msg.sender == loan.lender || (loan.borrower != address(0) && loan.borrower != msg.sender)) {
+            revert UnauthorizedLoanParty();
+        }
+        if (_hasOffer(msg.sender)) revert ConflictingOfferOrDebt();
+        _checkedAssets();
+        loan.borrower = msg.sender;
+        loan.status = LoanStatus.Active;
+        loan.dueAt = uint64(block.timestamp) + loan.duration;
+        loan.claimAt = loan.dueAt + 2 days;
+        delete openOffer[loan.lender];
+        ++activeDebts[msg.sender];
+        lockedCompute += loan.collateral;
+        _moveExact(IERC20(SUPPORTED), msg.sender, address(this), loan.collateral);
+        _moveExact(IERC20(USDC), loan.lender, msg.sender, loan.principal);
+        emit LoanAccepted(id, loan.lender, msg.sender);
+    }
+
+    /// @notice The full agreed amount is due even for early repayment. No late fees.
+    function repayLoan(uint256 id) external nonReentrant {
+        Loan storage loan = loans[id];
+        if (loan.status != LoanStatus.Active) revert LoanUnavailable();
+        if (msg.sender != loan.borrower) revert UnauthorizedLoanParty();
+        if (block.timestamp >= loan.claimAt) revert RepaymentClosed();
+        loan.status = LoanStatus.Repaid;
+        _moveExact(IERC20(USDC), msg.sender, loan.lender, loan.repayment);
+        _release(loan, msg.sender);
+        emit LoanRepaid(id, loan.lender, msg.sender);
+    }
+
+    /// @notice At the end of grace the lender can take the entire pledge, including any excess value.
+    function claimCollateral(uint256 id) external nonReentrant {
+        Loan storage loan = loans[id];
+        if (loan.status != LoanStatus.Active) revert LoanUnavailable();
+        if (msg.sender != loan.lender) revert UnauthorizedLoanParty();
+        if (block.timestamp < loan.claimAt) revert GracePeriodActive();
+        loan.status = LoanStatus.Claimed;
+        _release(loan, msg.sender);
+        emit CollateralClaimed(id, msg.sender, loan.borrower);
+    }
+
+    function _release(Loan storage loan, address recipient) private {
+        --activeDebts[loan.borrower];
+        lockedCompute -= loan.collateral;
+        _moveExact(IERC20(SUPPORTED), address(this), recipient, loan.collateral);
+    }
+
+    function _moveExact(IERC20 token, address from, address to, uint256 amount) private {
+        uint256 beforeFrom = token.balanceOf(from);
+        uint256 beforeTo = token.balanceOf(to);
+        if (from == address(this)) {
+            token.safeTransfer(to, amount);
+        } else {
+            if (token.allowance(from, address(this)) != amount) revert LoanApprovalMismatch();
+            token.safeTransferFrom(from, to, amount);
+            if (token.allowance(from, address(this)) != 0) revert LoanApprovalMismatch();
+        }
+        if (
+            !_exactIncrease(token.balanceOf(from), beforeFrom, amount)
+                || !_exactIncrease(beforeTo, token.balanceOf(to), amount)
+        ) {
+            revert LoanTransferMismatch();
+        }
+        if (address(token) == SUPPORTED && token.balanceOf(address(this)) < lockedCompute) {
+            revert LoanTransferMismatch();
+        }
     }
 
     function factory() external view returns (address) {

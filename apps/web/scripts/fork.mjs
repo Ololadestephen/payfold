@@ -42,13 +42,14 @@ import {
   pin as lendingPin,
   pinHash as lendingHash,
 } from "../src/lending/market.ts";
-import { seedLending } from "./seed-lending.mjs";
+import { seedLending, seedTestDollars } from "./seed-lending.mjs";
 
 const { sandbox } = development;
 const source = "https://rpc.elysium.kinetiq.xyz";
 const [mode, ...addresses] = process.argv.slice(2);
 const shared = mode === "--sandbox";
 const lending = mode === "--lending";
+const fixed = mode === "--fixed";
 const buy = mode === "--buy";
 const origin = `http://127.0.0.1:${shared ? sandbox.webPort : 5173}`;
 const port = shared ? sandbox.nodePort : 8547;
@@ -57,7 +58,7 @@ const localRpc = `http://127.0.0.1:${port}`;
 const chainId = shared ? sandbox.chainId : 31337;
 assert(
   (mode === undefined ||
-    (lending && !addresses.length) ||
+    ((lending || fixed) && !addresses.length) ||
     (mode === "--conversion" && addresses.length <= 1) ||
     (buy && addresses.length === 1) ||
     (shared && addresses.length >= 1 && addresses.length <= 2)) &&
@@ -66,19 +67,21 @@ assert(
     ) &&
     new Set(addresses.map((value) => value.toLowerCase())).size ===
       addresses.length,
-  "Usage: npm run fork -- [--lending | --buy <wallet> | --conversion [wallet] | --sandbox [recipient wallet] <payer wallet>]",
+  "Usage: npm run fork -- [--fixed | --lending | --buy <wallet> | --conversion [wallet] | --sandbox [recipient wallet] <payer wallet>]",
 );
 const sandboxPayer = shared ? getAddress(addresses.at(-1)) : undefined;
-const pin = lending
-  ? lendingPin
-  : mode === "--conversion"
-    ? conversionPin
-    : 28273272n;
-const pinHash = lending
-  ? lendingHash
-  : mode === "--conversion"
-    ? conversionPinHash
-    : "0x34ef76d566e51edacbfc9b4dad7be3bae964ddde3d6f1f14c2349474da957a44";
+const pin =
+  lending || fixed
+    ? lendingPin
+    : mode === "--conversion"
+      ? conversionPin
+      : 28273272n;
+const pinHash =
+  lending || fixed
+    ? lendingHash
+    : mode === "--conversion"
+      ? conversionPinHash
+      : "0x34ef76d566e51edacbfc9b4dad7be3bae964ddde3d6f1f14c2349474da957a44";
 const factory = "0x8263E6DA770ee872c48A57E934Fc633f519205ab";
 const compute = "0x78dcC3CD151357FAf207bdc126BeF46ef5D01df1";
 const holder = "0x545cdEDE2D7793A88a9D0f2818C01398aa1DFbfF";
@@ -256,7 +259,11 @@ async function initialize({ abi, bytecode }) {
     await write("anvil_impersonateAccount", account);
     await write("anvil_setBalance", account, numberToHex(parseEther("100")));
   }
-  if (lending) await fundPayer(recipient);
+  if (fixed) {
+    await fundPayer(recipient, parseEther("1"));
+    await fundPayer(payer, parseEther("1"));
+    await seedTestDollars({ local, write, send, payer, recipient });
+  } else if (lending) await fundPayer(recipient);
   else if (!shared) await fundPayer(payer);
   for (const address of addresses) {
     const browser = getAddress(address);
@@ -402,7 +409,7 @@ const node = spawn(
     source,
     "--fork-block-number",
     String(pin),
-    ...(lending ? [] : ["--no-storage-caching"]),
+    ...(lending || fixed ? [] : ["--no-storage-caching"]),
     "--compute-units-per-second",
     "80",
     "--fork-retry-backoff",
