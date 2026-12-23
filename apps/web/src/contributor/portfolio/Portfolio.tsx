@@ -20,6 +20,11 @@ import { RedemptionPreview } from "./RedemptionPreview";
 import { usePortfolioWallet } from "./WalletContext";
 import { Coin } from "../../ui";
 import "./portfolio.css";
+import "./overview.css";
+import type { Config } from "../../network/local";
+import { conversionPin } from "../../network/conversionRoute";
+import { Receive } from "./Receive";
+import { RecentPayments } from "./RecentPayments";
 
 function checkedAddress(input: string): Address | undefined {
   const address = input.trim();
@@ -28,7 +33,13 @@ function checkedAddress(input: string): Address | undefined {
     : undefined;
 }
 
-function Holdings({ data }: { data: PortfolioSnapshot }) {
+function Holdings({
+  data,
+  ownConfig,
+}: {
+  data: PortfolioSnapshot;
+  ownConfig?: Config;
+}) {
   const estimateAvailable = !!data.estimates;
   return (
     <section className="portfolioHoldings" aria-label="Wallet holdings">
@@ -39,19 +50,47 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
           <p>
             <strong>{display(data.shares)} Compute</strong>
           </p>
-          {data.nativeBalance !== undefined && (
-            <p className="hint">
-              Gas balance · {display(data.nativeBalance)} HYPE
-            </p>
-          )}
           <PriceSource />
         </div>
         <img alt="" src="/fold-art.svg" width="210" height="136" />
       </div>
+      <div className="overviewBalances">
+        <strong>
+          {data.usdcBalance === undefined
+            ? "USDC unavailable"
+            : display(data.usdcBalance, 6) + " USDC"}
+        </strong>
+        <strong>
+          {data.nativeBalance === undefined
+            ? "HYPE unavailable"
+            : display(data.nativeBalance) + " HYPE"}
+        </strong>
+      </div>
+      {ownConfig && (
+        <div className="overviewActions">
+          <a className="action" href="#/send">
+            Send
+          </a>
+          <Receive address={data.holder} />
+          {!SANDBOX &&
+            data.block > conversionPin &&
+            BigInt(ownConfig.deploymentBlock) > conversionPin && (
+              <button
+                className="outline"
+                onClick={() =>
+                  document.getElementById("local-conversion-heading")?.focus()
+                }
+              >
+                Convert
+              </button>
+            )}
+        </div>
+      )}
       <p className="hint">
         {MAINNET ? "Balances on Elysium at block " : "Local balances at block "}
         {data.block.toLocaleString("en-US")}.
       </p>
+      {ownConfig && <RecentPayments config={ownConfig} data={data} />}
       <h2>Underlying assets</h2>
       <ul className="portfolioAssets">
         {assets.map(({ symbol, decimals }, index) => (
@@ -102,8 +141,12 @@ function Holdings({ data }: { data: PortfolioSnapshot }) {
 
 export function Portfolio({
   initialAddress = "",
+  config,
+  connect,
 }: {
   initialAddress?: string;
+  config?: Config;
+  connect?: () => void;
 }) {
   const { account } = usePortfolioWallet();
   const [input, setInput] = useState(initialAddress);
@@ -140,7 +183,10 @@ export function Portfolio({
   useEffect(() => {
     if (!query) return;
     let active = true;
-    readPortfolio(query.holder).then(
+    const request = config
+      ? readPortfolio(query.holder, config)
+      : readPortfolio(query.holder);
+    request.then(
       (data) => {
         if (active) setResult({ query, refresh: refreshCount, data });
       },
@@ -151,7 +197,7 @@ export function Portfolio({
     return () => {
       active = false;
     };
-  }, [query, refreshCount]);
+  }, [query, refreshCount, config]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,7 +209,30 @@ export function Portfolio({
   return (
     <article className="reading portfolio">
       <h1>Overview</h1>
-      <p>View your portfolio or look up another wallet.</p>
+      {!account && !query && connect && (
+        <section className="walletWelcome">
+          <h2>Welcome to Payfold</h2>
+          <p>
+            See your balances, receive payments and convert Compute to USDC.
+          </p>
+          <button className="action" onClick={connect}>
+            Sign in to view balances
+          </button>
+        </section>
+      )}
+      {account &&
+        (!query || !isAddressEqual(query.holder, account.address)) && (
+          <button
+            className="textLink"
+            onClick={() => {
+              setInput(account.address);
+              setQuery({ holder: account.address });
+              setInvalid(false);
+            }}
+          >
+            View my wallet
+          </button>
+        )}
       <form className="lookup quickLookup" onSubmit={submit}>
         <label htmlFor="portfolio-address">Wallet address</label>
         <input
@@ -192,10 +261,20 @@ export function Portfolio({
           </p>
         )}
       </form>
-      {query && !current && <p role="status">Checking portfolio…</p>}
+      {query && !current && (
+        <p className="overviewLoading" role="status">
+          Checking portfolio…
+        </p>
+      )}
       {current && !current.data && (
         <p role="alert">
-          Could not verify the portfolio. Check the network and try again.
+          Couldn’t load these balances.{" "}
+          <button
+            className="textLink"
+            onClick={() => setRefreshCount((n) => n + 1)}
+          >
+            Try again
+          </button>
         </p>
       )}
       {current?.data && (
@@ -209,12 +288,20 @@ export function Portfolio({
               onRefresh={() => setRefreshCount((n) => n + 1)}
             />
           )}
-          <Holdings data={current.data} />
+          <Holdings
+            data={current.data}
+            ownConfig={
+              account && isAddressEqual(account.address, current.data.holder)
+                ? config
+                : undefined
+            }
+          />
           {!SANDBOX && (
             <ConversionAction
               key={current.data.holder}
               holder={current.data.holder}
               block={current.data.block}
+              verifiedConfig={config}
             />
           )}
           {!SANDBOX && <RedemptionAction snapshot={current.data} />}

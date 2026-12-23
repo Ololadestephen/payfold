@@ -109,9 +109,11 @@ function Review({
 export function ConversionAction({
   holder,
   block,
+  verifiedConfig,
 }: {
   holder: Address;
   block: bigint;
+  verifiedConfig?: Config;
 }) {
   const notify = useTransactionNotice();
   const [config, setConfig] = useState<Config>();
@@ -133,7 +135,7 @@ export function ConversionAction({
   useEffect(() => {
     if (block <= conversionPin) return;
     let active = true;
-    void loadConfig()
+    void (verifiedConfig ? Promise.resolve(verifiedConfig) : loadConfig())
       .then((loaded) => {
         if (!active || BigInt(loaded.deploymentBlock) <= conversionPin) return;
         setConfig(loaded);
@@ -148,7 +150,7 @@ export function ConversionAction({
     return () => {
       active = false;
     };
-  }, [holder, block]);
+  }, [holder, block, verifiedConfig]);
 
   if (!config) return null;
   const local = config;
@@ -236,7 +238,7 @@ export function ConversionAction({
       className="portfolioHoldings"
       aria-labelledby="local-conversion-heading"
     >
-      <h2 id="local-conversion-heading">
+      <h2 tabIndex={-1} id="local-conversion-heading">
         {MAINNET ? "Convert to USDC" : "Convert to USDC on the local fork"}
       </h2>
       <p>

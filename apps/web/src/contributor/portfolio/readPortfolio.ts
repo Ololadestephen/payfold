@@ -1,3 +1,4 @@
+import { conversionUsdc } from "../../network/conversionRoute";
 import { erc20Abi, type Address } from "viem";
 import {
   assets,
@@ -6,10 +7,11 @@ import {
   compute,
   loadConfig,
   preview,
+  type Config,
 } from "../../network/protocol";
 
-export async function readPortfolio(holder: Address) {
-  const config = await loadConfig();
+export async function readPortfolio(holder: Address, verifiedConfig?: Config) {
+  const config = verifiedConfig ?? (await loadConfig());
   const block = await client.getBlock();
   const blockNumber = block.number;
   await checkChain(config, blockNumber);
@@ -24,7 +26,7 @@ export async function readPortfolio(holder: Address) {
     });
   }
 
-  const [shares, holdings, nativeBalance] = await Promise.all([
+  const [shares, holdings, nativeBalance, usdcBalance] = await Promise.all([
     balance(compute),
     Promise.all(assets.map(({ address }) => balance(address))),
     typeof client.getBalance === "function"
@@ -32,6 +34,7 @@ export async function readPortfolio(holder: Address) {
           .getBalance({ address: holder, blockNumber })
           .catch(() => undefined)
       : Promise.resolve(undefined),
+    balance(conversionUsdc).catch(() => undefined),
   ]);
   // Some dust balances round to zero for at least one constituent.
   const estimates = shares
@@ -43,6 +46,7 @@ export async function readPortfolio(holder: Address) {
     holder,
     shares,
     holdings,
+    ...(usdcBalance !== undefined ? { usdcBalance } : {}),
     ...(nativeBalance !== undefined ? { nativeBalance } : {}),
     estimates,
     block: blockNumber,

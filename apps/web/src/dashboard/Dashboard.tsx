@@ -251,9 +251,11 @@ export function Dashboard({
             wallet={account?.address}
           />
         ) : view === "Team" ? (
-          <TeamReview />
+          <TeamReview config={config} />
         ) : view === "Overview" ? (
           <Portfolio
+            config={config}
+            connect={connect}
             initialAddress={portfolioAddress(hash) || account?.address}
           />
         ) : view === "Settings" ? (

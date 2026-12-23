@@ -1,0 +1,66 @@
+.overviewBalances,
+.overviewActions,
+.recentPayments > div,
+.recentPayments li a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: center;
+  margin-top: var(--s4);
+}
+.overviewBalances,
+.recentPayments > div,
+.recentPayments li a {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.overviewBalances,
+.recentPayments {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s4);
+}
+.overviewActions > * {
+  flex: 1 1 6rem;
+}
+.recentPayments {
+  margin: var(--s6) 0;
+}
+.recentPayments ul {
+  list-style: none;
+  padding: 0;
+}
+.recentPayments li a {
+  text-decoration: none;
+  color: inherit;
+  padding-block: var(--s2);
+}
+.recentPayments li a:hover {
+  text-decoration: underline;
+}
+.incomingCompute {
+  color: var(--success);
+}
+.receiveCode {
+  display: block;
+  width: min(240px, 100%);
+  margin: var(--s4) auto;
+  background: white;
+}
+.walletWelcome,
+.overviewLoading {
+  display: grid;
+  gap: var(--s4);
+  margin: var(--s5) 0;
+  padding: var(--inset);
+  border-radius: var(--panel);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  justify-items: start;
+}
+.overviewLoading::after {
+  content: "";
+  width: 70%;
+  height: 2rem;
+  background: var(--tint);
+  border-radius: var(--s2);
+}
