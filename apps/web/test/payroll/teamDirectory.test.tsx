@@ -306,6 +306,23 @@ it("confirms the email recipient wallet without creating an invoice", async () =
   expect(pendingInvite()).toBeUndefined();
   expect(calls).toEqual(["review", "accept"]);
 });
+it("opens the selected team action and lets the sender close it", async () => {
+  setup({ list }, true);
+  const email = screen.getByRole("button", { name: "Pay by email" });
+  const invite = screen.getByRole("button", {
+    name: "Employees & invitations",
+  });
+  fireEvent.click(email);
+  await screen.findByLabelText("Recipient email");
+  expect(email.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(invite);
+  expect(email.getAttribute("aria-expanded")).toBe("false");
+  expect(invite.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByLabelText("Employee name")).toBeTruthy();
+  fireEvent.click(invite);
+  expect(screen.queryByLabelText("Employee name")).toBeNull();
+});
+
 it.each([true, false])(
   "creates a private wallet request with mail access %s",
   async (live) => {

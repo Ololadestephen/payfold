@@ -118,10 +118,17 @@ function ReviewList({ config }: { config: Config }) {
 
   return (
     <>
-      <BuyCompute
-        config={config}
-        onPurchased={() => setRevision((n) => n + 1)}
-      />
+      <div className="teamActions teamInvoiceHeader">
+        <h2>Team invoices</h2>
+        <a className="textLink" href="#/create">
+          Create an invoice
+        </a>
+      </div>
+      {!ids.length && !note && (
+        <p className="hint">
+          Add up to {invoiceLimit} invoice links to review payments together.
+        </p>
+      )}
       <form className="lookup quickLookup" onSubmit={add}>
         <label htmlFor="team-invoice">Invoice link</label>
         <input
@@ -162,17 +169,6 @@ function ReviewList({ config }: { config: Config }) {
             </button>
           )}
         </div>
-      )}
-      {!ids.length && !note && (
-        <section className="emptyTeam">
-          <h2>No invoices yet</h2>
-          <p>
-            Add up to {invoiceLimit} invoice links to review payments together.
-          </p>
-          <a className="textLink" href="#/create">
-            Create an invoice
-          </a>
-        </section>
       )}
       {ids.length > 0 && (
         <>
@@ -226,6 +222,10 @@ function ReviewList({ config }: { config: Config }) {
           </ul>
         </>
       )}
+      <BuyCompute
+        config={config}
+        onPurchased={() => setRevision((n) => n + 1)}
+      />
     </>
   );
 }
@@ -241,20 +241,22 @@ export function TeamReview() {
       <h1>
         Team <em>payments</em>
       </h1>
-      <p>Pay a teammate or settle an invoice.</p>
+
       {config ? (
         <>
-          {!SANDBOX && (config.fixedTerm || config.lendingOracle) && (
-            <details className="paymentOptions">
-              <summary>Pay a wallet</summary>
-              <p>
-                Send Compute to a personal Elysium wallet, even without a
-                Payfold account.
-              </p>
-              <TransferForm currency="Compute" config={config} />
-            </details>
-          )}
-          <TeamDirectory config={config} />
+          <div className="teamTools">
+            {!SANDBOX && (config.fixedTerm || config.lendingOracle) && (
+              <details className="paymentOptions">
+                <summary>Pay a wallet</summary>
+                <p>
+                  Send Compute to an Elysium wallet. The recipient doesn’t need
+                  a Payfold account.
+                </p>
+                <TransferForm currency="Compute" config={config} />
+              </details>
+            )}
+            <TeamDirectory config={config} />
+          </div>
           <ReviewList config={config} />
         </>
       ) : failed ? (

@@ -119,13 +119,60 @@
 .verifiedPayment {
   color: var(--success);
 }
-.emptyTeam h2 {
-  font-size: var(--lead);
+.teamTools:not(:empty) {
+  margin-top: var(--s5);
+  padding-inline: var(--inset);
+  background: var(--surface);
+  border-radius: var(--panel);
+  border: 1px solid var(--line);
 }
-.emptyTeam p {
-  margin-top: var(--s2);
-  color: var(--muted);
-  max-width: 60ch;
+.teamTools > :is(details, .directory) {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.teamTools > :is(details, .teamToggle):not(:first-child) {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.teamTools > details > summary,
+.teamToggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: var(--s4);
+  gap: var(--s2);
+  font-weight: 600;
+  font-size: var(--copy);
+  cursor: pointer;
+}
+.teamTools > details > summary::after,
+.teamToggle::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.25rem;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: rotate(45deg);
+}
+.teamTools > details[open] > summary::after,
+.teamToggle[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
+.teamTools > details[open],
+.teamTools > .directory:not(details, [hidden]) {
+  padding-bottom: var(--s4);
+}
+.teamInvoiceHeader {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--s5);
+}
+.team .teamInvoiceHeader h2 {
+  margin: 0;
+  font-size: var(--lead);
 }
 
 .contributors label bdi,

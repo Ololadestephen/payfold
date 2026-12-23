@@ -92,9 +92,8 @@ function DirectoryPanel({
         )}
         {direct && list && (!list.payments || requestFirst) && (
           <p>
-            Request a personal wallet first. Once the recipient confirms,
-            refresh the team and select Pay confirmed wallet to sign the
-            transfer.
+            Once the recipient confirms their wallet, refresh the team and
+            choose Pay confirmed wallet.
           </p>
         )}
         {list?.canInvite && (!direct || !list.payments || requestFirst) && (
@@ -247,52 +246,57 @@ export function TeamDirectory({ config }: { config: Config }) {
   const direct = panel === "pay";
   const expanded = panel !== "closed";
   if (SANDBOX) return null;
+  const invitations = (
+    <button
+      key="invite"
+      type="button"
+      className="teamToggle"
+      aria-expanded={panel === "invite"}
+      aria-controls="team-directory"
+      onClick={() => setPanel(panel === "invite" ? "closed" : "invite")}
+    >
+      Employees &amp; invitations
+    </button>
+  );
   return (
     <>
+      {(config.fixedTerm || config.lendingOracle) && (
+        <button
+          type="button"
+          className="teamToggle"
+          aria-expanded={direct}
+          aria-controls="team-directory"
+          onClick={() => setPanel(direct ? "closed" : "pay")}
+        >
+          Pay by email
+        </button>
+      )}
+      {!direct && invitations}
+      <div
+        id="team-directory"
+        className="directory teamTotals funding"
+        hidden={!expanded}
+      >
+        {expanded &&
+          (account?.team ? (
+            <DirectoryPanel
+              key={[config.deploymentBlockHash, account.address].join(":")}
+              {...{ config, account, direct }}
+            />
+          ) : (
+            <p>
+              {direct
+                ? "Sign in with email or Google to pay by email."
+                : "Sign in with email or Google to manage invitations."}
+            </p>
+          ))}
+      </div>
+      {direct && invitations}
       <Workspaces
         key={config.deploymentBlockHash + account?.address}
         config={config}
         account={account}
       />
-      {(config.fixedTerm || config.lendingOracle) && (
-        <button
-          className="outline"
-          aria-expanded={expanded && direct}
-          onClick={() => {
-            setPanel("pay");
-          }}
-        >
-          Pay by email
-        </button>
-      )}
-      <details
-        className="directory teamTotals funding"
-        open={expanded}
-        onToggle={(e) =>
-          setPanel(
-            e.currentTarget.open ? (direct ? "pay" : "invite") : "closed",
-          )
-        }
-      >
-        <summary>Employees &amp; invitations</summary>
-        {direct && (
-          <>
-            <button className="textLink" onClick={() => setPanel("invite")}>
-              Invite for an invoice instead
-            </button>
-          </>
-        )}
-        {!account?.team ? (
-          <p>Sign in with email or Google to manage invitations.</p>
-        ) : (
-          expanded && (
-            <DirectoryPanel
-              key={[config.deploymentBlockHash, account.address].join(":")}
-              {...{ config, account, direct }}
-            />
-          )
-        )}
-      </details>
     </>
   );
 }
