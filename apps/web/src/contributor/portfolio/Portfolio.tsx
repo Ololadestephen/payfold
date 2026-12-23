@@ -204,7 +204,6 @@ export function Portfolio({
       )}
       {current?.data && (
         <>
-          <Holdings data={current.data} />
           {account && isAddressEqual(account.address, current.data.holder) && (
             <HypeGasPrompt
               address={current.data.holder}
@@ -214,6 +213,7 @@ export function Portfolio({
               onRefresh={() => setRefreshCount((n) => n + 1)}
             />
           )}
+          <Holdings data={current.data} />
           {!SANDBOX && (
             <ConversionAction
               key={current.data.holder}

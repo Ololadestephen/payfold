@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { encodeFunctionData, numberToHex } from "viem";
+import { abi } from "../src/abi";
 import { connectBrowser, localAccount } from "../src/account";
 import { config } from "./localFixture";
 import { LOCAL_CHAIN_ID } from "../src/network/local";
@@ -53,6 +55,26 @@ describe("wallet connection", () => {
       payer.provider.request({
         method: "eth_sendTransaction",
         params: [{ from: config.recipient, to: config.address, data: "0x" }],
+      }),
+    ).rejects.toThrow(/Invalid local transaction/);
+
+    // Rejects mismatched value on payable Payfold calls and any value on non-payable calls
+    const sendData = encodeFunctionData({
+      abi,
+      functionName: "sendCompute",
+      args: [config.recipient, 10n ** 16n, 5n * 10n ** 15n],
+    });
+    await expect(
+      payer.provider.request({
+        method: "eth_sendTransaction",
+        params: [
+          {
+            from: config.payer,
+            to: config.address,
+            data: sendData,
+            value: numberToHex(5n * 10n ** 15n + 1n),
+          },
+        ],
       }),
     ).rejects.toThrow(/Invalid local transaction/);
   });

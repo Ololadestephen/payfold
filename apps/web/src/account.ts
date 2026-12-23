@@ -1,5 +1,6 @@
 import { MAINNET, capTransaction } from "./network/release";
 import { core, usdc } from "./lending/market";
+import { abi } from "./abi";
 import {
   decodeFunctionData,
   erc20Abi,
@@ -49,6 +50,25 @@ function localTarget(config: Config, to: Address, data: Hex) {
   return targets.some((target) => isAddressEqual(target, to));
 }
 
+function allowedLocalValue(config: Config, to: Address, data: Hex, value?: Hex) {
+  if (!value) return true;
+  if (!isAddressEqual(to, config.address)) return false;
+  try {
+    const sent = BigInt(value);
+    const decoded = decodeFunctionData({ abi, data });
+    if (decoded.functionName === "sendCompute") return sent === decoded.args[2];
+    if (decoded.functionName === "payWithGas") return sent === decoded.args[1];
+    if (decoded.functionName === "payBatchWithGas") {
+      return (
+        sent === decoded.args[2].reduce((sum, item) => sum + item, 0n)
+      );
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function localProvider(address: Address, config: Config): WalletRequests {
   const local = createWalletClient({
     transport: http(LOCAL_RPC_URL, {
@@ -76,7 +96,7 @@ function localProvider(address: Address, config: Config): WalletRequests {
       !isAddressEqual(tx.from, address) ||
       !tx.to ||
       !localTarget(config, tx.to, tx.data) ||
-      tx.value ||
+      !allowedLocalValue(config, tx.to, tx.data, tx.value) ||
       !/^anvil\//i.test(
         await client.request({ method: "web3_clientVersion" }),
       ) ||

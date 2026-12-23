@@ -85,9 +85,9 @@ export function TransferReviewModal({
         </p>
       )}
       <dl className="connection">
-        <dt>From</dt>
+        <dt>Sender</dt>
         <dd className="wallet-address">From {from}</dd>
-        <dt>Destination</dt>
+        <dt>Recipient</dt>
         <dd className="wallet-address">To {review.order.to}</dd>
         <dt>Intended payout</dt>
         <dd>
