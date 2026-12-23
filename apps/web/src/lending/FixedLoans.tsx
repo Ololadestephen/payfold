@@ -257,8 +257,8 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
       {!lender && (l.status === 0 || l.status === 1) && (
         <p>
           {late
-            ? "Repayment closed. Either party can now split the collateral."
-            : "Early repayment costs the full amount. Repayment requires USDC transfers to succeed before the grace deadline; if the lender’s address cannot receive USDC, Payfold holds repayment for withdrawal, and if USDC transfers are restricted you can extend grace up to 14 days past due. After the term and 48 hours of grace, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
+            ? "Repayment closed. Either party can settle the 80/20 collateral split unless USDC currently blocks zero-value transfers (before 14 days past due)."
+            : "Early repayment costs the full amount. Repayment requires USDC transfers to succeed before the grace deadline. If a direct transfer to the lender fails, Payfold tries to hold your USDC for lender withdrawal; if USDC blocks zero-value transfers and you already hold the balance with an exact approval, you may move the deadline to 48 hours from that call (capped at 14 days past due). This does not protect against all token restrictions (such as borrower-specific, amount-specific, or approval blocks, or a pause ending after the deadline without an extension). After the deadline, you lose up to 80% of your pledged Compute, even if it is worth more than your debt."}
         </p>
       )}
       {request && <Next {...c} request={request} />}
@@ -269,9 +269,12 @@ function Row({ loan: l, ...c }: Controls & { loan: Listing }) {
           <details>
             <summary>Blocked from repaying because USDC is paused?</summary>
             <p>
-              If USDC transfers are globally restricted, you can extend the
-              grace deadline by 48 hours (up to 14 days past due) after
-              approving exact USDC repayment.
+              Available only when USDC rejects zero-value transfers and you
+              already hold the full USDC balance with an exact approval to
+              Payfold. Sets the deadline to 48 hours from the call (capped at 14
+              days past due; only succeeds if later than the current deadline).
+              Does not cover borrower-specific, amount-specific, or approval
+              blocks.
             </p>
             <Next
               {...c}
@@ -302,7 +305,9 @@ function HeldRepayment({
       <h2>Held USDC repayment · {cash(held)}</h2>
       <p>
         A repayment could not transfer directly to your lender wallet, so
-        Payfold held it safely. Withdraw it to any unrestricted wallet.
+        Payfold holds it until you withdraw. This transaction withdraws exactly{" "}
+        <strong>{cash(held)}</strong> to the destination wallet; any later held
+        repayment stays separate.
       </p>
       <label>
         Destination wallet
@@ -318,10 +323,14 @@ function HeldRepayment({
         disabled={busy || !valid}
         onClick={() =>
           valid &&
-          send({ kind: "withdrawRepayment", to: getAddress(trimmed) })
+          send({
+            kind: "withdrawRepayment",
+            to: getAddress(trimmed),
+            amount: held,
+          })
         }
       >
-        Withdraw held USDC
+        Withdraw {cash(held)}
       </button>
     </section>
   );

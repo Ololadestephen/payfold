@@ -47,11 +47,19 @@ async function readReceipt(hash: string) {
   );
   const direct = directPaymentEvent(receipt, config.address);
   const gifts = gasGiftEvents(receipt, config.address);
+  const fixed = fixedEvent(receipt, config.address);
   const operation =
-    fixedEvent(receipt, config.address) ??
+    fixed ??
     direct ??
     lendingCall(tx, config.lendingOracle, config.address);
-  return { receipt, operation, direct, gifts, timestamp: block.timestamp };
+  return {
+    receipt,
+    fixed,
+    operation,
+    direct,
+    gifts,
+    timestamp: block.timestamp,
+  };
 }
 
 function TokenEvents({ receipt }: { receipt: TransactionReceipt }) {
@@ -146,6 +154,38 @@ export default function ReceiptPage({ hash }: { hash: string }) {
           <p>Sender · {receipt.from}</p>
           <p>Contract · {receipt.to}</p>
           <TokenEvents receipt={receipt} />
+          {details.fixed &&
+            "heldAmount" in details.fixed &&
+            details.fixed.heldAmount !== undefined && (
+              <section>
+                <h2>
+                  Held USDC repayment ·{" "}
+                  {display(details.fixed.heldAmount, 6)} USDC
+                </h2>
+                <p>
+                  Loan #{String(details.fixed.id)} discharged by borrower.
+                  Direct transfer to lender failed, so USDC is held in Payfold
+                  for lender {details.fixed.lender} to withdraw separately.
+                </p>
+              </section>
+            )}
+          {details.fixed?.name === "RepaymentWithdrawn" && (
+            <section>
+              <h2>
+                Held USDC withdrawn · {display(details.fixed.amount, 6)} USDC
+              </h2>
+              <p>Lender {details.fixed.lender}</p>
+              <p>Destination {details.fixed.to}</p>
+            </section>
+          )}
+          {details.fixed?.name === "LoanGraceExtended" && (
+            <section>
+              <h2>Grace deadline extended · Loan #{String(details.fixed.id)}</h2>
+              <p>Borrower {details.fixed.borrower}</p>
+              <p>New deadline {date(details.fixed.claimAt)}</p>
+              <p>No funds transferred.</p>
+            </section>
+          )}
           {details.direct && details.direct.nativeGift > 0n && (
             <section>
               <h2>

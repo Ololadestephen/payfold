@@ -92,7 +92,7 @@ export type Request =
         | "extendGraceOnUsdcPause";
       loan: Listing;
     }
-  | { kind: "withdrawRepayment"; to: Address }
+  | { kind: "withdrawRepayment"; to: Address; amount: bigint }
   | { kind: "revoke"; asset: Asset };
 export type Book = {
   timestamp: bigint;
@@ -221,10 +221,11 @@ export function action(state: Book, r: Request) {
   }
   if (r.kind === "withdrawRepayment") {
     requireCheck(
-      (state.claimableUsdc ?? 0n) > 0n &&
+      r.amount > 0n &&
+        (state.claimableUsdc ?? 0n) >= r.amount &&
         isAddress(r.to) &&
         r.to !== zeroAddress,
-      "Enter a valid destination wallet for your held USDC repayment.",
+      "Enter a valid destination wallet and available held USDC amount.",
     );
     return { label: "Withdraw held USDC" };
   }
@@ -352,7 +353,7 @@ export function buildFixedCall(
       data: encodeFunctionData({
         abi,
         functionName: "withdrawRepayment",
-        args: [getAddress(r.to)],
+        args: [getAddress(r.to), r.amount],
       }),
     };
   }

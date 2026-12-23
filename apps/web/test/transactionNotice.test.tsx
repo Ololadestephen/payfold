@@ -13,8 +13,12 @@ import {
 } from "../src/TransactionNotice";
 
 const hash = "0x" + "a".repeat(64);
+import { encodeAbiParameters, encodeEventTopics } from "viem";
+import { abi } from "../src/abi";
+import * as local from "../src/network/local";
 import ReceiptPage from "../src/TransactionReceipt";
 import { lendingError, RevertedTransaction } from "../src/lending/feedback";
+import { config } from "./localFixture";
 
 function Trigger() {
   const notify = useTransactionNotice();
@@ -114,4 +118,109 @@ it("distinguishes a declined request from uncertain delivery and a mined revert"
     "didn’t go through",
   );
   expect(lendingError(Error("RPC stack trace"))).not.toContain("RPC");
+});
+
+it("renders dedicated transaction details for held repayment, held withdrawal and grace extension receipts", async () => {
+  vi.spyOn(local, "loadConfig").mockResolvedValue(config);
+  vi.spyOn(local, "checkLocalChain").mockResolvedValue(undefined);
+  vi.spyOn(local, "checkLocalDeployment").mockResolvedValue(undefined);
+  const blockHash = config.deploymentBlockHash;
+  const setupReceipt = (from: `0x${string}`, logs: unknown[]) => {
+    vi.spyOn(local.client, "getTransactionReceipt").mockResolvedValueOnce({
+      transactionHash: hash,
+      blockHash,
+      blockNumber: 15n,
+      transactionIndex: 0,
+      from,
+      to: config.address,
+      status: "success",
+      logs,
+    } as never);
+    vi.spyOn(local.client, "getBlock").mockResolvedValueOnce({
+      hash: blockHash,
+      number: 15n,
+      timestamp: 1_700_000_000n,
+      transactions: [{ hash, from, to: config.address, input: "0x" }],
+    } as never);
+  };
+
+  // 1) RepaymentHeld + LoanRepaid
+  setupReceipt(config.recipient, [
+    {
+      address: config.address,
+      topics: encodeEventTopics({
+        abi,
+        eventName: "RepaymentHeld",
+        args: { id: 1n, lender: config.payer },
+      }),
+      data: encodeAbiParameters([{ type: "uint256" }], [20_200_000n]),
+      removed: false,
+      transactionHash: hash,
+      blockHash,
+    },
+    {
+      address: config.address,
+      topics: encodeEventTopics({
+        abi,
+        eventName: "LoanRepaid",
+        args: { id: 1n, lender: config.payer, borrower: config.recipient },
+      }),
+      data: "0x",
+      removed: false,
+      transactionHash: hash,
+      blockHash,
+    },
+  ]);
+  const first = render(<ReceiptPage hash={hash} />);
+  expect(
+    await screen.findByText(/Held USDC repayment · 20\.2 USDC/),
+  ).toBeTruthy();
+  expect(screen.getByText(/held in Payfold for lender/i)).toBeTruthy();
+  first.unmount();
+
+  // 2) RepaymentWithdrawn
+  setupReceipt(config.payer, [
+    {
+      address: config.address,
+      topics: encodeEventTopics({
+        abi,
+        eventName: "RepaymentWithdrawn",
+        args: { lender: config.payer, to: config.recipient },
+      }),
+      data: encodeAbiParameters([{ type: "uint256" }], [20_200_000n]),
+      removed: false,
+      transactionHash: hash,
+      blockHash,
+    },
+  ]);
+  const second = render(<ReceiptPage hash={hash} />);
+  expect(
+    await screen.findByText(/Held USDC withdrawn · 20\.2 USDC/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Destination " + config.recipient),
+  ).toBeTruthy();
+  second.unmount();
+
+  // 3) LoanGraceExtended
+  setupReceipt(config.recipient, [
+    {
+      address: config.address,
+      topics: encodeEventTopics({
+        abi,
+        eventName: "LoanGraceExtended",
+        args: { id: 2n, borrower: config.recipient },
+      }),
+      data: encodeAbiParameters([{ type: "uint64" }], [1_700_172_800n]),
+      removed: false,
+      transactionHash: hash,
+      blockHash,
+    },
+  ]);
+  render(<ReceiptPage hash={hash} />);
+  expect(
+    await screen.findByText(/Grace deadline extended · Loan #2/),
+  ).toBeTruthy();
+  expect(screen.getByText(/No funds transferred/)).toBeTruthy();
+  vi.restoreAllMocks();
 });

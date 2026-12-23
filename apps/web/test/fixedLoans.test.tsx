@@ -206,7 +206,7 @@ it("offers a separate publish step and shows the gross interest", async () => {
   expect(send).toHaveBeenCalledOnce();
 });
 
-it("supports withdrawing held USDC repayment to another wallet and extending grace when USDC is restricted", async () => {
+it("binds held USDC withdrawal to an exact reviewed amount and supports grace extension when USDC is restricted", async () => {
   const active = {
     ...loan,
     status: 1,
@@ -223,11 +223,26 @@ it("supports withdrawing held USDC repayment to another wallet and extending gra
   const withdrawCall = fixed.buildFixedCall(address, lenderWithHeld, {
     kind: "withdrawRepayment",
     to: recipient,
+    amount: active.repayment,
   });
   expect(decodeFunctionData({ abi, data: withdrawCall.data })).toEqual({
     functionName: "withdrawRepayment",
-    args: [recipient],
+    args: [recipient, active.repayment],
   });
+  expect(() =>
+    fixed.action(lenderWithHeld, {
+      kind: "withdrawRepayment",
+      to: recipient,
+      amount: active.repayment + 1n,
+    }),
+  ).toThrow();
+  expect(() =>
+    fixed.action(lenderWithHeld, {
+      kind: "withdrawRepayment",
+      to: recipient,
+      amount: 0n,
+    }),
+  ).toThrow();
 
   const borrowerWithApproval: fixed.Book = {
     ...state,
@@ -257,15 +272,16 @@ it("supports withdrawing held USDC repayment to another wallet and extending gra
     />,
   );
   await screen.findByText(/Held USDC repayment/);
+  expect(screen.getByText(/any later held repayment stays separate/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Destination wallet"), {
     target: { value: recipient },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Withdraw held USDC" }));
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw 1.01 USDC" }));
   expect(send).toHaveBeenCalledExactlyOnceWith(
     config,
     expect.objectContaining({ address: payer }),
     lenderWithHeld,
     0n,
-    { kind: "withdrawRepayment", to: recipient },
+    { kind: "withdrawRepayment", to: recipient, amount: active.repayment },
   );
 });
