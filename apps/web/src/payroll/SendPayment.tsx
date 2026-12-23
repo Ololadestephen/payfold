@@ -41,6 +41,7 @@ import {
   TransferReviewModal,
   type TransferReview,
 } from "./TransferForm";
+import { BuyCompute } from "../team/BuyCompute";
 import "./payroll.css";
 
 type Props = {
@@ -634,6 +635,15 @@ export function SendPayment({ config, account, connect }: Props) {
             {emailNotice && <p role="status">{emailNotice}</p>}
             {busy && <p role="status">Checking payment…</p>}
           </section>
+
+          <BuyCompute
+            config={config}
+            heading="Need Compute?"
+            connect={connect}
+            onPurchased={() =>
+              window.dispatchEvent(new Event("payfold:transfer"))
+            }
+          />
 
           {directory?.payments && directory.payments.length > 0 && (
             <section className="sendHistory">

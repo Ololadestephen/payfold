@@ -14,8 +14,14 @@ import {
   submitPurchase,
   verifyPurchase,
 } from "./purchaseJournal";
+import "./team.css";
 
-type Props = { config: Config; onPurchased: () => void };
+type Props = {
+  config: Config;
+  onPurchased: () => void;
+  heading?: string;
+  connect?: () => void;
+};
 type Receipt = NonNullable<Awaited<ReturnType<typeof verifyPurchase>>>;
 type Pending = ReturnType<typeof pendingPurchase>;
 
@@ -242,10 +248,16 @@ export function BuyCompute(props: Props) {
     <>
       <div className="buyCompute">
         <div>
-          <strong>Need Compute for payroll?</strong>
+          <strong>{props.heading ?? "Need Compute for payroll?"}</strong>
           <small>Buy shares with HYPE in one transaction.</small>
         </div>
-        <button className="outline" onClick={() => setOpen(true)}>
+        <button
+          className="outline"
+          onClick={() => {
+            if (!account && props.connect) props.connect();
+            else setOpen(true);
+          }}
+        >
           Buy now
         </button>
       </div>

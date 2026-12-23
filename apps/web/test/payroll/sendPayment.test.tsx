@@ -24,6 +24,7 @@ import {
   walletFunds,
 } from "../../src/payroll/transfer";
 import { TeamFailure, teamApi } from "../../src/team/directory/api";
+import { encodeAttempt, purchaseKey } from "../../src/settlement/journal";
 
 vi.mock("../../src/payroll/transfer", () => ({
   decimals: { Compute: 18, USDC: 6 },
@@ -373,4 +374,49 @@ it("lets visitors draft before sign-in without requesting a transfer", async () 
   expect(screen.getByDisplayValue("0.001")).toBeTruthy();
   expect(reviewTransfer).not.toHaveBeenCalled();
   expect(submitTransfer).not.toHaveBeenCalled();
+});
+
+it("offers Buy Compute directly in Send and connects or opens the purchase form", async () => {
+  const connect = vi.fn();
+  const { unmount } = render(
+    <SendPayment config={fixedConfig} connect={connect} />,
+  );
+  expect(screen.getByText("Need Compute?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Buy now" }));
+  expect(connect).toHaveBeenCalledOnce();
+  unmount();
+
+  const browserAccount = {
+    ...privyAccount,
+    name: "OKX Wallet",
+    team: undefined,
+  };
+  localStorage.setItem(
+    purchaseKey(fixedConfig, browserAccount.address),
+    encodeAttempt({
+      blockHash: fixedConfig.deploymentBlockHash,
+      blockNumber: 11n,
+      nonce: 2,
+      value: 1000n,
+      floor: 99n,
+      deadline: 123n,
+    }),
+  );
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: browserAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={browserAccount}
+          connect={connect}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Buy now" }));
+  expect(await screen.findByText("Buy Compute")).toBeTruthy();
+  expect(await screen.findByLabelText("Transaction hash")).toBeTruthy();
+  localStorage.clear();
 });
