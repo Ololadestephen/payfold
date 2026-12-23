@@ -1,5 +1,9 @@
 import { MAINNET } from "./network/release";
-import { fixedEvent } from "./lending/fixedHistory";
+import {
+  directPaymentEvent,
+  fixedEvent,
+  gasGiftEvents,
+} from "./lending/fixedHistory";
 import { useEffect, useState } from "react";
 import {
   isHash,
@@ -41,10 +45,13 @@ async function readReceipt(hash: string) {
       isAddressEqual(tx.from, receipt.from),
     "Receipt does not match this network.",
   );
+  const direct = directPaymentEvent(receipt, config.address);
+  const gifts = gasGiftEvents(receipt, config.address);
   const operation =
     fixedEvent(receipt, config.address) ??
+    direct ??
     lendingCall(tx, config.lendingOracle, config.address);
-  return { receipt, operation, timestamp: block.timestamp };
+  return { receipt, operation, direct, gifts, timestamp: block.timestamp };
 }
 
 function TokenEvents({ receipt }: { receipt: TransactionReceipt }) {
@@ -139,6 +146,25 @@ export default function ReceiptPage({ hash }: { hash: string }) {
           <p>Sender · {receipt.from}</p>
           <p>Contract · {receipt.to}</p>
           <TokenEvents receipt={receipt} />
+          {details.direct && details.direct.nativeGift > 0n && (
+            <section>
+              <h2>
+                HYPE gas gift · {display(details.direct.nativeGift)} HYPE
+              </h2>
+              <p>From {details.direct.sender}</p>
+              <p>To {details.direct.recipient}</p>
+            </section>
+          )}
+          {details.gifts.map((gift) => (
+            <section key={"gift-" + gift.logIndex}>
+              <h2>
+                Invoice #{String(gift.id)} HYPE gas gift ·{" "}
+                {display(gift.amount)} HYPE
+              </h2>
+              <p>From {gift.payer}</p>
+              <p>To {gift.recipient}</p>
+            </section>
+          ))}
         </>
       ) : (
         <p role="status">Checking the receipt…</p>

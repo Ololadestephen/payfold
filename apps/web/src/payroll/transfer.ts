@@ -1,5 +1,6 @@
 import { MAINNET, receiptWait } from "../network/release";
 import {
+  decodeFunctionResult,
   encodeFunctionData,
   erc20Abi,
   getAddress,
@@ -7,14 +8,16 @@ import {
   isAddressEqual,
   isHash,
   numberToHex,
+  parseEventLogs,
   zeroAddress,
   zeroHash,
   type Address,
   type Hex,
   type TransactionReceipt,
 } from "viem";
+import { abi } from "../abi";
 import type { Account } from "../account";
-import { amount } from "../amounts";
+import { amount, display } from "../amounts";
 import { compute, usdc, core } from "../lending/market";
 import { verifyFork } from "../lending/read";
 import { client, SANDBOX, requireCheck, type Config } from "../network/local";
@@ -28,8 +31,10 @@ import {
 
 const walletDeclined = 4001;
 export type Currency = "Compute" | "USDC";
+export type TransferStep = "approve" | "revoke" | "send";
 export const tokenFor = { Compute: compute, USDC: usdc } as const;
 export const decimals = { Compute: 18, USDC: 6 };
+
 export function recipient(input: string, owner: Address) {
   const address = input.trim();
   requireCheck(isAddress(address), "Enter a valid Elysium wallet address.");
@@ -42,24 +47,82 @@ export function recipient(input: string, owner: Address) {
   );
   return to;
 }
+
 export type Transfer = {
   currency: Currency;
   from: Address;
   to: Address;
   value: bigint;
+  nativeGift?: bigint;
 };
-export function exactDelivery(receipt: TransactionReceipt, order: Transfer) {
+
+export function exactDelivery(
+  receipt: TransactionReceipt,
+  order: Transfer,
+  payfoldAddress?: Address,
+) {
   const token = tokenFor[order.currency];
-  return (
+  const gift = order.nativeGift ?? 0n;
+  const baseTokens =
     receipt.status === "success" &&
     !!receipt.to &&
-    isAddressEqual(receipt.to, token) &&
     isAddressEqual(receipt.from, order.from) &&
     transferDelta(receipt.logs, order.from, token) === -order.value &&
-    transferDelta(receipt.logs, order.to, token) === order.value
-  );
+    transferDelta(receipt.logs, order.to, token) === order.value;
+  if (!baseTokens) return false;
+  if (gift === 0n && isAddressEqual(receipt.to!, token)) return true;
+  if (
+    order.currency === "Compute" &&
+    payfoldAddress &&
+    isAddressEqual(receipt.to!, payfoldAddress)
+  ) {
+    const events = parseEventLogs({
+      abi,
+      eventName: "DirectPayment",
+      logs: receipt.logs.filter((log) =>
+        isAddressEqual(log.address, payfoldAddress),
+      ),
+    });
+    const ev = events[0]?.args;
+    return (
+      events.length === 1 &&
+      isAddressEqual(ev.sender, order.from) &&
+      isAddressEqual(ev.recipient, order.to) &&
+      ev.shares === order.value &&
+      ev.nativeGift === gift
+    );
+  }
+  return false;
 }
-function call(order: Transfer) {
+
+function transferCall(
+  config: Config,
+  order: Transfer,
+  step: TransferStep,
+): { to: Address; data: Hex; value: bigint } {
+  const gift = order.nativeGift ?? 0n;
+  if (order.currency === "Compute" && gift > 0n) {
+    if (step === "approve" || step === "revoke") {
+      return {
+        to: compute,
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [config.address, step === "approve" ? order.value : 0n],
+        }),
+        value: 0n,
+      };
+    }
+    return {
+      to: config.address,
+      data: encodeFunctionData({
+        abi,
+        functionName: "sendCompute",
+        args: [order.to, order.value, gift],
+      }),
+      value: gift,
+    };
+  }
   return {
     to: tokenFor[order.currency],
     data: encodeFunctionData({
@@ -67,12 +130,15 @@ function call(order: Transfer) {
       functionName: "transfer",
       args: [order.to, order.value],
     }),
+    value: 0n,
   };
 }
+
 export async function walletFunds(
   config: Config,
   from: Address,
   currency: Currency,
+  to?: Address,
 ) {
   const head = await client.getBlock();
   requireCheck(
@@ -82,59 +148,153 @@ export async function walletFunds(
       : "Open the local lending fork to make a payment.",
   );
   await verifyFork(config, config.lendingOracle, head.number);
-  const balance = await client.readContract({
-    address: tokenFor[currency],
-    abi: erc20Abi,
-    functionName: "balanceOf",
-    args: [from],
-    blockNumber: head.number,
-  });
-  return { head, balance };
+  const [balance, recipientBalance, gasPrice] = await Promise.all([
+    client.readContract({
+      address: tokenFor[currency],
+      abi: erc20Abi,
+      functionName: "balanceOf",
+      args: [from],
+      blockNumber: head.number,
+    }),
+    to
+      ? client
+          .getBalance({ address: to, blockNumber: head.number })
+          .catch(() => undefined)
+      : Promise.resolve(undefined),
+    to ? client.getGasPrice().catch(() => undefined) : Promise.resolve(undefined),
+  ]);
+  return { head, balance, recipientBalance, gasPrice };
 }
+
 export async function reviewTransfer(
   config: Config,
   from: Address,
   currency: Currency,
   destination: string,
   text: string,
+  nativeGift = 0n,
 ) {
   const to = recipient(destination, from);
+  requireCheck(
+    !isAddressEqual(to, config.address),
+    "Choose another receiving wallet.",
+  );
+  requireCheck(
+    nativeGift >= 0n && (currency === "Compute" || nativeGift === 0n),
+    "Optional HYPE gas gifts are supported with Compute payments only.",
+  );
   const value = amount(text, decimals[currency]);
-  const order = { currency, from, to, value };
+  const order: Transfer = {
+    currency,
+    from,
+    to,
+    value,
+    ...(nativeGift > 0n ? { nativeGift } : {}),
+  };
   requireIdleWallet(config, from);
   const { head, balance } = await walletFunds(config, from, currency);
   requireCheck(
     value <= balance,
     "Enter an amount within your available " + currency + " balance.",
   );
-  const [code, simulation, gas, gasPrice, nativeBalance, nonce] =
-    await Promise.all([
-      client.getCode({ address: to, blockNumber: head.number }),
-      client.simulateContract({
-        account: from,
-        address: tokenFor[currency],
-        abi: erc20Abi,
-        functionName: "transfer",
-        args: [to, value],
-        blockNumber: head.number,
-      }),
-      client.estimateGas({ account: from, ...call(order) }),
-      client.getGasPrice().catch(() => undefined),
-      client
-        .getBalance({ address: from, blockNumber: head.number })
-        .catch(() => undefined),
-      client.getTransactionCount({ address: from, blockNumber: head.number }),
-    ]);
+  const allowance =
+    currency === "Compute" && nativeGift > 0n
+      ? await client.readContract({
+          address: compute,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [from, config.address],
+          blockNumber: head.number,
+        })
+      : 0n;
+  const step: TransferStep =
+    currency === "Compute" && nativeGift > 0n
+      ? allowance === value
+        ? "send"
+        : allowance === 0n
+          ? "approve"
+          : "revoke"
+      : "send";
+  const txCall = transferCall(config, order, step);
+  const [code, gasPrice, nativeBalance, nonce] = await Promise.all([
+    client.getCode({ address: to, blockNumber: head.number }),
+    client.getGasPrice().catch(() => undefined),
+    client
+      .getBalance({ address: from, blockNumber: head.number })
+      .catch(() => undefined),
+    client.getTransactionCount({ address: from, blockNumber: head.number }),
+  ]);
   requireCheck(
     !code || code === "0x",
     "Use a personal receiving address. Contract destinations are unsupported in this pilot.",
   );
-  requireCheck(simulation.result, "The token refused this transfer.");
+  if (step === "send" && nativeGift > 0n) {
+    requireCheck(
+      nativeBalance === undefined || nativeBalance >= nativeGift,
+      `You need at least ${display(nativeGift)} HYPE plus network fees to include this gas gift.`,
+    );
+  }
+  const simRequest = {
+    account: from,
+    to: txCall.to,
+    data: txCall.data,
+    ...(txCall.value > 0n ? { value: txCall.value } : {}),
+    blockNumber: head.number,
+  };
+  const { data: simData } = await client.call(simRequest);
+  if (step === "approve" || step === "revoke") {
+    requireCheck(
+      simData &&
+        decodeFunctionResult({
+          abi: erc20Abi,
+          functionName: "approve",
+          data: simData,
+        }),
+      "Compute approval simulation failed.",
+    );
+  } else if (nativeGift === 0n) {
+    requireCheck(
+      simData &&
+        decodeFunctionResult({
+          abi: erc20Abi,
+          functionName: "transfer",
+          data: simData,
+        }),
+      "The token refused this transfer.",
+    );
+  }
+  const gas = await client.estimateGas(simRequest);
   const gasLimit = gas + gas / 5n;
   const estimatedFee =
     gasPrice !== undefined ? gasLimit * gasPrice : undefined;
+  const totalNativeNeeded =
+    estimatedFee !== undefined ? nativeGift + estimatedFee : undefined;
+  if (
+    nativeBalance !== undefined &&
+    estimatedFee !== undefined &&
+    nativeBalance < (step === "send" ? nativeGift + estimatedFee : estimatedFee)
+  ) {
+    throw Error(
+      nativeBalance === 0n
+        ? "You need HYPE on Elysium to cover network fees for this transaction."
+        : `Your wallet has ${display(nativeBalance)} HYPE, which is below the estimated ${display(step === "send" ? nativeGift + estimatedFee : estimatedFee)} HYPE needed.`,
+    );
+  }
+  if (
+    step !== "send" &&
+    nativeGift > 0n &&
+    nativeBalance !== undefined &&
+    totalNativeNeeded !== undefined &&
+    nativeBalance < totalNativeNeeded
+  ) {
+    throw Error(
+      `Your wallet has ${display(nativeBalance)} HYPE, which won’t cover the ${display(nativeGift)} HYPE gift plus network fees. Lower or remove the gift before approving.`,
+    );
+  }
   return {
     order,
+    step,
+    allowance,
     gas,
     gasPrice,
     estimatedFee,
@@ -144,14 +304,20 @@ export async function reviewTransfer(
     anchor: head.hash,
   };
 }
+
 type Review = Awaited<ReturnType<typeof reviewTransfer>>;
 type Saved = {
   block: string;
   anchor: Hex;
   nonce: number;
-  order: Omit<Transfer, "value"> & { value: string };
+  step?: TransferStep;
+  order: Omit<Transfer, "value" | "nativeGift"> & {
+    value: string;
+    nativeGift?: string;
+  };
   hash?: Hex;
 };
+
 export function pendingTransfer(
   config: Config,
   from: Address,
@@ -167,6 +333,7 @@ export function pendingTransfer(
     );
   }
 }
+
 function decodeSaved(data: Saved, config: Config, from: Address): Saved {
   const { order } = data;
   requireCheck(
@@ -182,6 +349,12 @@ function decodeSaved(data: Saved, config: Config, from: Address): Saved {
       isAddressEqual(from, order.from) &&
       recipient(order.to, from) === order.to &&
       /^[1-9]\d{0,77}$/.test(order.value) &&
+      (order.nativeGift === undefined ||
+        /^(?:0|[1-9]\d{0,77})$/.test(order.nativeGift)) &&
+      (data.step === undefined ||
+        data.step === "approve" ||
+        data.step === "revoke" ||
+        data.step === "send") &&
       isHash(data.anchor) &&
       BigInt(data.block) >= BigInt(config.deploymentBlock) &&
       Number.isSafeInteger(data.nonce) &&
@@ -191,14 +364,16 @@ function decodeSaved(data: Saved, config: Config, from: Address): Saved {
   );
   return data;
 }
+
 export async function submitTransfer(
   config: Config,
   account: Account,
   review: Review,
 ) {
-  const { order, gas, ...context } = review;
+  const { order, step, gas, ...context } = review;
   const from = account.address;
   const key = transferKey(config, from);
+  const txCall = transferCall(config, order, step);
   async function send() {
     requireIdleWallet(config, from);
     requireCheck(
@@ -220,7 +395,16 @@ export async function submitTransfer(
       block: context.block,
       anchor: context.anchor,
       nonce: context.nonce,
-      order: { ...order, value: order.value.toString() },
+      step,
+      order: {
+        currency: order.currency,
+        from: order.from,
+        to: order.to,
+        value: order.value.toString(),
+        ...(order.nativeGift && order.nativeGift > 0n
+          ? { nativeGift: order.nativeGift.toString() }
+          : {}),
+      },
     };
     localStorage.setItem(key, JSON.stringify(saved));
     let hash;
@@ -230,7 +414,9 @@ export async function submitTransfer(
         params: [
           {
             from,
-            ...call(order),
+            to: txCall.to,
+            data: txCall.data,
+            ...(txCall.value > 0n ? { value: numberToHex(txCall.value) } : {}),
             nonce: numberToHex(nonce),
             gas: numberToHex(gas + gas / 5n),
           },
@@ -264,6 +450,7 @@ export async function submitTransfer(
     },
   );
 }
+
 function verificationInput(config: Config, from: Address, supplied?: string) {
   const saved = pendingTransfer(config, from);
   const hash = saved?.hash ?? supplied?.trim();
@@ -278,15 +465,24 @@ function verificationInput(config: Config, from: Address, supplied?: string) {
   );
   return { saved, hash, oracle: config.lendingOracle };
 }
+
 export async function verifyTransfer(
   config: Config,
   from: Address,
   supplied?: string,
 ) {
   const { saved, hash, oracle } = verificationInput(config, from, supplied);
-
-  const order = { ...saved.order, value: BigInt(saved.order.value) };
-  const expected = call(order);
+  const step: TransferStep = saved.step ?? "send";
+  const order: Transfer = {
+    currency: saved.order.currency,
+    from: saved.order.from,
+    to: saved.order.to,
+    value: BigInt(saved.order.value),
+    ...(saved.order.nativeGift
+      ? { nativeGift: BigInt(saved.order.nativeGift) }
+      : {}),
+  };
+  const expected = transferCall(config, order, step);
   const receipt = await client.waitForTransactionReceipt({
     hash,
     timeout: 12000,
@@ -307,18 +503,21 @@ export async function verifyTransfer(
       tx.hash === hash &&
       receipt.transactionHash === hash &&
       tx.nonce === saved.nonce &&
-      tx.value === 0n &&
+      tx.value === expected.value &&
       isAddressEqual(tx.from, from) &&
       tx.to &&
       isAddressEqual(tx.to, expected.to) &&
       tx.input === expected.data,
     "The transaction doesn’t match this reviewed transfer.",
   );
-  requireCheck(
-    receipt.status === "reverted" || exactDelivery(receipt, order),
-    "We couldn’t verify the exact token delivery.",
-  );
+  if (step === "send") {
+    requireCheck(
+      receipt.status === "reverted" ||
+        exactDelivery(receipt, order, config.address),
+      "We couldn’t verify the exact token delivery.",
+    );
+  }
   if (pendingTransfer(config, from)?.anchor === saved.anchor)
     localStorage.removeItem(transferKey(config, from));
-  return { order, hash, status: receipt.status };
+  return { order, step, hash, status: receipt.status };
 }

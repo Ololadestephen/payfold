@@ -24,7 +24,12 @@ import {
   type Call,
 } from "./actions";
 
-export type BatchItem = { id: bigint; recipient: Address; terms: Terms };
+export type BatchItem = {
+  id: bigint;
+  recipient: Address;
+  terms: Terms;
+  nativeGift?: bigint;
+};
 export type BatchAction = {
   kind: "batch";
   items: BatchItem[];
@@ -32,16 +37,24 @@ export type BatchAction = {
   allowed: bigint;
 };
 
+export function batchTotalGifts(items: readonly BatchItem[]) {
+  return items.reduce((sum, item) => sum + (item.nativeGift ?? 0n), 0n);
+}
+
 export function batchStep({ total, allowed }: BatchAction) {
   return allowed === total ? "pay" : allowed === 0n ? "approve" : "revoke";
 }
 
 function hasInvalidItem(items: BatchItem[], account: Address) {
   return items.some(
-    ({ id, recipient, terms }, i) =>
+    ({ id, recipient, terms, nativeGift }, i) =>
       !positive(id) ||
       (i > 0 && id <= items[i - 1].id) ||
       !validTerms(terms) ||
+      (nativeGift !== undefined &&
+        (typeof nativeGift !== "bigint" ||
+          nativeGift < 0n ||
+          nativeGift > maxUint256)) ||
       isAddressEqual(recipient, zeroAddress) ||
       isAddressEqual(recipient, account) ||
       (terms.expectedPayer !== zeroAddress &&
@@ -67,7 +80,24 @@ export function batchCall(
   )
     throw Error("Check the selected invoices, payer and total again.");
   const step = batchStep(action);
-  if (step === "pay")
+  if (step === "pay") {
+    const totalGifts = batchTotalGifts(items);
+    if (totalGifts > maxUint256) throw Error("Total HYPE gift is too large.");
+    if (totalGifts > 0n) {
+      return {
+        to: config.address,
+        data: encodeFunctionData({
+          abi,
+          functionName: "payBatchWithGas",
+          args: [
+            items.map(({ id }) => id),
+            total,
+            items.map(({ nativeGift }) => nativeGift ?? 0n),
+          ],
+        }),
+        value: totalGifts,
+      };
+    }
     return {
       to: config.address,
       data: encodeFunctionData({
@@ -76,6 +106,7 @@ export function batchCall(
         args: [items.map(({ id }) => id), total],
       }),
     };
+  }
   return {
     to: compute,
     data: encodeFunctionData({

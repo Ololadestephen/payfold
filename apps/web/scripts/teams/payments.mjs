@@ -1,6 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { isHash } from "viem";
+import { amount, display } from "../../src/amounts.ts";
 import { requireTeam } from "./identity.mjs";
+
+function normalizeGift(input) {
+  if (input === undefined || input === null) return "0";
+  const text = String(input).trim();
+  if (!text || /^0+(?:\.0+)?$/.test(text)) return "0";
+  try {
+    return display(amount(text, 18), 18);
+  } catch {
+    requireTeam(false, "Enter a valid optional HYPE gift amount.");
+  }
+}
 
 export function paymentStore({ db, seal, open, userKey, clock }) {
   db.exec(`CREATE TABLE IF NOT EXISTS email_payments(
@@ -8,12 +20,13 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
  created INTEGER NOT NULL, hash TEXT UNIQUE, mail TEXT, details BLOB NOT NULL);
  CREATE INDEX IF NOT EXISTS payments_owner ON email_payments(scope,owner);`);
   function view(row) {
-    const { email, recipient, payer, shares } = open(row);
+    const { email, recipient, payer, shares, nativeGift } = open(row);
     return {
       email,
       recipient,
       payer,
       shares,
+      nativeGift: nativeGift && nativeGift !== "0" ? nativeGift : undefined,
       id: row.id,
       hash: row.hash,
       mail: row.mail,
@@ -95,7 +108,7 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
     );
     return view(row);
   }
-  async function finish(scope, user, { id, hash }, verify, notify) {
+  async function finish(scope, user, { id, hash, nativeGift }, verify, notify) {
     requireTeam(
       typeof id === "string" && isHash(hash),
       "Enter the transaction hash from Activity.",
@@ -105,17 +118,39 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
     if (draft.hash === hash) return draft;
     requireTeam(!draft.hash, "Payment already recorded.");
     const row = db.prepare("SELECT * FROM email_payments WHERE id=?").get(id);
-    await verify(scope, open(row), hash);
+    const stored = open(row);
+    const reviewedGift =
+      nativeGift !== undefined ? normalizeGift(nativeGift) : stored.nativeGift;
+    if (stored.nativeGift && stored.nativeGift !== "0" && nativeGift !== undefined) {
+      requireTeam(
+        reviewedGift === stored.nativeGift,
+        "Gift amount does not match the prepared payment.",
+      );
+    }
+    const candidate = { ...stored, nativeGift: reviewedGift ?? "0" };
+    const proof = await verify(scope, candidate, hash);
+    const confirmedGift =
+      proof?.nativeGift && proof.nativeGift > 0n
+        ? display(proof.nativeGift, 18)
+        : "0";
+    const updatedDetails =
+      confirmedGift !== (stored.nativeGift ?? "0")
+        ? seal(id, { ...stored, nativeGift: confirmedGift })
+        : row.details;
     requireTeam(
       db
         .prepare(
-          "UPDATE OR IGNORE email_payments SET hash=?,mail='Unconfirmed' WHERE id=? AND hash IS NULL",
+          "UPDATE OR IGNORE email_payments SET hash=?,mail='Unconfirmed',details=? WHERE id=? AND hash IS NULL",
         )
-        .run(hash, id).changes === 1,
+        .run(hash, updatedDetails, id).changes === 1,
       "Already recorded. Refresh payments.",
     );
     try {
-      const mail = await notify({ ...draft, hash });
+      const mail = await notify({
+        ...draft,
+        hash,
+        nativeGift: confirmedGift !== "0" ? confirmedGift : undefined,
+      });
       db.prepare("UPDATE email_payments SET mail=? WHERE id=?").run(mail, id);
     } catch {
       // Delivery may have succeeded. Never repeat a transfer or automatically resend.
@@ -138,7 +173,7 @@ export function payrollService({
   const enabled = (user) =>
     !!recipient && (mainnet || user.wallet === treasury);
   const resolving = new Set();
-  async function prepare(scope, user, { email, shares }) {
+  async function prepare(scope, user, { email, shares, nativeGift }) {
     requireTeam(
       enabled(user),
       "Only the configured local treasury can prepare payments.",
@@ -148,6 +183,7 @@ export function payrollService({
       !user.emails.includes(email) && !resolving.has(email),
       "Choose another recipient or wait for the current request.",
     );
+    const gift = normalizeGift(nativeGift);
     resolving.add(email);
     try {
       payments.limit(user);
@@ -161,7 +197,7 @@ export function payrollService({
         scope,
         user,
         member,
-        { email, shares },
+        { email, shares, nativeGift: gift },
         head,
         mainnet,
       );

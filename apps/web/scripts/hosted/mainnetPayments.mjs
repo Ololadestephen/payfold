@@ -83,7 +83,7 @@ export function mainnetPayments(release, readers = nodes) {
       readers.map(async (reader) => {
         const [{ finalized }, proof] = await Promise.all([
           check(reader),
-          verifyTransfer(reader, draft, hash),
+          verifyTransfer(reader, draft, hash, address),
         ]);
         requireTeam(
           proof.blockNumber <= finalized.number &&

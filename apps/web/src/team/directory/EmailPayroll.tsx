@@ -38,7 +38,8 @@ export function EmailPaymentList({
       {rows.map((row) => (
         <li key={row.id}>
           <strong>
-            {row.shares} Compute · {row.email}
+            {row.shares} Compute
+            {row.nativeGift ? ` + ${row.nativeGift} HYPE` : ""} · {row.email}
           </strong>
           <p>
             {new Date(row.created).toLocaleString()} · {row.recipient}
@@ -137,12 +138,18 @@ export function EmailPayroll({
       setBusy(false);
     }
   }
-  async function confirm(id: string, hash: string) {
+  async function confirm(id: string, hash: string, nativeGift?: string) {
     setDraft(undefined);
     setBusy(true);
     setError("");
     try {
-      save(await request("confirmPayment", { id, hash: hash.trim() }));
+      save(
+        await request("confirmPayment", {
+          id,
+          hash: hash.trim(),
+          ...(nativeGift ? { nativeGift } : {}),
+        }),
+      );
     } catch {
       setError(
         "We couldn’t confirm the receipt. Don’t pay again. Check Activity and verify the original transaction below.",
@@ -182,7 +189,8 @@ export function EmailPayroll({
             destination={draft.recipient}
             emailPayment={{
               email: draft.email,
-              verified: (hash) => confirm(draft.id, hash),
+              verified: (hash, nativeGift) =>
+                confirm(draft.id, hash, nativeGift),
             }}
           />
           <button className="textLink" onClick={() => setDraft(undefined)}>

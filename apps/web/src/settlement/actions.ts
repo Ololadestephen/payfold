@@ -23,8 +23,9 @@ export type Action =
   | import("./batch").BatchAction
   | { kind: "create"; terms: Terms }
   | { kind: "replace"; id: bigint; terms: Terms }
-  | { kind: "cancel" | "approve" | "pay"; id: bigint };
-export type Call = { to: Address; data: Hex };
+  | { kind: "cancel" | "approve"; id: bigint }
+  | { kind: "pay"; id: bigint; nativeGift?: bigint };
+export type Call = { to: Address; data: Hex; value?: bigint };
 export type Attempt = {
   account: Address;
   action: Action;
@@ -118,7 +119,20 @@ export function invoiceCall(
   config: Config,
   kind: "pay" | "cancel",
   id: bigint,
+  nativeGift = 0n,
 ): Call {
+  if (kind === "pay" && nativeGift > 0n) {
+    if (nativeGift > maxUint256) throw Error("Invalid HYPE gift amount.");
+    return {
+      to: config.address,
+      data: encodeFunctionData({
+        abi,
+        functionName: "payWithGas",
+        args: [id, nativeGift],
+      }),
+      value: nativeGift,
+    };
+  }
   const data =
     kind === "pay"
       ? encodeFunctionData({ abi, functionName: "pay", args: [id] })

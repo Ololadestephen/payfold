@@ -9,6 +9,13 @@ import { usePortfolioWallet } from "../contributor/portfolio/WalletContext";
 import { explain } from "../network/errors";
 import type { Config } from "../network/local";
 import { Modal } from "../ui";
+import { GasGiftOption } from "./GasGiftOption";
+import {
+  isLowNativeBalance,
+  parseOptionalGift,
+  suggestedGasGift,
+  type RecipientGasInfo,
+} from "./gasGift";
 import {
   decimals,
   pendingTransfer,
@@ -43,10 +50,32 @@ export function TransferReviewModal({
   onConfirm: () => void;
 }) {
   const format = (value: bigint) => display(value, decimals[currency]);
+  const gift = review.order.nativeGift ?? 0n;
+  const step = review.step ?? "send";
+  const title =
+    step === "approve"
+      ? "Approve Compute for transfer"
+      : step === "revoke"
+        ? "Clear previous Compute approval"
+        : "Send " + currency;
+  const confirmLabel =
+    step === "approve"
+      ? "Approve " + format(review.order.value) + " Compute"
+      : step === "revoke"
+        ? "Clear approval"
+        : gift > 0n
+          ? "Confirm transfer & HYPE gift"
+          : "Confirm transfer";
+  const totalNative =
+    review.estimatedFee !== undefined
+      ? (step === "send" ? gift : 0n) + review.estimatedFee
+      : undefined;
+
   return (
-    <Modal title={"Send " + currency} onClose={onClose}>
+    <Modal title={title} onClose={onClose}>
       <h3>
         {format(review.order.value)} {currency}
+        {gift > 0n && ` + ${display(gift)} HYPE`}
       </h3>
       {currency === "Compute" && <UsdEstimate shares={review.order.value} />}
       {email && (
@@ -55,24 +84,51 @@ export function TransferReviewModal({
           if they never sign in.
         </p>
       )}
-      <p className="wallet-address">From {from}</p>
-      <p className="wallet-address">To {review.order.to}</p>
+      <dl className="connection">
+        <dt>From</dt>
+        <dd className="wallet-address">From {from}</dd>
+        <dt>Destination</dt>
+        <dd className="wallet-address">To {review.order.to}</dd>
+        <dt>Intended payout</dt>
+        <dd>
+          {format(review.order.value)} {currency}
+        </dd>
+        {currency === "Compute" && (
+          <>
+            <dt>Extra HYPE gift</dt>
+            <dd>{gift > 0n ? `${display(gift)} HYPE` : "None"}</dd>
+          </>
+        )}
+        <dt>Network</dt>
+        <dd>
+          {MAINNET ? "Elysium mainnet" : "Local Elysium fork (test funds only)"}
+        </dd>
+        <dt>Estimated sender fee</dt>
+        <dd>
+          {review.estimatedFee !== undefined
+            ? `${display(review.estimatedFee)} HYPE (${review.gas.toLocaleString("en-US")} gas)`
+            : review.gas !== undefined
+              ? `${review.gas.toLocaleString("en-US")} gas (paid in HYPE)`
+              : "Paid separately in HYPE"}
+        </dd>
+        {totalNative !== undefined && (
+          <>
+            <dt>Total estimated HYPE spend</dt>
+            <dd>{display(totalNative)} HYPE</dd>
+          </>
+        )}
+      </dl>
       <p>
-        {MAINNET
-          ? "Network · Elysium mainnet."
-          : "Network · Local Elysium fork (test funds only)."}{" "}
-        Check the full address. This sends tokens directly, independently of any
-        invoices.
-      </p>
-      <p className="hint">
-        {review.estimatedFee !== undefined
-          ? `Estimated network fee · ${display(review.estimatedFee)} HYPE (${review.gas.toLocaleString("en-US")} gas)`
-          : review.gas !== undefined
-            ? `Estimated gas · ${review.gas.toLocaleString("en-US")} units (paid in HYPE)`
-            : "Network fees are paid separately in HYPE."}
+        {step === "approve"
+          ? "Step 1 of 2 · Approve Payfold to transfer this exact Compute amount, then sign the atomic Compute + HYPE delivery in step 2."
+          : step === "revoke"
+            ? "Clear the previous Payfold Compute approval before approving this exact amount."
+            : gift > 0n
+              ? "Compute and HYPE are delivered atomically in one transaction. If either transfer fails, the entire transaction reverts. Network fees may still be spent and a prior approval may remain."
+              : "Check the full address. This sends tokens directly, independently of any invoices."}
       </p>
       <button className="primary" disabled={busy} onClick={onConfirm}>
-        Confirm transfer
+        {confirmLabel}
       </button>
     </Modal>
   );
@@ -117,7 +173,10 @@ type Props = {
   currency: Currency;
   destination?: Address;
   initial?: string;
-  emailPayment?: { email: string; verified: (hash: string) => Promise<void> };
+  emailPayment?: {
+    email: string;
+    verified: (hash: string, nativeGift?: string) => Promise<void>;
+  };
 };
 export function TransferForm(props: Props) {
   const { account } = usePortfolioWallet();
@@ -147,7 +206,10 @@ function Payment({
   const from = account.address;
   const [to, setTo] = useState<string>(destination ?? "");
   const [text, setText] = useState(initial ?? "");
+  const [giftEnabled, setGiftEnabled] = useState(false);
+  const [giftText, setGiftText] = useState("");
   const [balance, setBalance] = useState<bigint>();
+  const [recipientGas, setRecipientGas] = useState<RecipientGasInfo>();
   const [review, setReview] =
     useState<Awaited<ReturnType<typeof reviewTransfer>>>();
   const [pending, setPending] = useState<ReturnType<typeof pendingTransfer>>();
@@ -161,8 +223,25 @@ function Payment({
     async function refresh() {
       try {
         setPending(pendingTransfer(config, from));
-        const funds = await walletFunds(config, from, currency);
-        if (active) setBalance(funds.balance);
+        const funds = await walletFunds(config, from, currency, destination);
+        if (active) {
+          setBalance(funds.balance);
+          if (
+            destination &&
+            funds.recipientBalance !== undefined &&
+            funds.gasPrice !== undefined
+          ) {
+            setRecipientGas({
+              recipient: destination,
+              balance: funds.recipientBalance,
+              gasPrice: funds.gasPrice,
+              suggested: suggestedGasGift(funds.gasPrice),
+              low: isLowNativeBalance(funds.recipientBalance, funds.gasPrice),
+            });
+          } else {
+            setRecipientGas(undefined);
+          }
+        }
       } catch {
         if (active)
           setError(
@@ -176,7 +255,7 @@ function Payment({
       active = false;
       window.removeEventListener("payfold:transfer", refresh);
     };
-  }, [config, from, currency]);
+  }, [config, from, currency, destination]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -197,17 +276,34 @@ function Payment({
 
     if (result.status === "reverted") {
       notify(
-        "Transfer reverted. No payment was made.",
+        result.step === "send" && (result.order.nativeGift ?? 0n) > 0n
+          ? "Transfer reverted. No Compute or HYPE moved. You can remove the HYPE gift and review again."
+          : "Transfer reverted. No payment was made.",
         "attention",
         result.hash,
       );
       return;
     }
+    if (result.step === "approve" || result.step === "revoke") {
+      notify(
+        result.step === "approve"
+          ? "Compute approval confirmed. Review again to sign the payment and HYPE gift."
+          : "Previous Compute approval cleared. Review again to continue.",
+        "success",
+        result.hash,
+      );
+      return;
+    }
     const { order } = result;
+    const giftSuffix =
+      order.nativeGift && order.nativeGift > 0n
+        ? " + " + display(order.nativeGift) + " HYPE"
+        : "";
     notify(
       display(order.value, decimals[order.currency]) +
         " " +
         order.currency +
+        giftSuffix +
         " sent.",
       "success",
       result.hash,
@@ -219,10 +315,17 @@ function Payment({
         format(order.value) === initial &&
         order.from === from
       )
-        await emailPayment.verified(result.hash);
+        await emailPayment.verified(
+          result.hash,
+          order.nativeGift && order.nativeGift > 0n
+            ? display(order.nativeGift)
+            : undefined,
+        );
       return;
     }
     setText("");
+    setGiftEnabled(false);
+    setGiftText("");
     if (!destination) setTo("");
   }
   function confirm() {
@@ -251,9 +354,24 @@ function Payment({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void run(async () =>
-              setReview(await reviewTransfer(config, from, currency, to, text)),
-            );
+            void run(async () => {
+              const giftWei =
+                currency === "Compute" && giftEnabled
+                  ? parseOptionalGift(giftText)
+                  : 0n;
+              setReview(
+                giftWei > 0n
+                  ? await reviewTransfer(
+                      config,
+                      from,
+                      currency,
+                      to,
+                      text,
+                      giftWei,
+                    )
+                  : await reviewTransfer(config, from, currency, to, text),
+              );
+            });
           }}
         >
           <label>
@@ -264,7 +382,10 @@ function Payment({
               readOnly={!!destination}
               value={to}
               placeholder="0x…"
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setReview(undefined);
+              }}
             />
           </label>
           <label>
@@ -275,9 +396,32 @@ function Payment({
               readOnly={!!emailPayment}
               value={text}
               placeholder="0.00"
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                setReview(undefined);
+              }}
             />
           </label>
+          {currency === "Compute" && (
+            <GasGiftOption
+              id={"transfer-gas-" + (destination ?? "direct")}
+              recipient={to}
+              gasInfo={recipientGas}
+              skipLookup={!!destination}
+              enabled={giftEnabled}
+              value={giftText}
+              disabled={busy}
+              onToggle={(next, suggested) => {
+                setGiftEnabled(next);
+                setGiftText(next ? (giftText || suggested || "") : "");
+                setReview(undefined);
+              }}
+              onChange={(value) => {
+                setGiftText(value);
+                setReview(undefined);
+              }}
+            />
+          )}
           {currency === "USDC" && !!balance && (
             <button
               type="button"

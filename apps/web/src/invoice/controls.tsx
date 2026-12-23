@@ -6,7 +6,10 @@ import { invoiceLink } from "../links";
 import { display } from "../amounts";
 import { CopyValue, Modal } from "../ui";
 import type { Account } from "../account";
+import { client } from "../network/local";
 import type { Config } from "../network/protocol";
+import { GasGiftOption } from "../payroll/GasGiftOption";
+import { parseOptionalGift } from "../payroll/gasGift";
 import type { Snapshot } from "./read";
 import type { Session } from "../settlement/session";
 import { simulate } from "../settlement/transactions";
@@ -38,11 +41,51 @@ export function InvoiceControls({
   const { invoice, action, wallet, gas } = data;
   const [confirm, setConfirm] = useState<"cancel" | "approve" | "pay">();
   const [cancelGas, setCancelGas] = useState<bigint>();
+  const [payGas, setPayGas] = useState<bigint>();
+  const [payFee, setPayFee] = useState<bigint>();
+  const [giftEnabled, setGiftEnabled] = useState(false);
+  const [giftText, setGiftText] = useState("");
+  const [reviewedGift, setReviewedGift] = useState(0n);
   const { terms, recipient, status, successor } = invoice;
   const owner = account && isAddressEqual(account.address, recipient);
   const quantity = display(terms.shares) + " Compute";
   const valid = confirm === "cancel" ? owner : confirm === action;
   const approved = wallet && wallet.allowance > 0n;
+  async function reviewPay() {
+    if (!account) return;
+    try {
+      const giftWei = giftEnabled ? parseOptionalGift(giftText) : 0n;
+      const [simGas, gasPrice, nativeBalance] = await Promise.all([
+        giftWei > 0n
+          ? simulate(config, account.address, {
+              kind: "pay",
+              id,
+              nativeGift: giftWei,
+            })
+          : Promise.resolve(gas ?? 0n),
+        client.getGasPrice().catch(() => undefined),
+        client.getBalance({ address: account.address }).catch(() => undefined),
+      ]);
+      const fee =
+        gasPrice !== undefined && simGas > 0n
+          ? (simGas + simGas / 5n) * gasPrice
+          : undefined;
+      const needed = (fee ?? 0n) + giftWei;
+      if (nativeBalance !== undefined && needed > 0n && nativeBalance < needed) {
+        throw Error(
+          nativeBalance === 0n
+            ? "You need HYPE on Elysium to cover network fees for this payment."
+            : `Your wallet has ${display(nativeBalance)} HYPE, which is below the estimated ${display(needed)} HYPE needed.`,
+        );
+      }
+      setPayGas(simGas || gas);
+      setPayFee(fee);
+      setReviewedGift(giftWei);
+      setConfirm("pay");
+    } catch (error) {
+      session.setMessage(explain(error));
+    }
+  }
   async function cancel() {
     if (!account) return;
     try {
@@ -106,10 +149,31 @@ export function InvoiceControls({
             </strong>
             <span>Est. gas {gas?.toLocaleString("en-US")}</span>
           </p>
+          {action === "pay" && (
+            <GasGiftOption
+              id={"invoice-gas-" + String(id)}
+              recipient={recipient}
+              enabled={giftEnabled}
+              value={giftText}
+              disabled={session.blocked}
+              onToggle={(next, suggested) => {
+                setGiftEnabled(next);
+                setGiftText(next ? giftText || suggested || "" : "");
+                setConfirm(undefined);
+              }}
+              onChange={(value) => {
+                setGiftText(value);
+                setConfirm(undefined);
+              }}
+            />
+          )}
           <button
             className="primary"
             disabled={session.blocked}
-            onClick={() => setConfirm(action)}
+            onClick={() => {
+              if (action === "pay") void reviewPay();
+              else setConfirm(action);
+            }}
           >
             {titles[action]}
           </button>
@@ -127,7 +191,9 @@ export function InvoiceControls({
             {confirm === "approve"
               ? `Allow Payfold to spend exactly ${quantity}. Approval is separate from payment and can remain after a failed payment.`
               : confirm === "pay"
-                ? `Spend ${quantity} on invoice #${id}. Payment can still revert if conditions change.`
+                ? reviewedGift > 0n
+                  ? `Spend ${quantity} plus ${display(reviewedGift)} HYPE gift on invoice #${id}. If either transfer fails, the entire payment reverts while network fees may still be spent.`
+                  : `Spend ${quantity} on invoice #${id}. Payment can still revert if conditions change.`
                 : `Retire invoice #${id}? This cannot be undone.`}
           </p>
           <div className="detailList">
@@ -137,19 +203,31 @@ export function InvoiceControls({
               label="destination"
               value={confirm === "approve" ? config.address : recipient}
             />
+            {confirm === "pay" && reviewedGift > 0n && (
+              <>
+                <span>Extra HYPE gift</span>
+                <strong>{display(reviewedGift)} HYPE</strong>
+              </>
+            )}
             <span>Signing with {account.name}</span>
             <CopyValue full label="account" value={account.address} />
           </div>
           <p className="hint">
-            Estimated gas{" "}
-            {(confirm === "cancel" ? cancelGas : gas)?.toLocaleString("en-US")}
+            {confirm === "pay" && payFee !== undefined
+              ? `Estimated network fee ${display(payFee)} HYPE (${(payGas ?? gas)?.toLocaleString("en-US")} gas)${reviewedGift > 0n ? ` · Total estimated HYPE spend ${display(payFee + reviewedGift)} HYPE` : ""}`
+              : `Estimated gas ${(confirm === "cancel" ? cancelGas : (payGas ?? gas))?.toLocaleString("en-US")}`}
           </p>
           <button
             className="primary"
             disabled={session.blocked}
             onClick={() => {
               setConfirm(undefined);
-              void session.send(account, { kind: confirm, id });
+              void session.send(
+                account,
+                confirm === "pay" && reviewedGift > 0n
+                  ? { kind: "pay", id, nativeGift: reviewedGift }
+                  : { kind: confirm, id },
+              );
             }}
           >
             Confirm{" "}

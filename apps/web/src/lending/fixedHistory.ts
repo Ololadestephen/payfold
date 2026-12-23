@@ -65,11 +65,83 @@ export function fixedEvent(receipt: TransactionReceipt, app: Address) {
     borrowerAction,
   };
 }
+export function directPaymentEvent(receipt: TransactionReceipt, app: Address) {
+  if (
+    receipt.status !== "success" ||
+    !receipt.to ||
+    !isAddressEqual(receipt.to, app)
+  )
+    return;
+  const events = parseEventLogs({
+    abi,
+    logs: receipt.logs,
+    eventName: "DirectPayment",
+  }).filter((e) => isAddressEqual(e.address, app));
+  if (!events.length) return;
+  const [event] = events;
+  requireCheck(
+    events.length === 1 &&
+      !event.removed &&
+      event.transactionHash === receipt.transactionHash &&
+      event.blockHash === receipt.blockHash &&
+      isAddressEqual(event.args.sender, receipt.from),
+    "Unexpected direct payment receipt.",
+  );
+  return {
+    sender: event.args.sender,
+    recipient: event.args.recipient,
+    shares: event.args.shares,
+    nativeGift: event.args.nativeGift,
+    action: "Send Compute",
+  };
+}
+
+export function gasGiftEvents(receipt: TransactionReceipt, app: Address) {
+  if (
+    receipt.status !== "success" ||
+    !receipt.to ||
+    !isAddressEqual(receipt.to, app)
+  )
+    return [];
+  return parseEventLogs({
+    abi,
+    logs: receipt.logs,
+    eventName: "GasGiftPaid",
+  })
+    .filter((e) => isAddressEqual(e.address, app) && !e.removed)
+    .map((e) => ({
+      logIndex: e.logIndex,
+      id: e.args.id,
+      payer: e.args.payer,
+      recipient: e.args.recipient,
+      amount: e.args.amount,
+    }));
+}
+
 export async function fixedEntry(
   receipt: TransactionReceipt,
   app: Address,
   wallet?: Address,
 ) {
+  const direct = directPaymentEvent(receipt, app);
+  if (direct) {
+    const incoming = wallet && isAddressEqual(wallet, direct.recipient);
+    if (
+      wallet &&
+      !incoming &&
+      !isAddressEqual(wallet, direct.sender)
+    )
+      return;
+    const giftNote =
+      direct.nativeGift > 0n
+        ? " + " + display(direct.nativeGift) + " HYPE"
+        : "";
+    return {
+      category: "Transfers" as const,
+      action: incoming ? "Receive Compute" : "Send Compute",
+      amount: display(direct.shares) + " Compute" + giftNote,
+    };
+  }
   const e = fixedEvent(receipt, app);
   if (!e) return;
   const lender = wallet ? isAddressEqual(wallet, e.lender) : !e.borrowerAction;

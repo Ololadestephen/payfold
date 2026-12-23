@@ -52,6 +52,7 @@ it("requires only one wallet transfer and records its hash automatically", async
   const submit = vi.spyOn(transfers, "submitTransfer").mockResolvedValue(hash);
   vi.spyOn(transfers, "verifyTransfer").mockResolvedValue({
     order,
+    step: "send",
     hash,
     status: "success",
   });

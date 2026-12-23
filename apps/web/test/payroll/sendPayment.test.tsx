@@ -79,6 +79,8 @@ beforeEach(() => {
       to: config.recipient,
       value: 50_000_000_000_000_000n,
     },
+    step: "send",
+    allowance: 0n,
     gas: 50_000n,
     gasPrice: 1_000_000_000n,
     estimatedFee: 60_000_000_000_000n,
@@ -95,6 +97,7 @@ beforeEach(() => {
       to: config.recipient,
       value: 50_000_000_000_000_000n,
     },
+    step: "send",
     hash: txHash,
     status: "success",
   });
@@ -152,8 +155,8 @@ it("sends directly to a wallet without creating a team and shows estimated HYPE 
   fireEvent.click(screen.getByRole("button", { name: /Review payment/ }));
 
   expect(await screen.findByText("To " + config.recipient)).toBeTruthy();
-  expect(screen.getByText(/Estimated network fee/)).toBeTruthy();
-  expect(screen.getByText(/HYPE/)).toBeTruthy();
+  expect(screen.getByText(/Estimated sender fee/)).toBeTruthy();
+  expect(screen.getAllByText(/HYPE/).length).toBeGreaterThan(0);
 
   fireEvent.click(screen.getByRole("button", { name: "Confirm transfer" }));
   await waitFor(() => expect(submitTransfer).toHaveBeenCalledTimes(1));

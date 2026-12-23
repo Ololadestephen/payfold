@@ -190,11 +190,12 @@ export function teamService({
             : {}),
         };
       case "preparePayment":
-        return pay.prepare(
-          scope,
-          user,
-          proposal({ ...input, purpose: "direct" }),
-        );
+        return pay.prepare(scope, user, {
+          ...proposal({ ...input, purpose: "direct" }),
+          ...(input.nativeGift !== undefined
+            ? { nativeGift: input.nativeGift }
+            : {}),
+        });
       case "confirmPayment":
         return pay.finish(scope, user, input);
       case "paymentReceipt":

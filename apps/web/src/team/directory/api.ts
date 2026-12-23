@@ -20,6 +20,7 @@ export type EmailPayment = {
   id: string;
   email: string;
   shares: string;
+  nativeGift?: string;
   payer: Address;
   recipient: Address;
   hash: Hex | null;

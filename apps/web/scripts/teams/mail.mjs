@@ -27,6 +27,7 @@ export function teamMailer(env, request = fetch, mainnet = false) {
       direct,
       hash,
       shares,
+      nativeGift,
       workspace,
     }) {
       const response = await request("https://api.resend.com/emails", {
@@ -75,6 +76,17 @@ export function teamMailer(env, request = fetch, mainnet = false) {
                       " test Compute from " +
                       payer +
                       " on the local Elysium fork. These test funds have no cash value.",
+                  ...(nativeGift && nativeGift !== "0"
+                    ? [
+                        mainnet
+                          ? "This payment also included " +
+                            nativeGift +
+                            " HYPE to help cover future network fees on Elysium."
+                          : "This payment also included " +
+                            nativeGift +
+                            " test HYPE on the local fork to help cover network fees.",
+                      ]
+                    : []),
                   mainnet
                     ? "Sign in with this email to view the payment. Your funds are already in your wallet."
                     : "Open Payfold on the test computer and sign in with this email to view your payment. You can keep Compute or try converting it to test USDC.",

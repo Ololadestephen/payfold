@@ -18,6 +18,8 @@ import {
   resolveComputeAmount,
   type AmountMode,
 } from "./destination";
+import { GasGiftOption } from "./GasGiftOption";
+import { parseOptionalGift } from "./gasGift";
 import {
   decimals,
   pendingTransfer,
@@ -46,6 +48,8 @@ export function SendPayment({ config, account, connect }: Props) {
   const [recipientInput, setRecipientInput] = useState("");
   const [amountInput, setAmountInput] = useState("");
   const [mode, setMode] = useState<AmountMode>("Compute");
+  const [giftEnabled, setGiftEnabled] = useState(false);
+  const [giftText, setGiftText] = useState("");
   const [balance, setBalance] = useState<bigint>();
   const [pending, setPending] = useState<ReturnType<typeof pendingTransfer>>();
   const [review, setReview] = useState<TransferReview>();
@@ -165,26 +169,45 @@ export function SendPayment({ config, account, connect }: Props) {
     setPending(undefined);
     if (result.status === "reverted") {
       notify(
-        "Transfer reverted. No payment was made.",
+        result.step === "send" && (result.order.nativeGift ?? 0n) > 0n
+          ? "Transfer reverted. No Compute or HYPE moved. You can remove the HYPE gift and review again."
+          : "Transfer reverted. No payment was made.",
         "attention",
         result.hash,
       );
       return;
     }
+    if (result.step === "approve" || result.step === "revoke") {
+      notify(
+        result.step === "approve"
+          ? "Compute approval confirmed. Click Review payment to send Compute and HYPE."
+          : "Previous Compute approval cleared. Review again to continue.",
+        "success",
+        result.hash,
+      );
+      return;
+    }
     const { order } = result;
+    const giftSuffix =
+      order.nativeGift && order.nativeGift > 0n
+        ? " + " + display(order.nativeGift) + " HYPE"
+        : "";
     notify(
       display(order.value, decimals[order.currency]) +
         " " +
         order.currency +
+        giftSuffix +
         " sent.",
       "success",
       result.hash,
     );
     setRecipientInput("");
     setAmountInput("");
+    setGiftEnabled(false);
+    setGiftText("");
   }
 
-  async function confirmEmail(id: string, hash: string) {
+  async function confirmEmail(id: string, hash: string, nativeGift?: string) {
     if (!account?.team) return;
     setEmailDraft(undefined);
     setBusy(true);
@@ -192,11 +215,17 @@ export function SendPayment({ config, account, connect }: Props) {
     try {
       const row = await teamApi(account, config.deploymentBlockHash).request(
         "confirmPayment",
-        { id, hash: hash.trim() },
+        {
+          id,
+          hash: hash.trim(),
+          ...(nativeGift ? { nativeGift } : {}),
+        },
       );
       saveEmailRow(row);
       setRecipientInput("");
       setAmountInput("");
+      setGiftEnabled(false);
+      setGiftText("");
       if (row.mail === "Rejected" || row.mail === "Unconfirmed") {
         setEmailNotice(
           "Payment confirmed on-chain, but the email notification wasn’t delivered. Share the receipt link below instead of paying again.",
@@ -234,15 +263,31 @@ export function SendPayment({ config, account, connect }: Props) {
     }
 
     if (destination.kind === "wallet") {
+      let giftWei = 0n;
+      try {
+        giftWei = giftEnabled ? parseOptionalGift(giftText) : 0n;
+      } catch (err) {
+        setError(explain(err));
+        return;
+      }
       void run(async () => {
         setReview(
-          await reviewTransfer(
-            config,
-            account.address,
-            "Compute",
-            destination.value,
-            resolved.text,
-          ),
+          giftWei > 0n
+            ? await reviewTransfer(
+                config,
+                account.address,
+                "Compute",
+                destination.value,
+                resolved.text,
+                giftWei,
+              )
+            : await reviewTransfer(
+                config,
+                account.address,
+                "Compute",
+                destination.value,
+                resolved.text,
+              ),
         );
       });
       return;
@@ -354,7 +399,8 @@ export function SendPayment({ config, account, connect }: Props) {
                   destination={emailDraft.recipient}
                   emailPayment={{
                     email: emailDraft.email,
-                    verified: (hash) => confirmEmail(emailDraft.id, hash),
+                    verified: (hash, nativeGift) =>
+                      confirmEmail(emailDraft.id, hash, nativeGift),
                   }}
                 />
                 <button
@@ -489,6 +535,29 @@ export function SendPayment({ config, account, connect }: Props) {
                   </p>
                 )}
                 <PriceSource />
+
+                {!isEmail && (
+                  <GasGiftOption
+                    id="send-payment-gas"
+                    recipient={
+                      destination.kind === "wallet"
+                        ? destination.value
+                        : undefined
+                    }
+                    enabled={giftEnabled}
+                    value={giftText}
+                    disabled={busy}
+                    onToggle={(next, suggested) => {
+                      setGiftEnabled(next);
+                      setGiftText(next ? giftText || suggested || "" : "");
+                      setReview(undefined);
+                    }}
+                    onChange={(value) => {
+                      setGiftText(value);
+                      setReview(undefined);
+                    }}
+                  />
+                )}
 
                 <button
                   className="primary"

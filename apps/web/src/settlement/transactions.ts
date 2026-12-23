@@ -123,7 +123,12 @@ async function payerCall(
     return approvalCall(config, terms.shares);
   }
   if (allowed < terms.shares) throw Error("Approval required.");
-  return invoiceCall(config, "pay", action.id);
+  return invoiceCall(
+    config,
+    "pay",
+    action.id,
+    action.kind === "pay" ? (action.nativeGift ?? 0n) : 0n,
+  );
 }
 
 async function prepare(config: Config, account: Address, action: Action) {
@@ -143,7 +148,13 @@ async function prepare(config: Config, account: Address, action: Action) {
     if (invoice.status !== 0) throw Error("This invoice is no longer open.");
     call = await payerCall(config, account, invoice, action, blockNumber);
   }
-  const request = { ...call, account, blockNumber };
+  const request = {
+    to: call.to,
+    data: call.data,
+    ...(call.value ? { value: call.value } : {}),
+    account,
+    blockNumber,
+  };
   const { data } = await client.call(request);
   if (
     (action.kind === "approve" ||
@@ -231,7 +242,15 @@ export async function submit(
       // One direct request only. Never retry a wallet write after transport failure.
       hash = await provider.request({
         method: "eth_sendTransaction",
-        params: [{ from: account, ...call, gas: numberToHex(gas + gas / 5n) }],
+        params: [
+          {
+            from: account,
+            to: call.to,
+            data: call.data,
+            ...(call.value ? { value: numberToHex(call.value) } : {}),
+            gas: numberToHex(gas + gas / 5n),
+          },
+        ],
       });
     } catch (error) {
       if (error instanceof Object && "code" in error) {
@@ -279,7 +298,7 @@ async function receiptStatus(attempt: Attempt & { hash: Hex }) {
     !isAddressEqual(tx.to, attempt.call.to) ||
     !isAddressEqual(tx.from, attempt.account) ||
     tx.input !== attempt.call.data ||
-    tx.value !== 0n
+    tx.value !== (attempt.call.value ?? 0n)
   )
     return "checking";
   return receipt.status;

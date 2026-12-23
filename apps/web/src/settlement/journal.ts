@@ -100,7 +100,8 @@ function validBatchCall(
     !("terms" in action) &&
     !("id" in action) &&
     isAddressEqual(call.to, expected.to) &&
-    call.data === expected.data
+    call.data === expected.data &&
+    (call.value ?? 0n) === (expected.value ?? 0n)
   );
 }
 
@@ -124,12 +125,18 @@ function validCall(config: Config, attempt: Attempt) {
     case "replace":
       return validIssueCall(config, attempt, action);
     case "cancel":
-    case "pay":
+    case "pay": {
+      const nativeGift =
+        action.kind === "pay" ? (action.nativeGift ?? 0n) : 0n;
+      if (typeof nativeGift !== "bigint" || nativeGift < 0n) return false;
+      const expected = invoiceCall(config, action.kind, action.id, nativeGift);
       return (
         !("terms" in action) &&
         isAddressEqual(call.to, config.address) &&
-        invoiceCall(config, action.kind, action.id).data === call.data
+        expected.data === call.data &&
+        (call.value ?? 0n) === (expected.value ?? 0n)
       );
+    }
     default:
       return false;
   }
