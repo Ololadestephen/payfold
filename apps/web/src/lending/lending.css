@@ -182,3 +182,33 @@
 .loanTabs[hidden] {
   display: none;
 }
+.fixedLoans {
+  display: grid;
+  gap: 18px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fixedLoans > p {
+  margin: 0;
+}
+.fixedLoans .loanHero {
+  margin-bottom: 16px;
+}
+.fixedLoans .loanMarket button.primary,
+.fixedLoans .loanMarket button.outline {
+  margin-top: 14px;
+}
+.fixedLoans .loanMarket dd {
+  min-width: 0;
+  max-width: 100%;
+}
+.fixedLoans .loanMarket dd button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.fixedLoans .loanForm label {
+  min-width: 0;
+}
+.fixedLoans .loanForm input {
+  width: 100%;
+}

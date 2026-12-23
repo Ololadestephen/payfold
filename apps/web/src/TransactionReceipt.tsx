@@ -1,3 +1,4 @@
+import { fixedEvent } from "./lending/fixedHistory";
 import { useEffect, useState } from "react";
 import {
   isHash,
@@ -39,9 +40,9 @@ async function readReceipt(hash: string) {
       isAddressEqual(tx.from, receipt.from),
     "Receipt does not match this fork.",
   );
-  const operation = config.lendingOracle
-    ? lendingCall(tx, config.lendingOracle)
-    : undefined;
+  const operation =
+    fixedEvent(receipt, config.address) ??
+    (config.lendingOracle ? lendingCall(tx, config.lendingOracle) : undefined);
   return { receipt, operation, timestamp: block.timestamp };
 }
 

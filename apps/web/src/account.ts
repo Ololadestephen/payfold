@@ -1,5 +1,7 @@
 import { core, usdc } from "./lending/market";
 import {
+  decodeFunctionData,
+  erc20Abi,
   createWalletClient,
   http,
   getAddress,
@@ -53,15 +55,21 @@ function localProvider(address: Address, config: Config): WalletRequests {
     if (method !== "eth_sendTransaction")
       throw Error("Unsupported local request.");
     const [tx] = input.params;
+    if (!config.lendingOracle && tx.to && isAddressEqual(tx.to, usdc)) {
+      const call = decodeFunctionData({ abi: erc20Abi, data: tx.data });
+      if (
+        call.functionName !== "approve" ||
+        !isAddressEqual(call.args[0], config.address)
+      )
+        throw Error("Invalid local approval.");
+    }
+    const targets: Address[] = [config.address, compute, usdc];
+    if (config.lendingOracle) targets.push(core);
     if (
       !tx.from ||
       !isAddressEqual(tx.from, address) ||
       !tx.to ||
-      ![
-        config.address,
-        compute,
-        ...(config.lendingOracle ? ([core, usdc] as const) : []),
-      ].some((a) => isAddressEqual(a, tx.to)) ||
+      !targets.some((a) => isAddressEqual(a, tx.to)) ||
       tx.value ||
       !/^anvil\//i.test(
         await client.request({ method: "web3_clientVersion" }),

@@ -141,15 +141,10 @@ export function Dashboard({
   return (
     <div className="desk inner" data-compact={compact}>
       {/* Adapted from React Bits Dock. Navigation remains stable for touch and keyboard users. */}
-      <nav
-        className="deskNav"
-        data-lending={!!config.lendingOracle}
-        aria-label="Workspace"
-      >
+      <nav className="deskNav" data-lending={!SANDBOX} aria-label="Workspace">
         {pages
           .filter(
-            ([path]) =>
-              config.lendingOracle || !["#/borrow", "#/earn"].includes(path),
+            ([path]) => !SANDBOX || !["#/borrow", "#/earn"].includes(path),
           )
           .map(([path, label, Icon]) => (
             <a

@@ -1,3 +1,5 @@
+import { FixedLoans } from "./FixedLoans";
+import { SANDBOX } from "../network/local";
 import { lendingError, RevertedTransaction } from "./feedback";
 import { useTransactionNotice } from "../TransactionNotice";
 import { useEffect, useState } from "react";
@@ -157,7 +159,30 @@ function lendingMessage(
   };
   return messages[action];
 }
-export function Lending({ view, config, account }: Props) {
+export function Lending(props: Props) {
+  const [legacy, setLegacy] = useState(false);
+  if (SANDBOX) return <p>Local loans are unavailable in this sandbox.</p>;
+  return (
+    <>
+      {props.config.lendingOracle && (
+        <div className="loanTabs" role="group" aria-label="Lending market">
+          <button aria-pressed={!legacy} onClick={() => setLegacy(false)}>
+            Fixed term
+          </button>
+          <button aria-pressed={legacy} onClick={() => setLegacy(true)}>
+            Morpho simulation
+          </button>
+        </div>
+      )}
+      {legacy && props.config.lendingOracle ? (
+        <Morpho {...props} />
+      ) : (
+        <FixedLoans {...props} />
+      )}
+    </>
+  );
+}
+function Morpho({ view, config, account }: Props) {
   const notify = useTransactionNotice();
   const borrow = view === "Borrow";
   const [action, select] = useState<Action>(actions[view][0]);

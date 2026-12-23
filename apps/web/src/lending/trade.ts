@@ -133,7 +133,7 @@ export function pendingKey(config: Config, owner: Address) {
     "payfold:lending:" + config.deploymentBlockHash + ":" + owner.toLowerCase()
   );
 }
-function storedCall(raw: string) {
+function storedCall(raw: string, settlement?: Address) {
   try {
     const call: unknown = JSON.parse(raw);
     if (
@@ -141,7 +141,7 @@ function storedCall(raw: string) {
       typeof call === "object" &&
       "to" in call &&
       typeof call.to === "string" &&
-      [core, usdc, compute].some((token) => token === call.to) &&
+      [settlement ?? core, usdc, compute].some((token) => token === call.to) &&
       "data" in call &&
       typeof call.data === "string"
     ) {
@@ -160,10 +160,14 @@ function storedCall(raw: string) {
     "Invalid pending transaction. Check local activity before retrying.",
   );
 }
-export async function confirm(key: string, owner: Address) {
+export async function confirm(
+  key: string,
+  owner: Address,
+  settlement?: Address,
+) {
   const raw = localStorage.getItem(key);
   if (!raw) return;
-  const { hash, to, data } = storedCall(raw);
+  const { hash, to, data } = storedCall(raw, settlement);
   requireCheck(
     typeof hash === "string" && isHash(hash),
     "Broadcast uncertain. Check the local node before retrying.",
@@ -212,8 +216,7 @@ export async function submit(
   step: Step,
   reviewed: Snapshot,
 ): Promise<Hex> {
-  const { address: owner, provider } = account;
-  const key = pendingKey(config, owner);
+  const owner = account.address;
   requireCheck(config.lendingOracle, "Lending unavailable.");
   const s = await snapshot(config, owner);
   const call = buildCall(config.lendingOracle, owner, s, a, n, step);
@@ -222,6 +225,19 @@ export async function submit(
     call.data === expected.data,
     "Position changed. Refresh to review.",
   );
+  return sendLendingCall(config, account, call);
+}
+export function fixedKey(config: Config, owner: Address) {
+  return pendingKey(config, owner) + ":fixed";
+}
+export async function sendLendingCall(
+  config: Config,
+  account: Account,
+  call: { to: Address; data: Hex },
+  fixed = false,
+) {
+  const { address: owner, provider } = account;
+  const key = fixed ? fixedKey(config, owner) : pendingKey(config, owner);
   await client.call({ account: owner, ...call });
   const fields = account.local
     ? {}
@@ -255,7 +271,7 @@ export async function submit(
     }
     throw Error("Broadcast uncertain. Check the local node before retrying.");
   }
-  const hash = await confirm(key, owner);
+  const hash = await confirm(key, owner, fixed ? config.address : undefined);
   requireCheck(hash, "Refresh to check your transaction.");
   return hash;
 }

@@ -1,3 +1,5 @@
+import { fixedEntry } from "./fixedHistory";
+import { checkLocalChain, checkLocalDeployment } from "../network/local";
 import type { MinedHeader } from "../network/confirmation";
 import {
   decodeFunctionData,
@@ -158,7 +160,7 @@ function relevant(op: Operation, wallet: Address | undefined, from: Address) {
 }
 async function blockEntries(
   blockNumber: bigint,
-  oracle: Address,
+  config: Config,
   wallet?: Address,
 ) {
   const block = await client.getBlock({
@@ -167,8 +169,11 @@ async function blockEntries(
   });
   const entries: LendingEntry[] = [];
   for (const tx of block.transactions) {
-    const op = lendingCall(tx, oracle);
-    if (!op || !relevant(op, wallet, tx.from)) continue;
+    const op = config.lendingOracle
+      ? lendingCall(tx, config.lendingOracle)
+      : undefined;
+    const fixed = tx.to && isAddressEqual(tx.to, config.address);
+    if (!fixed && (!op || !relevant(op, wallet, tx.from))) continue;
     const incoming = wallet && !isAddressEqual(tx.from, wallet);
     const receipt = await client.getTransactionReceipt({ hash: tx.hash });
     requireCheck(
@@ -181,7 +186,21 @@ async function blockEntries(
         isAddressEqual(receipt.to, tx.to),
       "Lending receipt changed.",
     );
-    if (incoming && receipt.status === "reverted") continue;
+    if (fixed) {
+      const info = await fixedEntry(receipt, config.address, wallet);
+      if (info)
+        entries.push({
+          ...info,
+          hash: tx.hash,
+          owner: tx.from,
+          block: blockNumber,
+          index: receipt.transactionIndex,
+          reverted: false,
+          timestamp: block.timestamp,
+        });
+      continue;
+    }
+    if (!op || (incoming && receipt.status === "reverted")) continue;
     entries.push({
       hash: tx.hash,
       owner: tx.from,
@@ -205,15 +224,19 @@ export async function lendingHistory(
   wallet?: Address,
 ) {
   const oracle = config.lendingOracle;
-  if (!oracle || SANDBOX) return [];
-  await verifyFork(config, oracle, head.number);
+  if (SANDBOX) return [];
+  if (oracle) await verifyFork(config, oracle, head.number);
+  else {
+    await checkLocalChain(config, head.number);
+    await checkLocalDeployment(config, head.number);
+  }
   const entries: LendingEntry[] = [];
   const start = BigInt(config.deploymentBlock);
   let current = head.number;
   while (current >= start) {
     const batch = [];
     while (current >= start && batch.length < 12)
-      batch.push(blockEntries(current--, oracle, wallet));
+      batch.push(blockEntries(current--, config, wallet));
     entries.push(...(await Promise.all(batch)).flat());
   }
   requireCheck(
