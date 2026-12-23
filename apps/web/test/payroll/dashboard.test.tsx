@@ -34,25 +34,24 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("keeps the account across workspace pages and clears the portfolio address on disconnect", async () => {
+it("keeps the account across workspace pages and clears the portfolio view on disconnect", async () => {
   vi.stubEnv("MODE", "e2e");
   installDialogShim();
   const { rerender } = render(<LocalApp hash="#/dashboard" />);
-  await screen.findByLabelText("Wallet address");
+  await screen.findByRole("button", { name: "Sign in to view balances" });
+  expect(screen.queryByLabelText("Wallet address")).toBeNull();
   expect(loadLedger).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   fireEvent.click(screen.getByRole("button", { name: /Test payer/ }));
-  expect(screen.getByLabelText<HTMLInputElement>("Wallet address").value).toBe(
-    config.payer,
-  );
+  expect(
+    screen.queryByRole("button", { name: "Sign in to view balances" }),
+  ).toBeNull();
   rerender(<LocalApp hash="#/settings" />);
   expect(screen.getByText(config.payer)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Test payer" }));
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
   rerender(<LocalApp hash="#/dashboard" />);
-  expect(screen.getByLabelText<HTMLInputElement>("Wallet address").value).toBe(
-    "",
-  );
+  await screen.findByRole("button", { name: "Sign in to view balances" });
   expect(loadLedger).not.toHaveBeenCalled();
 });
 

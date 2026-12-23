@@ -73,23 +73,19 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function Workspace() {
+function Workspace({ linked }: { linked?: string }) {
   const [account, setAccount] = useState<Account>();
   return (
     <WalletContext.Provider value={{ account, setAccount }}>
       <span>{account?.name}</span>
-      <Portfolio initialAddress={account?.address} />
+      <Portfolio initialAddress={linked || account?.address} />
     </WalletContext.Provider>
   );
 }
 
-it("keeps a pasted holder's redemption review visible after connecting from the portfolio", async () => {
+it("keeps a linked holder's redemption review visible after connecting from the portfolio", async () => {
   vi.stubEnv("MODE", "e2e");
-  render(<Workspace />);
-  fireEvent.change(screen.getByLabelText("Wallet address"), {
-    target: { value: config.recipient },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Check portfolio" }));
+  render(<Workspace linked={config.recipient} />);
   fireEvent.click(
     await screen.findByRole("button", { name: "Check redemption estimate" }),
   );
@@ -115,9 +111,8 @@ it("refreshes the viewed balances on wallet switch and clears them on disconnect
   expect(readPortfolio).toHaveBeenLastCalledWith(config.payer);
   rerender(<Portfolio />);
   expect(screen.queryByRole("region", { name: "Wallet holdings" })).toBeNull();
-  expect(
-    (screen.getByLabelText("Wallet address") as HTMLInputElement).value,
-  ).toEqual("");
+  expect(screen.getByText("Welcome to Payfold")).toBeTruthy();
+  expect(screen.queryByLabelText("Wallet address")).toBeNull();
 });
 
 it("reuses the active holder and invalidates the redemption review when the signer changes", async () => {

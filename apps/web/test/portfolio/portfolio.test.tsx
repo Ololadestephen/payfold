@@ -29,7 +29,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("opens a receipt's holder without connecting a wallet and discards data when the address changes", async () => {
+it("opens a receipt's holder without connecting a wallet and hides arbitrary wallet lookup", async () => {
   vi.mocked(readPortfolio).mockResolvedValue({
     holder: config.recipient,
     shares: 10n ** 18n,
@@ -38,7 +38,9 @@ it("opens a receipt's holder without connecting a wallet and discards data when 
     block: 30n,
     blockHash: config.deploymentBlockHash,
   });
-  render(<Portfolio initialAddress={config.recipient} />);
+  const { rerender } = render(<Portfolio initialAddress={config.recipient} />);
+  expect(screen.queryByLabelText("Wallet address")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Check portfolio" })).toBeNull();
   const holdings = await screen.findByRole("region", {
     name: "Wallet holdings",
   });
@@ -48,11 +50,8 @@ it("opens a receipt's holder without connecting a wallet and discards data when 
   ).toHaveLength(4);
   expect(readPortfolio).toHaveBeenCalledWith(config.recipient);
 
-  fireEvent.change(screen.getByLabelText("Wallet address"), {
-    target: { value: "wrong" },
-  });
+  rerender(<Portfolio initialAddress="wrong" />);
   expect(screen.queryByRole("region", { name: "Wallet holdings" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Check portfolio" }));
   expect(screen.getByRole("alert").textContent).toContain(
     "valid nonzero wallet address",
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import {
   getAddress,
   isAddress,
@@ -149,7 +149,6 @@ export function Portfolio({
   connect?: () => void;
 }) {
   const { account } = usePortfolioWallet();
-  const [input, setInput] = useState(initialAddress);
   const [refreshCount, setRefreshCount] = useState(0);
   const [query, setQuery] = useState(() => {
     const holder = checkedAddress(initialAddress);
@@ -167,10 +166,8 @@ export function Portfolio({
   if (initialAddress !== previousAddress) {
     setPreviousAddress(initialAddress);
     const holder = checkedAddress(initialAddress);
-    // A picker opened from a pasted portfolio can connect its holder.
-    // Keep that same snapshot mounted through the pending review.
+    // Keep the same snapshot mounted through a pending review when connecting its holder.
     if (!holder || holder !== query?.holder) {
-      setInput(initialAddress);
       setInvalid(!!initialAddress && !holder);
       setQuery(holder ? { holder } : undefined);
     }
@@ -199,25 +196,20 @@ export function Portfolio({
     };
   }, [query, refreshCount, config]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const holder = checkedAddress(input);
-    setInvalid(!holder);
-    setQuery(holder ? { holder } : undefined);
-  }
-
   return (
     <article className="reading portfolio">
       <h1>Overview</h1>
-      {!account && !query && connect && (
+      {!account && !query && (
         <section className="walletWelcome">
           <h2>Welcome to Payfold</h2>
           <p>
             See your balances, receive payments and convert Compute to USDC.
           </p>
-          <button className="action" onClick={connect}>
-            Sign in to view balances
-          </button>
+          {connect && (
+            <button className="action" onClick={connect}>
+              Sign in to view balances
+            </button>
+          )}
         </section>
       )}
       {account &&
@@ -225,7 +217,6 @@ export function Portfolio({
           <button
             className="textLink"
             onClick={() => {
-              setInput(account.address);
               setQuery({ holder: account.address });
               setInvalid(false);
             }}
@@ -233,34 +224,11 @@ export function Portfolio({
             View my wallet
           </button>
         )}
-      <form className="lookup quickLookup" onSubmit={submit}>
-        <label htmlFor="portfolio-address">Wallet address</label>
-        <input
-          id="portfolio-address"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={42}
-          autoCapitalize="none"
-          placeholder="0x…"
-          onBlur={() => setInvalid(!!input && !checkedAddress(input))}
-          value={input}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? "portfolio-error" : undefined}
-          onChange={(event) => {
-            setInput(event.target.value);
-            setQuery(undefined);
-            setInvalid(false);
-          }}
-        />
-        <button className="action" disabled={!!query && !current}>
-          {query && !current ? "Checking…" : "Check portfolio"}
-        </button>
-        {invalid && (
-          <p id="portfolio-error" role="alert">
-            Enter a valid nonzero wallet address.
-          </p>
-        )}
-      </form>
+      {invalid && (
+        <p id="portfolio-error" role="alert">
+          Enter a valid nonzero wallet address.
+        </p>
+      )}
       {query && !current && (
         <p className="overviewLoading" role="status">
           Checking portfolio…
