@@ -174,18 +174,20 @@ it("reveals the portfolio inside the example invoice without starting a payment"
     "Choose a recipient",
     "Send Compute",
     "Choose what to keep",
-    "Borrow or lend USDC",
     "See what your payment is worth",
   ])
     expect(screen.getByRole("heading", { name })).toBeTruthy();
   expect(screen.getByText(/You can also lend USDC/)).toBeTruthy();
-  for (const [name, route] of [
-    ["Borrow USDC", "borrow"],
-    ["Lend USDC", "earn"],
-  ])
-    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
-      "/#/" + route,
-    );
+  const choices = screen.getByText(/borrow USDC against Compute or lend USDC/);
+  expect(choices.closest("li")?.textContent).toContain("Choose what to keep");
+  expect(
+    choices
+      .closest("section")
+      ?.querySelector('a[href$="#/borrow"], a[href$="#/earn"]'),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("heading", { name: "Borrow or lend USDC" }),
+  ).toBeNull();
   expect(screen.getByText("Powered by Montra · Built on Elysium")).toBeTruthy();
   const folder = screen.getByRole("button", {
     name: "View assets in the example invoice",

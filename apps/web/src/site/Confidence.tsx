@@ -94,26 +94,12 @@ export function Audience() {
           <Layers aria-hidden="true" />
           <h3>Choose what to keep</h3>
           <p>
-            Recipients can hold Compute, redeem its four assets or convert to
-            USDC and send it to another wallet.
+            Recipients can hold Compute, redeem its four assets or swap it for
+            USDC to send to another wallet. They can also borrow USDC against
+            Compute or lend USDC.
           </p>
         </li>
       </ol>
-      <h3>Borrow or lend USDC</h3>
-      <p>
-        <a className="textLink" href="/#/borrow">
-          Borrow USDC
-        </a>{" "}
-        by locking Compute as collateral. Repay on time to get it back, or you
-        could lose up to 80% of it.
-      </p>
-      <p>
-        <a className="textLink" href="/#/earn">
-          Lend USDC
-        </a>{" "}
-        on your own terms. You earn interest only if the borrower repays. If
-        they default, the Compute you receive may be worth less than you lent.
-      </p>
       <a className="textLink" href="/#/guide">
         Read the full guide
       </a>
