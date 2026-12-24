@@ -306,7 +306,7 @@ export function SendPayment({ config, account, connect }: Props) {
           to: row.recipient,
           email: row.email,
           hash: row.hash,
-          finalized: true,
+          finalized: details?.finalized ?? true,
           emailId: row.id,
           mailStatus: row.mail,
           mailNotice: notice || undefined,

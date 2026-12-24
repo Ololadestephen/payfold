@@ -216,7 +216,7 @@ describe("hosted mainnet dual-RPC payment verification", () => {
     expect(payload.text).toContain("0.005 HYPE");
   });
 
-  it("rejects confirmation when the two RPC endpoints disagree on the HYPE gift or finality", async () => {
+  it("confirms on dual-RPC inclusion before L1 finality while rejecting endpoint lag or disagreement", async () => {
     const txHash = "0x" + "d".repeat(64);
     const draft = {
       head: "10",
@@ -226,13 +226,25 @@ describe("hosted mainnet dual-RPC payment verification", () => {
       nativeGift: "0.005",
     };
 
-    // Unfinalized on one endpoint -> 409
-    const unfinalized = mainnetPayments(release, [
-      makeReader({ txHash, finalizedNumber: 12n }),
-      makeReader({ txHash, finalizedNumber: 11n }),
+    // Included on both RPCs (latest >= 12) even before L1 finalized reaches 12 -> succeeds!
+    const includedBeforeFinality = mainnetPayments(release, [
+      makeReader({ txHash, finalizedNumber: 10n, finalizedHash: "0x" + "a".repeat(64), latestNumber: 14n }),
+      makeReader({ txHash, finalizedNumber: 10n, finalizedHash: "0x" + "a".repeat(64), latestNumber: 13n }),
     ]);
-    await expect(unfinalized.verify(scope, draft, txHash)).rejects.toThrow(
-      /awaiting finality/,
+    await expect(
+      includedBeforeFinality.verify(scope, draft, txHash),
+    ).resolves.toMatchObject({
+      blockNumber: 12n,
+      nativeGift: parseEther("0.005"),
+    });
+
+    // Lagging latest head on one endpoint (block 12 not yet covered by latest 11) -> 409
+    const lagging = mainnetPayments(release, [
+      makeReader({ txHash, finalizedNumber: 10n, finalizedHash: "0x" + "a".repeat(64), latestNumber: 14n }),
+      makeReader({ txHash, finalizedNumber: 10n, finalizedHash: "0x" + "a".repeat(64), latestNumber: 11n }),
+    ]);
+    await expect(lagging.verify(scope, draft, txHash)).rejects.toThrow(
+      /confirmation pending/,
     );
 
     // Disagreement on block hash across endpoints -> 409

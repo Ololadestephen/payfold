@@ -124,16 +124,30 @@ export function mainnetPayments(release, readers = nodes) {
     const [checks, proofs] = await Promise.all([
       checkAll(),
       Promise.all(
-        readers.map((reader) => verifyTransfer(reader, draft, hash, address)),
+        readers.map(async (reader) => {
+          try {
+            return await verifyTransfer(reader, draft, hash, address);
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              /could not be found|not found/i.test(error.message)
+            ) {
+              requireTeam(
+                false,
+                "Payment confirmation pending. Do not send again.",
+                409,
+              );
+            }
+            throw error;
+          }
+        }),
       ),
     ]);
-    checks.forEach(({ finalized }, i) => {
+    checks.forEach(({ latest }, i) => {
       const proof = proofs[i];
       requireTeam(
-        proof.blockNumber <= finalized.number &&
-          (proof.blockNumber !== finalized.number ||
-            proof.hash === finalized.hash),
-        "Payment is awaiting finality. Check Activity and verify the original transaction later.",
+        proof.blockNumber <= latest,
+        "Payment confirmation pending. Do not send again.",
         409,
       );
     });

@@ -92,7 +92,11 @@ export function TransactionNotices({ children }: { children: ReactNode }) {
                 >
                   View transaction
                 </a>
-                <CopyValue label="transaction hash" value={notice.hash} />
+                <CopyValue
+                  iconOnly={MAINNET}
+                  label="transaction hash"
+                  value={notice.hash}
+                />
               </div>
             )}
           </div>
