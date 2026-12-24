@@ -1,8 +1,155 @@
 import { amount, display } from "../../amounts";
-import type { Address, Hex } from "viem";
+import { toHex, type Address, type Hex } from "viem";
 import type { Account } from "../../account";
 
 type TeamAccount = Pick<Account, "address" | "team">;
+type BrowserAccount = Extract<Account, { local: false }>;
+const WALLET_TOKEN_BUFFER_MS = 60_000;
+const WALLET_DECLINED_CODE = 4001;
+
+function walletTokenKey(scope: Hex, wallet: Address) {
+  return "payfold:wallet-team:" + scope + ":" + wallet.toLowerCase();
+}
+
+function readCachedWalletToken(scope: Hex, wallet: Address): string | undefined {
+  try {
+    const raw = sessionStorage.getItem(walletTokenKey(scope, wallet));
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { token?: unknown; expires?: unknown };
+    if (
+      typeof parsed.token === "string" &&
+      parsed.token.startsWith("pfw1.") &&
+      typeof parsed.expires === "number" &&
+      parsed.expires > Date.now() + WALLET_TOKEN_BUFFER_MS
+    )
+      return parsed.token;
+    sessionStorage.removeItem(walletTokenKey(scope, wallet));
+  } catch {
+    // Ignore unreadable or restricted session storage.
+  }
+  return undefined;
+}
+
+function clearCachedWalletToken(scope: Hex, wallet: Address) {
+  try {
+    sessionStorage.removeItem(walletTokenKey(scope, wallet));
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
+
+export function hasCachedWalletSession(wallet: Address, scope: Hex) {
+  return !!readCachedWalletToken(scope, wallet);
+}
+
+async function postPublic(body: Record<string, string>) {
+  const response = await fetch("/api/team", {
+    method: "POST",
+    redirect: "error",
+    credentials: "omit",
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new TeamFailure(result.error);
+  return result;
+}
+
+function validWalletChallenge(
+  challenge: { nonce?: string; message?: string },
+  wallet: Address,
+  scope: Hex,
+): challenge is { nonce: string; message: string } {
+  if (!challenge.nonce || !challenge.message) return false;
+  const lines = challenge.message.split("\n");
+  const expected: [number, string][] = [
+    [0, "Payfold wallet session"],
+    [1, location.origin],
+    [2, "Wallet: " + wallet],
+    [3, "Sign in to prepare and track email payments."],
+    [4, "This message does not approve a token transfer or payment."],
+    [5, "Deployment: " + scope],
+    [7, "Request: " + challenge.nonce],
+  ];
+  return (
+    lines.length === 8 &&
+    expected.every(([index, text]) => lines[index] === text)
+  );
+}
+
+async function signWalletSession(account: BrowserAccount, scope: Hex) {
+  const challenge = (await postPublic({
+    action: "walletChallenge",
+    scope,
+    wallet: account.address,
+  })) as { nonce?: string; message?: string };
+  if (!validWalletChallenge(challenge, account.address, scope)) {
+    throw new TeamFailure("Wallet sign-in challenge could not be verified.");
+  }
+  let signature: unknown;
+  try {
+    signature = await account.provider.request({
+      method: "personal_sign",
+      params: [toHex(challenge.message), account.address],
+    });
+  } catch (err) {
+    const declined =
+      err && typeof err === "object" && "code" in err && err.code === WALLET_DECLINED_CODE;
+    throw new TeamFailure(
+      declined
+        ? "Signature canceled. No email payment was prepared."
+        : "Wallet signature failed. Try again or pay a wallet address directly.",
+    );
+  }
+  if (typeof signature !== "string")
+    throw new TeamFailure("Wallet signature could not be verified.");
+  const verified = (await postPublic({
+    action: "walletVerify",
+    scope,
+    wallet: account.address,
+    nonce: challenge.nonce,
+    signature,
+  })) as { token?: string; expires?: number };
+  if (
+    typeof verified.token !== "string" ||
+    !verified.token.startsWith("pfw1.") ||
+    typeof verified.expires !== "number"
+  )
+    throw new TeamFailure("Wallet session could not be verified.");
+  try {
+    sessionStorage.setItem(
+      walletTokenKey(scope, account.address),
+      JSON.stringify({ token: verified.token, expires: verified.expires }),
+    );
+  } catch {
+    // Session stays valid for this request even if storage is unavailable.
+  }
+  return verified.token;
+}
+
+export function walletTeamAccount(
+  account: BrowserAccount,
+  scope: Hex,
+): TeamAccount {
+  return {
+    address: account.address,
+    team: {
+      async identityToken() {
+        return (
+          readCachedWalletToken(scope, account.address) ??
+          signWalletSession(account, scope)
+        );
+      },
+      async signInvitation() {
+        throw new TeamFailure(
+          "Sign in with email or Google to send team invitations.",
+        );
+      },
+    },
+  };
+}
 export type Invitation = {
   id: string;
   purpose?: "direct";
@@ -116,7 +263,11 @@ async function post<A extends keyof Result>(
     }),
   });
   const result = await response.json();
-  if (!response.ok) throw new TeamFailure(result.error);
+  if (!response.ok) {
+    if (response.status === 401 && token.startsWith("pfw1."))
+      clearCachedWalletToken(scope, account.address);
+    throw new TeamFailure(result.error);
+  }
   return result;
 }
 async function signDraft(

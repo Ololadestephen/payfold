@@ -139,8 +139,20 @@ export function teamService({
     }
     return { mail, invitation: store.delivery(id, mail) };
   }
+const walletPaymentActions = new Set([
+  "list",
+  "preparePayment",
+  "confirmPayment",
+]);
   return async (user, scope, input) => {
     const { action, id, token } = input;
+    if (user.walletAuth) {
+      requireTeam(
+        walletPaymentActions.has(action),
+        "Sign in with email or Google for team workspaces and invitations.",
+        403,
+      );
+    }
     const canEmail =
       mailer.live && (mainnet || user.wallet === mailer.treasury);
     if (
@@ -180,6 +192,18 @@ export function teamService({
     const canInvite = !mailer.live || canEmail || selfService;
     switch (action) {
       case "list":
+        if (user.walletAuth) {
+          return {
+            sent: [],
+            received: [],
+            live: canEmail,
+            testSender: canEmail && mailer.testSender === true,
+            canInvite: false,
+            ...(pay.enabled(user)
+              ? { payments: store.payments.list(scope, user) }
+              : {}),
+          };
+        }
         return {
           ...store.list(scope, user),
           live: canEmail,

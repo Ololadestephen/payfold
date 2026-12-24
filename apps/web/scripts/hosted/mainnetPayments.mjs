@@ -1,5 +1,6 @@
 import {
   createPublicClient,
+  erc20Abi,
   http,
   isAddress,
   isHash,
@@ -104,5 +105,27 @@ export function mainnetPayments(release, readers = nodes) {
     );
     return proofs[0];
   }
-  return { head, verify };
+  async function hasCompute(wallet, minShares) {
+    requireTeam(isAddress(wallet) && wallet !== zeroAddress);
+    const balances = await Promise.all(
+      readers.map((reader) =>
+        reader
+          .readContract({
+            address: compute,
+            abi: erc20Abi,
+            functionName: "balanceOf",
+            args: [wallet],
+          })
+          .catch(() => null),
+      ),
+    );
+    const known = balances.filter((v) => typeof v === "bigint");
+    requireTeam(
+      known.length > 0,
+      "Couldn’t check your Compute balance on Elysium. Try again.",
+      503,
+    );
+    return known.some((value) => value >= minShares);
+  }
+  return { head, verify, hasCompute };
 }

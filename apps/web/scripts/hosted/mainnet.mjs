@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { teamStore } from "../teams/store.mjs";
 import { privyVerifier, requireTeam } from "../teams/identity.mjs";
+import { walletAuthenticator } from "../teams/walletAuth.mjs";
 import { privyRecipient } from "../teams/recipient.mjs";
 import { teamMailer } from "../teams/mail.mjs";
 import { hostedServer } from "./server.mjs";
@@ -32,10 +33,12 @@ const payroll = {
 };
 const mailer = teamMailer(process.env, fetch, true);
 requireTeam(mailer.live, "Configure the verified sender.");
+const dataKey = Buffer.from(key, "hex");
 const store = teamStore(
   resolve("/data", "mainnet-" + appId + ".sqlite"),
-  Buffer.from(key, "hex"),
+  dataKey,
 );
+const walletAuth = walletAuthenticator({ origin, key: dataKey });
 const server = hostedServer({
   origin,
   appId,
@@ -43,7 +46,7 @@ const server = hostedServer({
   mailer,
   verify: privyVerifier(appId),
   root: resolve("site"),
-  production: { scope, payroll },
+  production: { scope, payroll, walletAuth },
 });
 server.requestTimeout = 20000;
 server.listen(8080, process.env.FLY_APP_NAME ? "0.0.0.0" : "127.0.0.1");

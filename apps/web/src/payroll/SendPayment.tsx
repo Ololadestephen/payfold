@@ -14,8 +14,10 @@ import { useTransactionNotice } from "../TransactionNotice";
 import { explain } from "../network/errors";
 import { MAINNET, SANDBOX, type Config } from "../network/local";
 import {
+  hasCachedWalletSession,
   teamApi,
   TeamFailure,
+  walletTeamAccount,
   type Directory,
   type EmailPayment,
 } from "../team/directory/api";
@@ -114,6 +116,13 @@ export function SendPayment({ config, account, connect }: Props) {
     }));
 
   const available = !SANDBOX && !!(config.fixedTerm || config.lendingOracle);
+  const walletOnlyEmail = !!account && !account.local && !account.team;
+  const canPayByEmail = !!account && (!!account.team || walletOnlyEmail);
+  const emailSender = account?.team
+    ? account
+    : walletOnlyEmail
+      ? walletTeamAccount(account, config.deploymentBlockHash)
+      : undefined;
   const destination = classifyDestination(recipientInput);
   const isEmail = destination.kind === "email";
 
@@ -161,13 +170,17 @@ export function SendPayment({ config, account, connect }: Props) {
   }, [account, available, config]);
 
   useEffect(() => {
-    if (!account?.team || !available) {
+    const canAutoLoad =
+      !!account?.team ||
+      (walletOnlyEmail &&
+        hasCachedWalletSession(account.address, config.deploymentBlockHash));
+    if (!emailSender || !canAutoLoad || !available) {
       setEmailState({ directoryError: "", notice: "" });
       return;
     }
     let active = true;
     setEmailState((e) => ({ ...e, directoryError: "" }));
-    teamApi(account, config.deploymentBlockHash)
+    teamApi(emailSender, config.deploymentBlockHash)
       .request("list")
       .then(
         (list) => {
@@ -189,7 +202,7 @@ export function SendPayment({ config, account, connect }: Props) {
     return () => {
       active = false;
     };
-  }, [account, available, config.deploymentBlockHash]);
+  }, [account, walletOnlyEmail, available, config.deploymentBlockHash]);
 
   function saveEmailRow(row: EmailPayment) {
     setEmailState((current) =>
@@ -274,13 +287,13 @@ export function SendPayment({ config, account, connect }: Props) {
   }
 
   async function confirmEmail(id: string, hash: string, nativeGift?: string) {
-    if (!account?.team) return;
+    if (!emailSender) return;
     setEmailDraft(undefined);
     setStatus({ busy: true, error: "" });
     const persistedGift =
       nativeGift ?? readReviewedEmailGift(config.deploymentBlockHash, id);
     try {
-      const row = await teamApi(account, config.deploymentBlockHash).request(
+      const row = await teamApi(emailSender, config.deploymentBlockHash).request(
         "confirmPayment",
         {
           id,
@@ -364,14 +377,14 @@ export function SendPayment({ config, account, connect }: Props) {
       return;
     }
 
-    // Email destination: requires a verified Privy sender with email pregeneration enabled.
-    if (!account.team) {
+    // Email destination: supports both Privy accounts and signed Browser wallet sessions.
+    if (!emailSender) {
       setError(
-        "Sending to an email requires signing in with a verified Privy email or Google account. Sign in with Email or Google, or enter the recipient’s wallet address directly.",
+        "Sending to an email requires signing in with a browser wallet, email, or Google.",
       );
       return;
     }
-    if (!directory?.payments) {
+    if (account.team && !directory?.payments) {
       setError(
         directoryError ||
           "Email sending requires an authorized Privy sender on this network. You can still send directly to a wallet address.",
@@ -380,10 +393,25 @@ export function SendPayment({ config, account, connect }: Props) {
     }
     const email = destination.email;
     void run(async () => {
-      const row = await teamApi(account, config.deploymentBlockHash).request(
-        "preparePayment",
-        { email, shares: resolved.text },
-      );
+      const api = teamApi(emailSender, config.deploymentBlockHash);
+      let activeDirectory = directory;
+      if (!activeDirectory) {
+        activeDirectory = await api.request("list");
+        setEmailState((e) => ({
+          ...e,
+          directory: activeDirectory,
+          directoryError: "",
+        }));
+      }
+      if (!activeDirectory.payments) {
+        throw new TeamFailure(
+          "Email sending is unavailable on this network. You can still send directly to a wallet address.",
+        );
+      }
+      const row = await api.request("preparePayment", {
+        email,
+        shares: resolved.text,
+      });
       if (
         row.payer !== account.address ||
         row.email !== email ||
@@ -509,18 +537,29 @@ export function SendPayment({ config, account, connect }: Props) {
                 </label>
 
                 {isEmail && !account && (
-                  <p className="hint">Use email or Google to pay by email.</p>
+                  <p className="hint">
+                    Sign in with a browser wallet, email, or Google to pay by
+                    email.
+                  </p>
                 )}
-                {isEmail && account && !account.team && (
+                {isEmail && account && !canPayByEmail && (
                   <div className="notice">
                     <p>
-                      To pay by email, sign in with email or Google. To keep
-                      using this wallet, enter the recipient’s wallet address.
+                      To pay by email, sign in with a browser wallet, email, or
+                      Google. To keep using this wallet, enter the recipient’s
+                      wallet address.
                     </p>
                     <button type="button" className="outline" onClick={connect}>
                       Switch sign-in
                     </button>
                   </div>
+                )}
+
+                {isEmail && walletOnlyEmail && !directory?.payments && (
+                  <p className="hint">
+                    {directoryError ||
+                      "Privy finds or creates a wallet for this email. You’ll sign one quick message with your wallet to prepare and track email payments."}
+                  </p>
                 )}
 
                 {isEmail && account?.team && !directory?.payments && (
@@ -530,7 +569,7 @@ export function SendPayment({ config, account, connect }: Props) {
                   </p>
                 )}
 
-                {isEmail && account?.team && directory?.payments && (
+                {isEmail && canPayByEmail && directory?.payments && (
                   <p className="hint">
                     {MAINNET
                       ? "Privy finds or creates a wallet for this email. Check the address before you send."
@@ -661,6 +700,31 @@ export function SendPayment({ config, account, connect }: Props) {
               window.dispatchEvent(new Event("payfold:transfer"))
             }
           />
+
+          {walletOnlyEmail && !directory && emailSender && (
+            <p className="hint">
+              <button
+                type="button"
+                className="textLink"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const list = await teamApi(
+                      emailSender,
+                      config.deploymentBlockHash,
+                    ).request("list");
+                    setEmailState((e) => ({
+                      ...e,
+                      directory: list,
+                      directoryError: "",
+                    }));
+                  })
+                }
+              >
+                Check previous email payments
+              </button>
+            </p>
+          )}
 
           {directory?.payments && directory.payments.length > 0 && (
             <section className="sendHistory">

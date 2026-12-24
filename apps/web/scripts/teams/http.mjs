@@ -17,7 +17,14 @@ async function body(req) {
     throw new TeamError("Invalid request.");
   }
 }
-export function teamServer({ origin, verify, service, deployment, serve }) {
+export function teamServer({
+  origin,
+  verify,
+  walletAuth,
+  service,
+  deployment,
+  serve,
+}) {
   return createServer({ maxHeaderSize: 32768 }, async (req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
@@ -35,14 +42,42 @@ export function teamServer({ origin, verify, service, deployment, serve }) {
         input && typeof input === "object" && !Array.isArray(input),
         "Invalid request.",
       );
+      const scope = await deployment();
+      if (
+        walletAuth &&
+        (input.action === "walletChallenge" || input.action === "walletVerify")
+      ) {
+        requireTeam(
+          input.scope === scope,
+          "This session changed. Reload Payfold before continuing.",
+          409,
+        );
+        res.end(
+          JSON.stringify(
+            input.action === "walletChallenge"
+              ? walletAuth.challenge(scope, input.wallet)
+              : await walletAuth.verifySignature(scope, input),
+          ),
+        );
+        return;
+      }
       const auth = req.headers.authorization;
       requireTeam(
         auth?.startsWith("Bearer "),
         "Sign in with Privy to continue.",
         401,
       );
-      const user = await verify(auth.slice(7), input.wallet);
-      const scope = await deployment();
+      const token = auth.slice(7);
+      const user = walletAuth?.isWalletToken(token)
+        ? (() => {
+            requireTeam(
+              input.scope === scope,
+              "This session changed. Reload Payfold before continuing.",
+              409,
+            );
+            return walletAuth.verifyToken(token, input.wallet, scope);
+          })()
+        : await verify(token, input.wallet);
       requireTeam(
         input.scope === scope,
         "This session changed. Reload Payfold before continuing.",

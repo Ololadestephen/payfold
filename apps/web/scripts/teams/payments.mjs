@@ -178,6 +178,7 @@ export function payrollService({
   const enabled = (user) =>
     !!recipient && (mainnet || user.wallet === treasury);
   const resolving = new Set();
+  const walletPrepares = [];
   async function prepare(scope, user, { email, shares, nativeGift }) {
     requireTeam(
       enabled(user),
@@ -189,6 +190,26 @@ export function payrollService({
       "Choose another recipient or wait for the current request.",
     );
     const gift = normalizeGift(nativeGift);
+    if (user.walletAuth) {
+      const now = Date.now();
+      while (walletPrepares.length && walletPrepares[0] <= now - 3600000)
+        walletPrepares.shift();
+      requireTeam(
+        walletPrepares.length < 20,
+        "Too many browser-wallet email requests right now. Try again shortly.",
+        429,
+      );
+      if (fork.hasCompute) {
+        const funded = await fork.hasCompute(user.wallet, amount(shares));
+        requireTeam(
+          funded,
+          "You need at least " +
+            shares +
+            " Compute in this wallet before preparing an email payment.",
+          400,
+        );
+      }
+    }
     resolving.add(email);
     try {
       payments.limit(user);
@@ -198,6 +219,7 @@ export function payrollService({
         member.id !== user.id && member.wallet !== user.wallet,
         "Choose another recipient.",
       );
+      if (user.walletAuth) walletPrepares.push(Date.now());
       return payments.prepare(
         scope,
         user,

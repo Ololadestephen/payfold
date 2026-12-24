@@ -186,7 +186,7 @@ it("explains Privy requirement for email sends on a regular wallet while keeping
     target: { value: "friend@example.com" },
   });
   expect(
-    screen.getByText(/To pay by email, sign in with email or Google/),
+    screen.getByText(/To pay by email, sign in with a browser wallet, email, or Google/),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Switch sign-in" }));
   expect(connect).toHaveBeenCalledOnce();
@@ -420,4 +420,91 @@ it("offers Buy Compute directly in Send and connects or opens the purchase form"
   expect(await screen.findByText("Buy Compute")).toBeTruthy();
   expect(await screen.findByLabelText("Transaction hash")).toBeTruthy();
   localStorage.clear();
+});
+
+it("lets a connected browser wallet prepare and send an email payment without prompting on mount", async () => {
+  const browserAccount = {
+    address: config.payer,
+    name: "Browser wallet",
+    local: false as const,
+    provider: {
+      request: vi.fn(),
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    },
+  };
+  const prepared = {
+    id: "pay-browser-1",
+    email: "friend@example.com",
+    shares: "0.05",
+    payer: config.payer,
+    recipient: config.recipient,
+    hash: null,
+    mail: null,
+    created: 1_700_000_000_000,
+  };
+  const request = vi.fn(async (action: string) => {
+    if (action === "list")
+      return {
+        sent: [],
+        received: [],
+        payments: [],
+        live: true,
+        canInvite: false,
+      };
+    if (action === "preparePayment") return prepared;
+    if (action === "confirmPayment")
+      return { ...prepared, hash: txHash, mail: "Submitted" };
+    throw Error("unexpected action " + action);
+  });
+  vi.mocked(teamApi).mockReturnValue({
+    request: request as ReturnType<typeof teamApi>["request"],
+    invite: vi.fn(),
+  });
+
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: browserAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={browserAccount}
+          connect={vi.fn()}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+
+  expect(request).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText("Email or wallet address"), {
+    target: { value: "friend@example.com" },
+  });
+  expect(
+    screen.getByText(/sign one quick message with your wallet/),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Amount (Compute)"), {
+    target: { value: "0.05" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
+
+  expect(await screen.findByText("Review email payment")).toBeTruthy();
+  expect(request).toHaveBeenCalledWith("list");
+  expect(request).toHaveBeenCalledWith("preparePayment", {
+    email: "friend@example.com",
+    shares: "0.05",
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Review Compute transfer" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Confirm transfer" }),
+  );
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith("confirmPayment", {
+      id: "pay-browser-1",
+      hash: txHash,
+    }),
+  );
 });

@@ -142,6 +142,7 @@ export function hostedServer({
   return teamServer({
     origin,
     verify,
+    walletAuth: production?.walletAuth,
     serve,
     deployment: () => scope,
     service(user, session, input) {

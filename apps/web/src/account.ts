@@ -153,6 +153,11 @@ export function saveBrowserSession(config: Config, address: Address) {
 export function clearBrowserSession(config: Config) {
   try {
     sessionStorage.removeItem(browserSessionKey(config));
+    const prefix = "payfold:wallet-team:" + config.deploymentBlockHash + ":";
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith(prefix)) sessionStorage.removeItem(key);
+    }
   } catch {
     // Ignore storage restrictions.
   }
