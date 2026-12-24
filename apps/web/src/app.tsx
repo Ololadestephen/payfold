@@ -7,7 +7,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { clearBrowserSession, type Account } from "./account";
+import {
+  clearBrowserSession,
+  clearPrivySession,
+  saveBrowserSession,
+  savePrivySession,
+  type Account,
+} from "./account";
+import { Access, appId, returningFromGoogle, type Intent } from "./auth/access";
+import { privyWalletName } from "./auth/embedded";
 import type { Config } from "./network/local";
 import { MarketPrice } from "./MarketPrice";
 import { Site } from "./site/Site";
@@ -26,16 +34,40 @@ function subscribeToRoute(change: () => void) {
   return () => window.removeEventListener("hashchange", navigate);
 }
 
+function persistSessionAccount(config: Config | undefined, next?: Account) {
+  if (!config) return;
+  if (next && !next.local && next.name === "Browser wallet") {
+    saveBrowserSession(config, next.address);
+    clearPrivySession(config);
+  } else if (next && next.name === privyWalletName) {
+    savePrivySession(config, next.address);
+    clearBrowserSession(config);
+  } else {
+    clearBrowserSession(config);
+    clearPrivySession(config);
+  }
+}
+
 function useWalletSession() {
-  const [account, setAccount] = useState<Account>();
+  const [account, setAccountState] = useState<Account>();
   const [config, setConfig] = useState<Config>();
+  const [privyIntent, setPrivyIntent] = useState<Intent | undefined>(() =>
+    returningFromGoogle() ? "return" : undefined,
+  );
   const [walletResetNotice, setWalletResetNotice] = useState("");
   const clearWalletResetNotice = useCallback(
     () => setWalletResetNotice(""),
     [],
   );
+  const setAccount = useCallback(
+    (next?: Account) => {
+      persistSessionAccount(config, next);
+      setAccountState(next);
+    },
+    [config],
+  );
   useEffect(() => {
-    if (!account || account.local) return;
+    if (!account || account.local || account.name === privyWalletName) return;
     const provider = account.provider;
     if (
       typeof provider.on !== "function" ||
@@ -44,7 +76,7 @@ function useWalletSession() {
       return;
     const reset = () => {
       if (config) clearBrowserSession(config);
-      setAccount(undefined);
+      setAccountState(undefined);
       setWalletResetNotice("Wallet changed. Reconnect to review again.");
     };
     provider.on("accountsChanged", reset);
@@ -61,6 +93,8 @@ function useWalletSession() {
     setAccount,
     config,
     setConfig,
+    privyIntent,
+    setPrivyIntent,
     walletResetNotice,
     clearWalletResetNotice,
   };
@@ -80,15 +114,33 @@ function isAppRoute(hash: string) {
 function RoutedPage() {
   const hash = useSyncExternalStore(subscribeToRoute, () => location.hash);
   const session = useWalletSession();
+  const privyConnected =
+    session.account?.name === privyWalletName ? session.account : undefined;
+  // Keep PrivyProvider mounted while signed in so leaving to the landing page never drops the session.
+  const privyAccess =
+    appId &&
+    session.config &&
+    (session.privyIntent || privyConnected) ? (
+      <Access
+        config={session.config}
+        intent={session.privyIntent}
+        connected={privyConnected}
+        close={() => session.setPrivyIntent(undefined)}
+        finish={(next) => {
+          session.setPrivyIntent(undefined);
+          session.setAccount(next);
+        }}
+      />
+    ) : null;
+  let page;
   if (location.pathname === "/" && hash.startsWith("#/transaction/")) {
-    return (
+    page = (
       <Suspense fallback={<p role="status">Opening transaction…</p>}>
         <ReceiptPage key={hash} hash={hash.slice("#/transaction/".length)} />
       </Suspense>
     );
-  }
-  if (location.pathname === "/" && isAppRoute(hash))
-    return (
+  } else if (location.pathname === "/" && isAppRoute(hash)) {
+    page = (
       <MarketPrice>
         <Suspense
           fallback={
@@ -97,15 +149,23 @@ function RoutedPage() {
             </div>
           }
         >
-          <LocalApp hash={hash} {...session} />
+          <LocalApp hash={hash} {...session} hostedAccess />
         </Suspense>
       </MarketPrice>
     );
-  const site = <Site key={hash} hash={hash} />;
-  const priced =
-    location.pathname === "/" &&
-    (!hash || hash === "#/" || hash.startsWith("#/invite/"));
-  return priced ? <MarketPrice>{site}</MarketPrice> : site;
+  } else {
+    const site = <Site key={hash} hash={hash} />;
+    const priced =
+      location.pathname === "/" &&
+      (!hash || hash === "#/" || hash.startsWith("#/invite/"));
+    page = priced ? <MarketPrice>{site}</MarketPrice> : site;
+  }
+  return (
+    <>
+      {privyAccess}
+      {page}
+    </>
+  );
 }
 
 export function App() {

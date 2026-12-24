@@ -10,8 +10,9 @@ import {
   type PrivyClientConfig,
   type User,
 } from "@privy-io/react-auth";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { defineChain, isAddressEqual, type EIP1193Provider } from "viem";
+import { clearPrivySession, readPrivySession } from "../account";
 import {
   MAINNET,
   LOCAL_CHAIN_ID,
@@ -81,6 +82,7 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState(false);
   const started = useRef(false);
+  const restored = useRef(false);
   const { login } = useLogin({
     onError: (code) => {
       if (code === "exited_auth_flow") close();
@@ -174,8 +176,8 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
       setBusy(false);
     }
   }
-  async function useWallet() {
-    if (!address || !wallet || !sessionId || !binding?.key) return;
+  const useWallet = useCallback(async () => {
+    if (!address || !wallet || !sessionId || !binding?.key) return false;
     setBusy(true);
     setError("");
     const current = () => active.current === sessionId;
@@ -204,7 +206,7 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
           return result.hash;
         },
       });
-      if (!current()) return;
+      if (!current()) return false;
       receivingWallet([address], localStorage.getItem(binding.key));
       localStorage.setItem(binding.key, address);
       finish({
@@ -233,13 +235,70 @@ function Session({ config, intent, connected, finish, close }: AccessProps) {
           },
         },
       });
+      return true;
     } catch {
       setError("Check your network and reconnect, or use a browser wallet.");
+      return false;
     } finally {
       setBusy(false);
     }
-  }
-  if (!intent) return null;
+  }, [
+    address,
+    binding?.key,
+    config,
+    finish,
+    sendTransaction,
+    sessionId,
+    signMessage,
+    wallet,
+  ]);
+  useEffect(() => {
+    if (intent !== "restore" || connected || restored.current || !ready) return;
+    if (!authenticated || !user) {
+      restored.current = true;
+      clearPrivySession(config);
+      close();
+      return;
+    }
+    if (!walletsReady) return;
+    const saved = readPrivySession(config);
+    if (
+      !address ||
+      !wallet ||
+      !sessionId ||
+      binding?.problem ||
+      unexpectedWallet ||
+      (saved && !isAddressEqual(saved, address))
+    ) {
+      restored.current = true;
+      clearPrivySession(config);
+      close();
+      return;
+    }
+    restored.current = true;
+    void useWallet().then((ok) => {
+      if (!ok) {
+        clearPrivySession(config);
+        close();
+      }
+    });
+  }, [
+    address,
+    authenticated,
+    binding?.problem,
+    close,
+    config,
+    connected,
+    intent,
+    ready,
+    sessionId,
+    unexpectedWallet,
+    useWallet,
+    user,
+    wallet,
+    walletsReady,
+  ]);
+  if (!intent || intent === "restore") return null;
   if (!ready) return <LoadingAccess close={close} />;
   if (!authenticated || !user) {
     if (!error && intent !== "return") return null;

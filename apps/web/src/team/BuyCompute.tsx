@@ -158,6 +158,7 @@ function PurchaseForm({
         />
       </>
     );
+  if (pending && busy) return <p role="status">Confirming purchase…</p>;
   if (pending)
     return (
       <>

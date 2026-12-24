@@ -130,8 +130,11 @@ function reportResolution(
     location.hash,
   );
   notifyInvoice(result, notify);
+  const inlineNotice =
+    result.attempt.action.kind !== "approve" &&
+    result.attempt.action.kind !== "revoke";
   if (navigate) location.hash = navigate;
-  else if (message) setFeedback({ message, link });
+  else if (message && inlineNotice) setFeedback({ message, link });
 }
 
 export function useTransactions(config: Config, account?: Address) {

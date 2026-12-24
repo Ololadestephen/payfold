@@ -8,7 +8,7 @@ import { Modal } from "../ui";
 const Hosted = lazy(() => import("./PrivyAccess"));
 export const appId = import.meta.env.VITE_PRIVY_APP_ID?.trim();
 export type LoginMethod = "email" | "google";
-export type Intent = LoginMethod | "return" | "manage";
+export type Intent = LoginMethod | "return" | "manage" | "restore";
 export type AccessProps = {
   config: Config;
   intent?: Intent;
@@ -81,7 +81,13 @@ class AccessBoundary extends Component<{
 export function Access(props: AccessProps) {
   return (
     <AccessBoundary reset={() => props.finish()}>
-      <Suspense fallback={<LoadingAccess close={props.close} />}>
+      <Suspense
+        fallback={
+          props.intent === "restore" ? null : (
+            <LoadingAccess close={props.close} />
+          )
+        }
+      >
         <Hosted {...props} />
       </Suspense>
     </AccessBoundary>

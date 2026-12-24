@@ -211,3 +211,56 @@ it("blocks duplicate wallet creation while the identity and wallet lists disagre
   expect(screen.getByRole("alert").textContent).toMatch(/synced/);
   expect(screen.queryByText("Create embedded wallet")).toBeNull();
 });
+
+it("silently restores an authenticated Privy wallet on reload without showing a modal", async () => {
+  const { savePrivySession, readPrivySession } = await import("../src/account");
+  savePrivySession(config, config.recipient);
+  const provider = {
+    on: vi.fn(),
+    removeListener: vi.fn(),
+    request: async ({ method }: { method: string }) => {
+      if (method === "eth_accounts") return [config.recipient];
+      if (method === "eth_chainId") return LOCAL_CHAIN_ID;
+      if (method === "eth_getBlockByNumber")
+        return { hash: config.deploymentBlockHash };
+      throw Error("Unexpected provider call: " + method);
+    },
+  };
+  const wallet = {
+    ...linked,
+    switchChain: vi.fn(),
+    getEthereumProvider: async () => provider,
+  };
+  sdk.useWallets.mockReturnValue({ ready: true, wallets: [wallet] });
+
+  const finish = vi.fn();
+  const close = vi.fn();
+  const { unmount } = render(
+    <PrivyAccess
+      config={config}
+      intent="restore"
+      finish={finish}
+      close={close}
+    />,
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(finish).toHaveBeenCalledTimes(1));
+  expect((finish.mock.calls[0][0] as Account).address).toBe(config.recipient);
+  expect(close).not.toHaveBeenCalled();
+  unmount();
+
+  // If Privy session is no longer authenticated, clear saved session and close silently
+  sdk.usePrivy.mockReturnValue({ ready: true, authenticated: false });
+  const closeExpired = vi.fn();
+  render(
+    <PrivyAccess
+      config={config}
+      intent="restore"
+      finish={vi.fn()}
+      close={closeExpired}
+    />,
+  );
+  await waitFor(() => expect(closeExpired).toHaveBeenCalledOnce());
+  expect(readPrivySession(config)).toBeUndefined();
+  sessionStorage.clear();
+});

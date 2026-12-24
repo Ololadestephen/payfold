@@ -183,7 +183,7 @@ export function RedemptionAction({
         />
       )}
       {busy && <p role="status">Checking redemption…</p>}
-      {attempt && (
+      {attempt && !(busy && attempt.hash) && (
         <div className="notice">
           <p>
             {attempt.hash

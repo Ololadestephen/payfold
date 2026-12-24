@@ -36,8 +36,11 @@ import { explain } from "../network/errors";
 import { useTransactions } from "../settlement/session";
 import {
   clearBrowserSession,
+  clearPrivySession,
+  readPrivySession,
   reconnectBrowser,
   saveBrowserSession,
+  savePrivySession,
   type Account,
 } from "../account";
 import { WalletPicker } from "./wallet";
@@ -50,6 +53,9 @@ function Workspace({
   hash,
   account,
   setAccount: updateAccount,
+  privyIntent,
+  setPrivyIntent,
+  hostedAccess,
   walletResetNotice,
   clearWalletResetNotice,
 }: {
@@ -57,18 +63,30 @@ function Workspace({
   hash: string;
   account?: Account;
   setAccount: (account?: Account) => void;
+  privyIntent?: Intent;
+  setPrivyIntent?: (intent?: Intent) => void;
+  hostedAccess: boolean;
   walletResetNotice: string;
   clearWalletResetNotice: () => void;
 }) {
   const [picker, setPicker] = useState(false);
-  const [intent, setIntent] = useState<Intent | undefined>(() =>
+  const [localIntent, setLocalIntent] = useState<Intent | undefined>(() =>
     returningFromGoogle() ? "return" : undefined,
   );
+  const intent = setPrivyIntent ? privyIntent : localIntent;
+  const setIntent = setPrivyIntent ?? setLocalIntent;
   const setAccount = useCallback(
     (next?: Account) => {
-      if (next && !next.local && next.name === "Browser wallet")
+      if (next && !next.local && next.name === "Browser wallet") {
         saveBrowserSession(config, next.address);
-      else clearBrowserSession(config);
+        clearPrivySession(config);
+      } else if (next && next.name === privyWalletName) {
+        savePrivySession(config, next.address);
+        clearBrowserSession(config);
+      } else {
+        clearBrowserSession(config);
+        clearPrivySession(config);
+      }
       updateAccount(next);
     },
     [config, updateAccount],
@@ -109,12 +127,17 @@ function Workspace({
     reconnected.current = true;
     let active = true;
     void reconnectBrowser(config).then((restored) => {
-      if (active && restored) updateAccount(restored);
+      if (!active) return;
+      if (restored) {
+        updateAccount(restored);
+      } else if (appId && !intent && readPrivySession(config)) {
+        setIntent("restore");
+      }
     });
     return () => {
       active = false;
     };
-  }, [account, config, updateAccount]);
+  }, [account, config, intent, setIntent, updateAccount]);
   const connect = () => (connected ? setIntent("manage") : setPicker(true));
   const { blocked, attempt, warning, message } = session;
   const shared = { config, account, session, connect };
@@ -184,7 +207,7 @@ function Workspace({
                 : "Local Elysium fork, test funds only"}
           </a>
         )}
-        {appId && (intent || connected) && (
+        {!hostedAccess && appId && (intent || connected) && (
           <Access
             config={config}
             intent={intent}
@@ -217,21 +240,22 @@ function Workspace({
             }}
           />
         )}
-        {(blocked || message || session.recoveredInvoice) && (
+        {((blocked && !session.busy) ||
+          warning ||
+          message ||
+          session.recoveredInvoice) && (
           <div className="notice row" role="status">
             <div>
               {warning ||
-                (blocked
-                  ? session.busy
-                    ? "Checking transaction…"
-                    : attempt?.hash
-                      ? "Transaction pending"
-                      : "Checking broadcast. Do not retry."
+                (blocked && !session.busy
+                  ? attempt?.hash
+                    ? "Transaction pending"
+                    : "Checking broadcast. Do not retry."
                   : message)}
               {session.recoveredInvoice && (
                 <a href={session.recoveredInvoice}>Open recovered invoice</a>
               )}
-              {attempt?.hash && (
+              {!session.busy && attempt?.hash && (
                 <TxHash
                   full
                   hash={attempt.hash}
@@ -337,6 +361,9 @@ export default function LocalApp({
   setAccount,
   config: cachedConfig,
   setConfig: cacheConfig,
+  privyIntent,
+  setPrivyIntent,
+  hostedAccess = false,
   walletResetNotice = "",
   clearWalletResetNotice = () => {},
 }: {
@@ -345,6 +372,9 @@ export default function LocalApp({
   setAccount?: (account?: Account) => void;
   config?: Config;
   setConfig?: (config: Config) => void;
+  privyIntent?: Intent;
+  setPrivyIntent?: (intent?: Intent) => void;
+  hostedAccess?: boolean;
   walletResetNotice?: string;
   clearWalletResetNotice?: () => void;
 }) {
@@ -390,6 +420,9 @@ export default function LocalApp({
       hash={hash}
       account={activeAccount}
       setAccount={updateAccount}
+      privyIntent={privyIntent}
+      setPrivyIntent={setPrivyIntent}
+      hostedAccess={hostedAccess}
       walletResetNotice={walletResetNotice}
       clearWalletResetNotice={clearWalletResetNotice}
     />

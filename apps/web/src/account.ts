@@ -142,6 +142,35 @@ function browserSessionKey(config: Config) {
   return "payfold:browser-wallet:" + config.deploymentBlockHash;
 }
 
+function privySessionKey(config: Config) {
+  return "payfold:privy-session:" + config.deploymentBlockHash;
+}
+
+export function savePrivySession(config: Config, address: Address) {
+  try {
+    sessionStorage.setItem(privySessionKey(config), address);
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+export function readPrivySession(config: Config): Address | undefined {
+  try {
+    const saved = sessionStorage.getItem(privySessionKey(config));
+    return saved && isAddress(saved) ? getAddress(saved) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function clearPrivySession(config: Config) {
+  try {
+    sessionStorage.removeItem(privySessionKey(config));
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
+
 export function saveBrowserSession(config: Config, address: Address) {
   try {
     sessionStorage.setItem(browserSessionKey(config), address);

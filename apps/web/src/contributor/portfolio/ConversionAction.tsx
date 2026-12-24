@@ -393,7 +393,7 @@ export function ConversionAction({
           sign={sign}
         />
       )}
-      {entry && (
+      {entry && !(busy && entry.hash) && (
         <div className="notice">
           <p>
             {queued
@@ -454,27 +454,28 @@ export function ConversionAction({
           disposable account.
         </p>
       )}
-      {receipt && (
-        <div
-          className={receipt.status === "reverted" ? "proof reverted" : "proof"}
-          aria-live="polite"
-        >
-          <strong>
-            {receipt.status === "reverted"
-              ? "Transaction reverted"
-              : receipt.delivered === undefined
-                ? "Allowance transaction verified"
+      {receipt &&
+        (receipt.status === "reverted" || receipt.delivered !== undefined) && (
+          <div
+            className={
+              receipt.status === "reverted" ? "proof reverted" : "proof"
+            }
+            aria-live="polite"
+          >
+            <strong>
+              {receipt.status === "reverted"
+                ? "Transaction reverted"
                 : "Conversion verified for " +
-                  display(receipt.delivered, 6) +
+                  display(receipt.delivered!, 6) +
                   " USDC"}
-          </strong>
-          <TxHash
-            full
-            hash={receipt.hash}
-            label="verified conversion transaction hash"
-          />
-        </div>
-      )}
+            </strong>
+            <TxHash
+              full
+              hash={receipt.hash}
+              label="verified conversion transaction hash"
+            />
+          </div>
+        )}
       {signer && (config.fixedTerm || config.lendingOracle) && (
         <details className="overviewPanel">
           <summary>Send USDC</summary>
