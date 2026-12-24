@@ -30,19 +30,27 @@ function throttled(error: unknown) {
 
 // Share one budget per endpoint across app screens. No response caching: a
 // second block check must observe a reorg, even within a single render.
+const fastBatchRpc = "https://rpc.montramarkets.xyz";
+function policyFor(url: string) {
+  return url === fastBatchRpc
+    ? { batchSize: 20, paceMs: 120 }
+    : { batchSize: 4, paceMs: 750 };
+}
+
 const queues = new Map<string, Promise<void>>();
-function reserve(url: string) {
+function reserve(url: string, paceMs: number) {
   const turn = queues.get(url) ?? Promise.resolve();
   queues.set(
     url,
-    turn.then(() => wait(750)),
+    turn.then(() => wait(paceMs)),
   );
   return turn;
 }
 
 export function readTransport(url: string, batch = true) {
+  const { batchSize, paceMs } = policyFor(url);
   const transport = http(url, {
-    batch: batch && { batchSize: 4, wait: 12 },
+    batch: batch && { batchSize, wait: 12 },
     retryCount: 0,
     timeout: 30000,
     fetchOptions: {
@@ -51,7 +59,7 @@ export function readTransport(url: string, batch = true) {
       referrerPolicy: "no-referrer",
     },
     async fetchFn(input, init) {
-      await reserve(url);
+      await reserve(url, paceMs);
       return fetch(input, init);
     },
   });

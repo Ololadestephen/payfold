@@ -171,7 +171,7 @@ it("requires a matching browser signer and a fresh conversion review after chang
   expect(
     (screen.getByLabelText("Compute to convert") as HTMLInputElement).value,
   ).toBe("");
-  fireEvent.click(screen.getByText("Use all Compute"));
+  fireEvent.click(await screen.findByText("Use all Compute"));
   fireEvent.click(screen.getByRole("button", review));
   await screen.findByRole("dialog", { name: "Approve Compute for Permit2" });
   rerender(view());

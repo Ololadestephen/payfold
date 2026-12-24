@@ -91,8 +91,10 @@ export async function verifyFork(
   );
   if (MAINNET) {
     requireCheck(!oracle && config.fixedTerm, "Select the fixed-term market.");
-    await checkLocalChain(config, blockNumber);
-    await checkLocalDeployment(config, blockNumber);
+    await Promise.all([
+      checkLocalChain(config, blockNumber),
+      checkLocalDeployment(config, blockNumber),
+    ]);
     return;
   }
   const [origin, version] = await Promise.all([

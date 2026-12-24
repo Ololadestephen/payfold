@@ -102,19 +102,15 @@
   color: var(--muted);
   font-size: var(--small);
 }
-.portfolio .balanceDetails > p,
-.portfolio .balanceDetails > .priceSource {
+.portfolio .balanceDetails > p {
   margin-top: var(--s2);
 }
 .portfolio .balanceDetails > .connection {
   margin-top: var(--s2);
   color: var(--text);
 }
-.portfolio .balanceDetails h3 {
-  margin-top: var(--s4);
-  color: var(--text);
-}
 .portfolio .balanceDetails .portfolioAssets {
+  margin-top: 0;
   color: var(--text);
 }
 .portfolio .overviewPanel > .outline {

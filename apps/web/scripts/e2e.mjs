@@ -381,7 +381,7 @@ async function checkRecipientPortfolio(page, after) {
     functionName: "previewRedeem",
     args: [after[1]],
   });
-  await holdings.getByText("Balance details").click();
+  await holdings.getByText("Underlying assets").click();
   const assets = holdings.locator(".portfolioAssets").getByRole("listitem");
   for (const [index, decimals] of [18, 8, 8, 8].entries()) {
     const values = assets.nth(index).getByRole("definition");

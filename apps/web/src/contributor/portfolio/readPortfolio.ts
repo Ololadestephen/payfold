@@ -14,7 +14,6 @@ export async function readPortfolio(holder: Address, verifiedConfig?: Config) {
   const config = verifiedConfig ?? (await loadConfig());
   const block = await client.getBlock();
   const blockNumber = block.number;
-  await checkChain(config, blockNumber);
 
   function balance(address: Address) {
     return client.readContract({
@@ -26,7 +25,8 @@ export async function readPortfolio(holder: Address, verifiedConfig?: Config) {
     });
   }
 
-  const [shares, holdings, nativeBalance, usdcBalance] = await Promise.all([
+  const [, shares, holdings, nativeBalance, usdcBalance] = await Promise.all([
+    checkChain(config, blockNumber),
     balance(compute),
     Promise.all(assets.map(({ address }) => balance(address))),
     typeof client.getBalance === "function"

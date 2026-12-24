@@ -9,10 +9,10 @@ import {
 } from "viem";
 import { display } from "../../amounts";
 import { HypeGasPrompt } from "../../HypeGasPrompt";
-import { AssetValue, PriceSource, UsdEstimate } from "../../MarketPrice";
+import { AssetValue, UsdEstimate } from "../../MarketPrice";
 import { evaluateGas } from "../../network/gas";
 import { assets } from "../../network/montra";
-import { MAINNET, SANDBOX } from "../../network/local";
+import { SANDBOX } from "../../network/local";
 import { readPortfolio, type PortfolioSnapshot } from "./readPortfolio";
 import { ConversionPreview } from "./ConversionPreview";
 import { ConversionAction } from "./ConversionAction";
@@ -58,9 +58,11 @@ function showConversion() {
 function Holdings({
   data,
   ownConfig,
+  onConvert,
 }: {
   data: PortfolioSnapshot;
   ownConfig?: Config;
+  onConvert: () => void;
 }) {
   const estimateAvailable = !!data.estimates;
   return (
@@ -97,7 +99,7 @@ function Holdings({
           {!SANDBOX &&
             data.block > conversionPin &&
             BigInt(ownConfig.deploymentBlock) > conversionPin && (
-              <button className="outline" onClick={showConversion}>
+              <button className="outline" onClick={onConvert}>
                 <ArrowLeftRight size={17} aria-hidden />
                 Convert
               </button>
@@ -105,29 +107,17 @@ function Holdings({
         </div>
       )}
       <details className="overviewPanel balanceDetails">
-        <summary>Balance details</summary>
-        <p>Exact balance · {display(data.shares)} Compute</p>
-        {data.nativeBalance !== undefined && (
-          <p>Gas balance · {display(data.nativeBalance)} HYPE</p>
-        )}
-        <PriceSource />
-        <p className="hint">
-          {MAINNET
-            ? "Balances on Elysium at block "
-            : "Local balances at block "}
-          {data.block.toLocaleString("en-US")}.
-        </p>
-        <h3>Underlying assets</h3>
+        <summary>Underlying assets</summary>
         <ul className="portfolioAssets">
           {assets.map(({ symbol, decimals }, index) => (
             <li key={symbol}>
-              <h4>
+              <h3>
                 <Coin i={index} />
                 <span>
                   {symbol}
                   <small>{assets[index].name}</small>
                 </span>
-              </h4>
+              </h3>
               <dl>
                 <div>
                   <dt>Held in wallet</dt>
@@ -179,6 +169,7 @@ export function Portfolio({
 }) {
   const { account } = usePortfolioWallet();
   const [refreshCount, setRefreshCount] = useState(0);
+  const [convertOpen, setConvertOpen] = useState(false);
   const [query, setQuery] = useState(() => {
     const holder = checkedAddress(initialAddress);
     return holder ? { holder } : undefined;
@@ -292,12 +283,18 @@ export function Portfolio({
                 ? config
                 : undefined
             }
+            onConvert={() => {
+              setConvertOpen(true);
+              showConversion();
+            }}
           />
           {!SANDBOX && (
             <ConversionAction
               key={current.data.holder}
               holder={current.data.holder}
               block={current.data.block}
+              shares={current.data.shares}
+              expanded={convertOpen}
               verifiedConfig={config}
             />
           )}

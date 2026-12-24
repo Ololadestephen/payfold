@@ -16,12 +16,11 @@ export function receiptWait(interval?: number) {
       ? { pollingInterval: interval }
       : {};
 }
-const readers = [endpoints.marketRpc, "https://rpc.montramarkets.xyz"].map(
-  (url) =>
-    createPublicClient({
-      transport: readTransport(url, url === endpoints.marketRpc),
-      cacheTime: 0,
-    }),
+const readers = [endpoints.marketRpc, endpoints.secondaryRpc].map((url) =>
+  createPublicClient({
+    transport: readTransport(url),
+    cacheTime: 0,
+  }),
 );
 export async function confirmPublicBlock(number: bigint, hash: Hex) {
   if (number <= 0n || !isHash(hash) || hash === zeroHash)

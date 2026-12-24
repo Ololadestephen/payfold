@@ -266,7 +266,7 @@ td small {
   grid-column: 1/-1;
 }
 
-.portfolioAssets h4 small,
+.portfolioAssets h3 small,
 .line small {
   display: block;
   font-weight: 400;

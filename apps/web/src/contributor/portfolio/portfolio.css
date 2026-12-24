@@ -59,7 +59,7 @@
   padding: var(--s4) 0;
   border-top: 1px solid var(--line);
 }
-.portfolioAssets h4 {
+.portfolioAssets h3 {
   display: flex;
   gap: var(--s2);
   align-items: center;

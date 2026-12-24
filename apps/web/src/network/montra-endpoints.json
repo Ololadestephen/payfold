@@ -1,5 +1,6 @@
 {
-  "marketRpc": "https://rpc.elysium.kinetiq.xyz",
+  "marketRpc": "https://rpc.montramarkets.xyz",
+  "secondaryRpc": "https://rpc.elysium.kinetiq.xyz",
   "api": "https://api.montramarkets.xyz",
   "security": "https://composites.montramarkets.xyz/docs/security"
 }

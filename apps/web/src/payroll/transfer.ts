@@ -152,8 +152,8 @@ export async function walletFunds(
       ? "Direct transfers are unavailable on this deployment."
       : "Open the local lending fork to make a payment.",
   );
-  await verifyFork(config, config.lendingOracle, head.number);
-  const [balance, recipientBalance, gasPrice] = await Promise.all([
+  const [, balance, recipientBalance, gasPrice] = await Promise.all([
+    verifyFork(config, config.lendingOracle, head.number),
     client.readContract({
       address: tokenFor[currency],
       abi: erc20Abi,
@@ -180,11 +180,11 @@ async function evaluateTransfer(
     isHash(head.hash) && head.hash !== zeroHash,
     "Invalid block. Review again.",
   );
-  await verifyFork(config, config.lendingOracle, head.number);
   const { currency, from, to, value } = order;
   const gift = order.nativeGift ?? 0n;
-  const [balance, allowance, code, gasPrice, nativeBalance, nonce] =
+  const [, balance, allowance, code, gasPrice, nativeBalance, nonce] =
     await Promise.all([
+      verifyFork(config, config.lendingOracle, head.number),
       client.readContract({
         address: tokenFor[currency],
         abi: erc20Abi,
@@ -238,7 +238,13 @@ async function evaluateTransfer(
     ...(txCall.value > 0n ? { value: txCall.value } : {}),
     blockNumber: head.number,
   };
-  const { data: simData } = await client.call(simRequest);
+  const [{ data: simData }, gasOutcome] = await Promise.all([
+    client.call(simRequest),
+    client.estimateGas(simRequest).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    ),
+  ]);
   if (step === "approve" || step === "revoke") {
     requireCheck(
       simData &&
@@ -260,7 +266,8 @@ async function evaluateTransfer(
       "The token refused this transfer.",
     );
   }
-  const gas = await client.estimateGas(simRequest);
+  if (!gasOutcome.ok) throw gasOutcome.error;
+  const gas = gasOutcome.value;
   const gasLimit = gas + gas / 5n;
   const estimatedFee =
     gasPrice !== undefined ? gasLimit * gasPrice : undefined;

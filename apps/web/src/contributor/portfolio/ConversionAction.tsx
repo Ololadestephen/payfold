@@ -109,15 +109,20 @@ function Review({
 export function ConversionAction({
   holder,
   block,
+  shares: initialShares,
+  expanded = false,
   verifiedConfig,
 }: {
   holder: Address;
   block: bigint;
+  shares?: bigint;
+  expanded?: boolean;
   verifiedConfig?: Config;
 }) {
   const notify = useTransactionNotice();
   const [config, setConfig] = useState<Config>();
   const [shares, setShares] = useState("");
+  const [open, setOpen] = useState(expanded);
   const { account, setAccount } = usePortfolioWallet();
   const signer =
     account && !account.local && isAddressEqual(account.address, holder)
@@ -131,6 +136,8 @@ export function ConversionAction({
   const [{ entry, receipt, queued, cleared }, setProgress] = useState<Progress>(
     {},
   );
+  const panelOpen = open || expanded;
+  const availableShares = state?.balance ?? initialShares ?? 0n;
 
   useEffect(() => {
     if (block <= conversionPin) return;
@@ -140,9 +147,6 @@ export function ConversionAction({
         if (!active || BigInt(loaded.deploymentBlock) <= conversionPin) return;
         setConfig(loaded);
         setProgress({ entry: pendingConversion(loaded, holder) });
-        return conversionState(loaded, holder).then((current) => {
-          if (active) setState(current);
-        });
       })
       .catch((failure) => {
         if (active) setError(explain(failure));
@@ -151,6 +155,22 @@ export function ConversionAction({
       active = false;
     };
   }, [holder, block, verifiedConfig]);
+
+  useEffect(() => {
+    if (!config || state || (!panelOpen && !entry)) return;
+    let active = true;
+    void conversionState(config, holder).then(
+      (current) => {
+        if (active) setState(current);
+      },
+      (failure) => {
+        if (active) setError(explain(failure));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [config, holder, panelOpen, entry, state]);
 
   if (!config) return null;
   const local = config;
@@ -238,8 +258,12 @@ export function ConversionAction({
       className="overviewConversion"
       aria-labelledby="local-conversion-heading"
     >
-      <details className="overviewPanel" id="convert-panel">
-        <summary id="local-conversion-heading">
+      <details
+        className="overviewPanel"
+        id="convert-panel"
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <summary id="local-conversion-heading" onClick={() => setOpen(true)}>
           {MAINNET ? "Convert to USDC" : "Convert to USDC on the local fork"}
         </summary>
         <p className="hint">
@@ -301,12 +325,12 @@ export function ConversionAction({
                     value={shares}
                     onChange={(event) => setShares(event.target.value)}
                   />
-                  {state && state.balance > 0n && (
+                  {availableShares > 0n && (
                     <button
                       type="button"
                       className="outline"
                       disabled={busy}
-                      onClick={() => setShares(display(state.balance))}
+                      onClick={() => setShares(display(availableShares))}
                     >
                       Use all Compute
                     </button>

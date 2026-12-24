@@ -71,3 +71,24 @@ it("shares identical in-flight log reads without caching the next verification",
   await read();
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+it("batches larger concurrent read waves on the Montra Elysium endpoint", async () => {
+  const fetch = vi.fn(async (_url, init) =>
+    Response.json(
+      JSON.parse(init.body).map(({ id }: { id: number }) => ({
+        id,
+        jsonrpc: "2.0",
+        result: "0x1863d",
+      })),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const rpc = createPublicClient({
+    cacheTime: 0,
+    transport: readTransport("https://rpc.montramarkets.xyz"),
+  });
+  const results = await Promise.all(
+    Array.from({ length: 12 }, () => rpc.getChainId()),
+  );
+  expect(results).toEqual(Array(12).fill(99901));
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

@@ -90,7 +90,7 @@ it("discards payments when the snapshot was replaced", async () => {
   );
 });
 
-it("keeps exact balances and secondary forms behind summaries", async () => {
+it("keeps underlying assets and secondary forms behind summaries without extra balance metadata", async () => {
   vi.mocked(readPortfolio).mockResolvedValue({
     ...snapshot,
     shares: 19346505684138227n,
@@ -100,7 +100,7 @@ it("keeps exact balances and secondary forms behind summaries", async () => {
   expect(await screen.findByText("≈ 0.019346 Compute")).toBeTruthy();
   expect(screen.getByText("<0.000001 HYPE")).toBeTruthy();
   for (const label of [
-    "Balance details",
+    "Underlying assets",
     "Redeem Compute",
     "Check swap rates",
   ]) {
@@ -109,9 +109,11 @@ it("keeps exact balances and secondary forms behind summaries", async () => {
     fireEvent.click(summary);
     expect(summary.closest("details")?.open).toBe(true);
   }
-  expect(
-    screen.getByText(/Exact balance · 0.019346505684138227 Compute/),
-  ).toBeTruthy();
+  expect(screen.queryByText(/Exact balance/)).toBeNull();
+  expect(screen.queryByText(/Gas balance/)).toBeNull();
+  expect(screen.queryByText(/Montra estimates|USD estimate/)).toBeNull();
+  expect(screen.queryByText(/Balances on Elysium|Local balances at block/)).toBeNull();
+  expect(screen.getByText("wNVDAx")).toBeTruthy();
   expect(
     (screen.getByLabelText("Shares to redeem") as HTMLInputElement).value,
   ).toBe("0.019346505684138227");
@@ -156,11 +158,13 @@ it("opens Convert to USDC, focuses the Compute field, and keeps it empty until U
   const panel = document.getElementById("convert-panel") as HTMLDetailsElement;
   expect(panel.open).toBe(false);
   expect(input.value).toBe("");
+  expect(conversionState).not.toHaveBeenCalled();
 
   fireEvent.click(convertButton);
   expect(panel.open).toBe(true);
   expect(document.activeElement).toBe(input);
   expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  expect(conversionState).toHaveBeenCalledTimes(1);
 
   fireEvent.click(await screen.findByRole("button", { name: "Use all Compute" }));
   expect(input.value).toBe("0.019346505684138227");
