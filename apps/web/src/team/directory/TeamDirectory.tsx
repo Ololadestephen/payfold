@@ -3,7 +3,13 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { Account } from "../../account";
 import { usePortfolioWallet } from "../../contributor/portfolio/WalletContext";
 import { SANDBOX, type Config } from "../../network/local";
-import { teamApi, TeamFailure, type Directory } from "./api";
+import {
+  hasCachedWalletSession,
+  teamApi,
+  TeamFailure,
+  walletTeamAccount,
+  type Directory,
+} from "./api";
 import { EmailPayroll } from "./EmailPayroll";
 import { Member } from "./Member";
 import "./directory.css";
@@ -26,10 +32,12 @@ function DirectoryPanel({
   account,
   config,
   direct,
+  walletOnly = false,
 }: {
-  account: Account;
+  account: Pick<Account, "address" | "team">;
   direct: boolean;
   config: Config;
+  walletOnly?: boolean;
 }) {
   const [requestFirst, setRequestFirst] = useState(false);
   const [delivery, setDelivery] = useState("email");
@@ -73,15 +81,17 @@ function DirectoryPanel({
       <fieldset disabled={busy}>
         {direct && list?.payments && (
           <>
-            <button
-              className="textLink"
-              onClick={() => setRequestFirst(!requestFirst)}
-            >
-              {requestFirst
-                ? "Pay immediately instead"
-                : "Request wallet confirmation first"}
-            </button>
-            {!requestFirst && (
+            {!walletOnly && list.canInvite && (
+              <button
+                className="textLink"
+                onClick={() => setRequestFirst(!requestFirst)}
+              >
+                {requestFirst
+                  ? "Pay immediately instead"
+                  : "Request wallet confirmation first"}
+              </button>
+            )}
+            {(!requestFirst || walletOnly) && (
               <EmailPayroll
                 {...{ config, account, list }}
                 payments={list.payments}
@@ -90,7 +100,7 @@ function DirectoryPanel({
             )}
           </>
         )}
-        {direct && list && (!list.payments || requestFirst) && (
+        {direct && list && !walletOnly && (!list.payments || requestFirst) && (
           <p>
             Once the recipient confirms their wallet, refresh the team and
             choose Pay confirmed wallet.
@@ -190,7 +200,7 @@ function DirectoryPanel({
             </button>
           </form>
         )}
-        {direct && list && !list.canInvite && (
+        {direct && list && !walletOnly && !list.canInvite && (
           <p>
             Connect the configured Privy treasury to request a receiving
             address.
@@ -208,7 +218,7 @@ function DirectoryPanel({
           </label>
         )}
         <button className="outline" onClick={() => run(refresh)}>
-          {busy ? "Working…" : "Refresh team"}
+          {busy ? "Working…" : walletOnly ? "Refresh payments" : "Refresh team"}
         </button>
         {list && (
           <ul className="teamRows">
@@ -255,16 +265,59 @@ export function TeamDirectory({
   const { account } = usePortfolioWallet();
   const [section, setSection] = useState<Section>("Payroll");
   const [visited, setVisited] = useState<Partial<Record<Section, boolean>>>({});
-  const [byEmail, setByEmail] = useState(false);
-  if (SANDBOX) return <>{children}</>;
+  const [emailPanel, setEmailPanel] = useState({ open: false, unlockedFor: "" });
+  const byEmail = emailPanel.open;
   const scope = config.deploymentBlockHash + account?.address;
+  const walletOnlyEmail = !!account && !account.local && !account.team;
+  const walletSender = useMemo(
+    () =>
+      walletOnlyEmail
+        ? walletTeamAccount(account, config.deploymentBlockHash)
+        : undefined,
+    [account, walletOnlyEmail, config.deploymentBlockHash],
+  );
+  if (SANDBOX) return <>{children}</>;
+  const walletReady =
+    walletOnlyEmail &&
+    (emailPanel.unlockedFor === scope ||
+      hasCachedWalletSession(account.address, config.deploymentBlockHash));
   function directory(direct: boolean) {
-    return account?.team ? (
-      <DirectoryPanel key={scope} {...{ config, account, direct }} />
-    ) : (
+    if (account?.team) {
+      return <DirectoryPanel key={scope} {...{ config, account, direct }} />;
+    }
+    if (direct && walletSender) {
+      return walletReady ? (
+        <DirectoryPanel
+          key={scope + ":wallet"}
+          config={config}
+          account={walletSender}
+          direct
+          walletOnly
+        />
+      ) : (
+        <div className="stack">
+          <p>
+            Privy finds or creates a wallet for any email. Sign one quick
+            message with your wallet to prepare and send team email payments.
+          </p>
+          <div>
+            <button
+              type="button"
+              className="primary"
+              onClick={() =>
+                setEmailPanel((p) => ({ ...p, unlockedFor: scope }))
+              }
+            >
+              Continue with wallet
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return (
       <p>
         {direct
-          ? "Sign in with email or Google to pay by email."
+          ? "Sign in with a browser wallet, email, or Google to pay by email."
           : "Sign in with email or Google to manage invitations."}
       </p>
     );
@@ -304,7 +357,9 @@ export function TeamDirectory({
               className="teamToggle"
               aria-expanded={byEmail}
               aria-controls="team-directory"
-              onClick={() => setByEmail(!byEmail)}
+              onClick={() =>
+                setEmailPanel((p) => ({ ...p, open: !p.open }))
+              }
             >
               Pay by email
             </button>

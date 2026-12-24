@@ -221,7 +221,7 @@ export function EmailPaymentList({
 }
 type Props = {
   config: Config;
-  account: Account;
+  account: Pick<Account, "address" | "team">;
   list: Directory;
   payments: EmailPayment[];
   update: (rows: EmailPayment[]) => void;

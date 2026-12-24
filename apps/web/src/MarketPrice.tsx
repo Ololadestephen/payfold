@@ -17,14 +17,37 @@ import {
 import { date } from "./ui";
 
 const millisecondsPerSecond = 1000;
+const REFRESH_OK_MS = 60_000;
+const REFRESH_RETRY_MS = 5_000;
+const FETCH_TIMEOUT_MS = 15_000;
+const MAX_CLOCK_SKEW_MS = 120_000;
 const PriceContext = createContext<Price | undefined | null>(undefined);
+
+function readLivePrice(data: unknown, now: number) {
+  const value = (data as { value?: { at?: unknown } } | null)?.value;
+  const serverAt =
+    typeof value?.at === "number" && Number.isSafeInteger(value.at)
+      ? value.at
+      : undefined;
+  const skew = serverAt !== undefined ? serverAt - now : 0;
+  const referenceNow =
+    skew > 0 && skew <= MAX_CLOCK_SKEW_MS && serverAt !== undefined
+      ? serverAt
+      : now;
+  return readPrice(data, referenceNow);
+}
 
 export function MarketPrice({ children }: { children: ReactNode }) {
   const [price, setPrice] = useState<Price | null>();
   useEffect(() => {
     let active = true;
-    let timer: number;
+    let timer: number | undefined;
+    let inFlight = false;
     async function refresh() {
+      if (inFlight || !active) return;
+      inFlight = true;
+      clearTimeout(timer);
+      let ok = false;
       try {
         const response = await fetch(
           new URL("/api/composites/" + compute.toLowerCase(), endpoints.api),
@@ -32,22 +55,41 @@ export function MarketPrice({ children }: { children: ReactNode }) {
             credentials: "omit",
             referrerPolicy: "no-referrer",
             redirect: "error",
-            signal: AbortSignal.timeout(8000),
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           },
         );
         if (!response.ok) throw Error("Price feed unavailable.");
         const data: unknown = await response.json();
-        if (active) setPrice(readPrice(data, Date.now()));
+        const next = readLivePrice(data, Date.now());
+        if (active) {
+          setPrice(next);
+          ok = true;
+        }
       } catch {
-        if (active) setPrice(null);
+        if (active) {
+          setPrice((prev) =>
+            prev && Date.now() < prev.expires ? prev : null,
+          );
+        }
       } finally {
-        if (active) timer = window.setTimeout(refresh, 60_000);
+        inFlight = false;
+        if (active) {
+          timer = window.setTimeout(
+            refresh,
+            ok ? REFRESH_OK_MS : REFRESH_RETRY_MS,
+          );
+        }
       }
     }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
     void refresh();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
   useEffect(() => {
@@ -55,11 +97,12 @@ export function MarketPrice({ children }: { children: ReactNode }) {
     const expire = () => {
       if (Date.now() >= price.expires) setPrice(null);
     };
-    const timer = window.setTimeout(expire, price.expires - Date.now());
-    document.addEventListener("visibilitychange", expire);
+    const timer = window.setTimeout(
+      expire,
+      Math.max(0, price.expires - Date.now()),
+    );
     return () => {
       clearTimeout(timer);
-      document.removeEventListener("visibilitychange", expire);
     };
   }, [price]);
   return (

@@ -122,3 +122,32 @@ it("prices only matching, trusted and fresh constituents even when the feed is r
     expect(quote([{ ...leg, ...invalid }])?.[1]).toBeUndefined();
   expect(quote([leg, leg])?.[1]).toBeUndefined();
 });
+
+it("tolerates minor browser clock lag and refreshes immediately when the tab becomes visible", async () => {
+  const skewed = {
+    address: compute.toLowerCase(),
+    value: {
+      ...value,
+      at: Date.now() + 30_000,
+      inputsAt: Date.now() - 10_000,
+    },
+  };
+  const api = vi
+    .fn()
+    .mockRejectedValueOnce(Error("temporary network blip"))
+    .mockResolvedValueOnce(Response.json(skewed));
+  vi.stubGlobal("fetch", api);
+  render(
+    <MarketPrice>
+      <InvoiceValue shares={amount("0.005")} label="Shares spent" />
+    </MarketPrice>,
+  );
+  await screen.findByText("USD estimate unavailable");
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: "visible",
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await screen.findByText("$0.26");
+  expect(api).toHaveBeenCalledTimes(2);
+});

@@ -500,3 +500,70 @@ it("joins a workspace through a scrubbed private link without creating an invoic
   expect(location.hash).toBe("#/team");
   expect(calls).toEqual(["workspaceReview", "workspaceAccept"]);
 });
+
+it("lets a connected browser wallet pay by email in Team without prompting until requested", async () => {
+  const calls: string[] = [];
+  const browserAccount = {
+    address: config.recipient,
+    name: "Browser wallet",
+    local: false as const,
+    provider: {
+      request: vi.fn(async ({ method }: { method: string }) => {
+        if (method === "personal_sign") return "0x" + "11".repeat(65);
+        throw Error("unexpected " + method);
+      }),
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    },
+  } as unknown as Account;
+  const challengeMessage = [
+    "Payfold wallet session",
+    location.origin,
+    "Wallet: " + config.recipient,
+    "Sign in to prepare and track email payments.",
+    "This message does not approve a token transfer or payment.",
+    "Deployment: " + config.deploymentBlockHash,
+    "Expires: 2027-01-01T00:00:00.000Z",
+    "Request: nonce-1",
+  ].join("\n");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      calls.push(body.action);
+      if (body.action === "walletChallenge")
+        return Response.json({ nonce: "nonce-1", message: challengeMessage });
+      if (body.action === "walletVerify")
+        return Response.json({
+          token: "pfw1.fixture",
+          expires: Date.now() + 3_600_000,
+        });
+      if (body.action === "list")
+        return Response.json({
+          sent: [],
+          received: [],
+          payments: [],
+          live: true,
+          canInvite: false,
+        });
+      throw Error("unexpected " + body.action);
+    }),
+  );
+
+  render(
+    <WalletContext.Provider
+      value={{ account: browserAccount, setAccount: vi.fn() }}
+    >
+      <TeamDirectory config={{ ...config, fixedTerm: true }} />
+    </WalletContext.Provider>,
+  );
+
+  fireEvent.click(screen.getByText("Pay by email"));
+  expect(calls).toEqual([]);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Continue with wallet" }),
+  );
+  expect(await screen.findByLabelText("Recipient email")).toBeTruthy();
+  expect(calls).toEqual(["walletChallenge", "walletVerify", "list"]);
+  sessionStorage.clear();
+});

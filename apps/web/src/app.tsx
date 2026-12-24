@@ -141,30 +141,24 @@ function RoutedPage() {
     );
   } else if (location.pathname === "/" && isAppRoute(hash)) {
     page = (
-      <MarketPrice>
-        <Suspense
-          fallback={
-            <div className="loading" role="status">
-              Loading workspace…
-            </div>
-          }
-        >
-          <LocalApp hash={hash} {...session} hostedAccess />
-        </Suspense>
-      </MarketPrice>
+      <Suspense
+        fallback={
+          <div className="loading" role="status">
+            Loading workspace…
+          </div>
+        }
+      >
+        <LocalApp hash={hash} {...session} hostedAccess />
+      </Suspense>
     );
   } else {
-    const site = <Site key={hash} hash={hash} />;
-    const priced =
-      location.pathname === "/" &&
-      (!hash || hash === "#/" || hash.startsWith("#/invite/"));
-    page = priced ? <MarketPrice>{site}</MarketPrice> : site;
+    page = <Site key={hash} hash={hash} />;
   }
   return (
-    <>
+    <MarketPrice>
       {privyAccess}
       {page}
-    </>
+    </MarketPrice>
   );
 }
 
