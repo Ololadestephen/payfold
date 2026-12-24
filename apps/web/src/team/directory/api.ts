@@ -220,6 +220,7 @@ type Result = Record<
   }
 > & {
   workspaceReview: WorkspaceReview;
+  checkIn: { ok: boolean };
   list: Directory;
   preparePayment: EmailPayment;
   confirmPayment: EmailPayment;

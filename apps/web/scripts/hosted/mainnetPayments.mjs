@@ -182,5 +182,14 @@ export function mainnetPayments(release, readers = nodes) {
     );
     return known.some((value) => value >= minShares);
   }
-  return { head, verify, hasCompute };
+  async function hasActivity(wallet) {
+    if (!isAddress(wallet) || wallet === zeroAddress) return false;
+    const counts = await Promise.all(
+      readers.map((reader) =>
+        reader.getTransactionCount({ address: wallet }).catch(() => null),
+      ),
+    );
+    return counts.some((count) => typeof count === "number" && count > 0);
+  }
+  return { head, verify, hasCompute, hasActivity };
 }

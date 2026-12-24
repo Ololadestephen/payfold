@@ -274,3 +274,107 @@ it("tracks when the recipient signs in and supports rate-limited notification re
     .payments[0];
   expect(afterSignIn.recipientSeenAt).toBe(now);
 });
+
+it("marks recipient signed in from either checkIn on any page or on-chain wallet activity", async ({
+  onTestFinished,
+}) => {
+  let now = 1_700_000_000_000;
+  let recipientNonce = 0;
+  const store = teamStore(":memory:", randomBytes(32), () => now);
+  onTestFinished(() => store.close());
+  const value = parseEther("0.01");
+  const from = owner.wallet;
+  const to = member.wallet;
+  const receipt = {
+    transactionHash: hash,
+    status: "success",
+    blockNumber: 11n,
+    blockHash,
+    logs: [
+      {
+        address: compute,
+        topics: encodeEventTopics({
+          abi: erc20Abi,
+          eventName: "Transfer",
+          args: { from, to },
+        }),
+        data: toHex(value, { size: 32 }),
+      },
+    ],
+  };
+  const tx = {
+    hash,
+    blockHash,
+    from,
+    to: compute,
+    value: 0n,
+    input: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "transfer",
+      args: [to, value],
+    }),
+  };
+  const node = {
+    getBlockNumber: () => 10n,
+    getTransactionReceipt: () => receipt,
+    getTransaction: () => tx,
+    getBlock: () => ({ hash: blockHash, number: 11n }),
+    getTransactionCount: async () => recipientNonce,
+  };
+  const send = vi.fn(async () => Response.json({ id: "mail-ok" }));
+  const mailer = teamMailer(
+    {
+      PAYFOLD_MAIL: "resend",
+      PAYFOLD_FROM: "sender@example.org",
+      PAYFOLD_TREASURY: from,
+      RESEND_API_KEY: "re_fixture",
+    },
+    send,
+  );
+  const service = teamService({
+    store,
+    origin: "http://127.0.0.1:5173",
+    mailer,
+    clock: () => now,
+    payroll: {
+      recipient: async () => member,
+      treasury: from,
+      fork: forkPayments(node, async () => ({ config })),
+    },
+  });
+
+  const { id } = await service(owner, scope, prepare);
+  await service(owner, scope, { action: "confirmPayment", id, hash });
+  expect(
+    (await service(owner, scope, { action: "list" })).payments[0]
+      .recipientSeenAt,
+  ).toBeUndefined();
+
+  // Recipient signs an on-chain transaction (e.g., Lending) -> detected on next list
+  recipientNonce = 2;
+  now += 10_000;
+  expect(
+    (await service(owner, scope, { action: "list" })).payments[0]
+      .recipientSeenAt,
+  ).toBe(now);
+
+  // checkIn also marks recipientSeenAt even when nonce is 0
+  const hash2 = toHex(22, { size: 32 });
+  recipientNonce = 0;
+  receipt.transactionHash = hash2;
+  tx.hash = hash2;
+  const second = await service(owner, scope, prepare);
+  await service(owner, scope, { action: "confirmPayment", id: second.id, hash: hash2 });
+  expect(
+    (await service(owner, scope, { action: "list" })).payments.find(
+      (p) => p.id === second.id,
+    )?.recipientSeenAt,
+  ).toBeUndefined();
+  now += 5_000;
+  await service(member, scope, { action: "checkIn" });
+  expect(
+    (await service(owner, scope, { action: "list" })).payments.find(
+      (p) => p.id === second.id,
+    )?.recipientSeenAt,
+  ).toBe(now);
+});

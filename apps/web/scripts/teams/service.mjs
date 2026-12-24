@@ -195,6 +195,9 @@ const walletPaymentActions = new Set([
     }
     const canInvite = !mailer.live || canEmail || selfService;
     switch (action) {
+      case "checkIn":
+        store.payments.markRecipientSeen(scope, user);
+        return { ok: true };
       case "list":
         if (user.walletAuth) {
           return {
@@ -204,7 +207,7 @@ const walletPaymentActions = new Set([
             testSender: canEmail && mailer.testSender === true,
             canInvite: false,
             ...(pay.enabled(user)
-              ? { payments: store.payments.list(scope, user) }
+              ? { payments: await pay.list(scope, user) }
               : {}),
           };
         }
@@ -215,7 +218,7 @@ const walletPaymentActions = new Set([
           testSender: canEmail && mailer.testSender === true,
           canInvite,
           ...(pay.enabled(user)
-            ? { payments: store.payments.list(scope, user) }
+            ? { payments: await pay.list(scope, user) }
             : {}),
         };
       case "preparePayment":

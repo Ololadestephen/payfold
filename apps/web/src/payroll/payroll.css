@@ -301,6 +301,18 @@
   padding: var(--s1) var(--s3);
   font-size: var(--small);
 }
+.sendHistoryPanel .textLink,
+.transferSuccessTx .textLink {
+  margin-top: 0;
+}
+.emailPaymentActions .textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding-block: 0;
+  font-size: var(--small);
+}
 .emailRecovery {
   font-size: var(--small);
 }

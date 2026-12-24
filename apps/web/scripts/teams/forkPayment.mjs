@@ -28,7 +28,14 @@ export function forkPayments(node, session) {
     );
     return verifyTransfer(node, draft, hash, config.address);
   }
-  return { head, verify };
+  async function hasActivity(wallet) {
+    try {
+      return (await node.getTransactionCount({ address: wallet })) > 0;
+    } catch {
+      return false;
+    }
+  }
+  return { head, verify, hasActivity };
 }
 function expectedGiftWei(draft) {
   const raw = draft.nativeGift;

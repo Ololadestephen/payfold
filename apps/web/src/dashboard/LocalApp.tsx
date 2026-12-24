@@ -10,6 +10,7 @@ import { Dashboard, dashboardView } from "./Dashboard";
 import { WalletContext } from "../contributor/portfolio/WalletContext";
 import { Brand } from "../site/Brand";
 import { TeamInvitation } from "../team/directory/TeamInvitation";
+import { teamApi } from "../team/directory/api";
 import { subscribeInvite, pendingInvite } from "../team/directory/link";
 import {
   useCallback,
@@ -122,6 +123,16 @@ function Workspace({
     clearWalletResetNotice();
   }, [walletResetNotice, clearWalletResetNotice, session.setMessage]);
   const reconnected = useRef(false);
+  const checkedInFor = useRef("");
+  useEffect(() => {
+    if (!account?.team || account.local) return;
+    const key = config.deploymentBlockHash + ":" + account.address;
+    if (checkedInFor.current === key) return;
+    checkedInFor.current = key;
+    void teamApi(account, config.deploymentBlockHash)
+      .request("checkIn")
+      .catch(() => {});
+  }, [account, config.deploymentBlockHash]);
   useEffect(() => {
     if (account || reconnected.current) return;
     reconnected.current = true;

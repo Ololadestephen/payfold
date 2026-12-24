@@ -246,7 +246,36 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
     }
     return read(scope, user, id);
   }
-  return { limit, prepare, list, receipt, markRecipientSeen, finish, resend };
+  function markRecipientActive(scope, recipientWallet) {
+    const rows = db
+      .prepare(
+        "SELECT id, details FROM email_payments WHERE scope=? AND hash IS NOT NULL",
+      )
+      .all(scope);
+    const now = clock();
+    for (const row of rows) {
+      const stored = open(row);
+      if (
+        !stored.recipientSeenAt &&
+        stored.recipient?.toLowerCase() === recipientWallet.toLowerCase()
+      ) {
+        db.prepare("UPDATE email_payments SET details=? WHERE id=?").run(
+          seal(row.id, { ...stored, recipientSeenAt: now }),
+          row.id,
+        );
+      }
+    }
+  }
+  return {
+    limit,
+    prepare,
+    list,
+    receipt,
+    markRecipientSeen,
+    markRecipientActive,
+    finish,
+    resend,
+  };
 }
 
 export function payrollService({
@@ -342,5 +371,31 @@ export function payrollService({
       mailer.send({ ...draft, link: origin + "/#/paid/" + draft.hash }),
     );
   }
-  return { enabled, prepare, finish, resend };
+  async function list(scope, user) {
+    const rows = payments.list(scope, user);
+    if (!fork?.hasActivity) return rows;
+    const unseenRecipients = [
+      ...new Set(
+        rows
+          .filter((row) => row.hash && !row.recipientSeenAt)
+          .map((row) => row.recipient),
+      ),
+    ];
+    if (!unseenRecipients.length) return rows;
+    const active = await Promise.all(
+      unseenRecipients.map(async (wallet) => [
+        wallet,
+        await fork.hasActivity(wallet).catch(() => false),
+      ]),
+    );
+    let updated = false;
+    for (const [wallet, hasTx] of active) {
+      if (hasTx) {
+        payments.markRecipientActive(scope, wallet);
+        updated = true;
+      }
+    }
+    return updated ? payments.list(scope, user) : rows;
+  }
+  return { enabled, prepare, finish, resend, list };
 }
