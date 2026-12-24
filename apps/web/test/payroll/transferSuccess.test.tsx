@@ -4,7 +4,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { config } from "../localFixture";
 import {
   describeTransferOutcome,
-  StepApprovedNotice,
   TransferSuccess,
 } from "../../src/payroll/TransferSuccess";
 
@@ -80,32 +79,6 @@ it("describes reverted, approval step, and completed transfer outcomes accuratel
     });
     expect(sent.message).toContain("0.05 Compute + 0.0001 HYPE");
   }
-});
-
-it("renders StepApprovedNotice with next-step guidance for approve and revoke", () => {
-  const { rerender } = render(
-    <StepApprovedNotice
-      approved={{ step: "approve", hash: txHash }}
-      buttonLabel="Review Compute transfer"
-    />,
-  );
-  expect(
-    screen.getByText("Step 1 of 2 complete: Compute approved."),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(/Click Review Compute transfer below to finish sending/),
-  ).toBeTruthy();
-
-  rerender(
-    <StepApprovedNotice
-      approved={{ step: "revoke", hash: txHash }}
-      buttonLabel="Review payment"
-    />,
-  );
-  expect(screen.getByText("Previous Compute approval cleared.")).toBeTruthy();
-  expect(
-    screen.getByText(/Click Review payment below to approve the exact amount/),
-  ).toBeTruthy();
 });
 
 it("renders TransferSuccess with summary, receipt link, email retry, and Send again", () => {

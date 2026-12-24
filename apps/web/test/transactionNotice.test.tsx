@@ -278,6 +278,10 @@ it("links transaction hashes directly to the Elysium explorer on mainnet", async
     "https://elysium.kinetiq.xyz/tx/" + hash,
   );
   expect(inlineExplorer.getAttribute("target")).toBe("_blank");
+  expect(
+    screen.getByRole("button", { name: "Copy pending transfer hash" })
+      .textContent,
+  ).toBe("");
 
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   const toastExplorer = screen.getByRole("link", {

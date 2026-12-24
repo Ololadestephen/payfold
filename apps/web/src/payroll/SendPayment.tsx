@@ -45,9 +45,7 @@ import {
 } from "./TransferForm";
 import {
   describeTransferOutcome,
-  StepApprovedNotice,
   TransferSuccess,
-  type ApprovedStep,
   type CompletedTransfer,
 } from "./TransferSuccess";
 import { BuyCompute } from "../team/BuyCompute";
@@ -89,7 +87,6 @@ export function SendPayment({ config, account, connect }: Props) {
     balance?: bigint;
     pending?: ReturnType<typeof pendingTransfer>;
     review?: TransferReview;
-    approvedStep?: ApprovedStep;
   }>({});
   const [emailState, setEmailState] = useState<{
     directory?: Directory;
@@ -107,7 +104,7 @@ export function SendPayment({ config, account, connect }: Props) {
     giftEnabled,
     giftText,
   } = form;
-  const { balance, pending, review, approvedStep } = walletState;
+  const { balance, pending, review } = walletState;
   const {
     directory,
     directoryError,
@@ -119,10 +116,6 @@ export function SendPayment({ config, account, connect }: Props) {
   const setError = (msg: string) => setStatus((s) => ({ ...s, error: msg }));
   const setReview = (next?: TransferReview) =>
     setWalletState((w) => ({ ...w, review: next }));
-  const clearApproved = () =>
-    setWalletState((w) =>
-      w.approvedStep ? { ...w, approvedStep: undefined } : w,
-    );
   const setEmailDraft = (next?: EmailPayment) =>
     setEmailState((e) => ({ ...e, draft: next }));
   const resetForm = () =>
@@ -267,14 +260,9 @@ export function SendPayment({ config, account, connect }: Props) {
       return;
     }
     if (outcome.kind === "step") {
-      setWalletState((w) => ({
-        ...w,
-        approvedStep: { step: outcome.step, hash: outcome.hash },
-      }));
       notify(outcome.message, "success", outcome.hash);
       return;
     }
-    setWalletState((w) => ({ ...w, approvedStep: undefined }));
     notify(outcome.message, "success", outcome.completed.hash);
     setCompleted(outcome.completed);
     resetForm();
@@ -577,12 +565,6 @@ export function SendPayment({ config, account, connect }: Props) {
                     {balance > 0n && <UsdEstimate shares={balance} />}
                   </p>
                 )}
-                {approvedStep && !isEmail && (
-                  <StepApprovedNotice
-                    approved={approvedStep}
-                    buttonLabel="Review payment"
-                  />
-                )}
                 <label htmlFor="send-recipient">
                   Email or wallet address
                   <input
@@ -598,7 +580,6 @@ export function SendPayment({ config, account, connect }: Props) {
                     onChange={(e) => {
                       setForm((f) => ({ ...f, recipient: e.target.value }));
                       clearError();
-                      clearApproved();
                     }}
                   />
                 </label>
@@ -697,7 +678,6 @@ export function SendPayment({ config, account, connect }: Props) {
                   onChange={(e) => {
                     setForm((f) => ({ ...f, amount: e.target.value }));
                     clearError();
-                    clearApproved();
                   }}
                 />
 

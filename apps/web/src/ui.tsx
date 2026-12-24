@@ -48,7 +48,7 @@ export function TxHash({
         {full ? hash : short(hash)}
         <ExternalLink size={14} aria-hidden />
       </a>
-      <CopyValue value={hash} label={label} />
+      <CopyValue iconOnly value={hash} label={label} />
     </span>
   );
 }
@@ -72,11 +72,13 @@ export function CopyValue({
   label,
   full = false,
   link = false,
+  iconOnly = false,
 }: {
   value: string;
   label: string;
   full?: boolean;
   link?: boolean;
+  iconOnly?: boolean;
 }) {
   const [note, setNote] = useState<{ value: string; text: string }>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -117,7 +119,7 @@ export function CopyValue({
         </>
       ) : (
         <>
-          {full ? value : short(value)}
+          {!iconOnly && (full ? value : short(value))}
           {feedback ? (
             <span aria-live="polite">{feedback}</span>
           ) : (

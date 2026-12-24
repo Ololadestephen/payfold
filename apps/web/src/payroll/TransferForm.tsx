@@ -11,9 +11,7 @@ import type { Config } from "../network/local";
 import { Modal, TxHash } from "../ui";
 import {
   describeTransferOutcome,
-  StepApprovedNotice,
   TransferSuccess,
-  type ApprovedStep,
   type CompletedTransfer,
 } from "./TransferSuccess";
 import { GasGiftOption } from "./GasGiftOption";
@@ -227,7 +225,6 @@ function Payment({
   const [review, setReview] =
     useState<Awaited<ReturnType<typeof reviewTransfer>>>();
   const [pending, setPending] = useState<ReturnType<typeof pendingTransfer>>();
-  const [approvedStep, setApprovedStep] = useState<ApprovedStep>();
   const [completed, setCompleted] = useState<CompletedTransfer>();
   const [status, setStatus] = useState({ busy: false, error: "" });
   const { to, text, giftEnabled, giftText } = draft;
@@ -300,11 +297,9 @@ function Payment({
       return;
     }
     if (outcome.kind === "step") {
-      setApprovedStep({ step: outcome.step, hash: outcome.hash });
       notify(outcome.message, "success", outcome.hash);
       return;
     }
-    setApprovedStep(undefined);
     notify(outcome.message, "success", outcome.completed.hash);
     if (emailPayment) {
       const { order } = result;
@@ -397,12 +392,6 @@ function Payment({
             });
           }}
         >
-          {approvedStep && (
-            <StepApprovedNotice
-              approved={approvedStep}
-              buttonLabel={`Review ${currency} transfer`}
-            />
-          )}
           <label>
             Receiving wallet
             <input
@@ -417,7 +406,6 @@ function Payment({
               onChange={(e) => {
                 setDraft((d) => ({ ...d, to: e.target.value }));
                 setReview(undefined);
-                setApprovedStep(undefined);
               }}
             />
           </label>
@@ -432,7 +420,6 @@ function Payment({
               onChange={(e) => {
                 setDraft((d) => ({ ...d, text: e.target.value }));
                 setReview(undefined);
-                setApprovedStep(undefined);
               }}
             />
           </label>

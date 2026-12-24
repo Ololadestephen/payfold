@@ -185,22 +185,3 @@
 .transferSuccessActions > * {
   flex: 1 1 10rem;
 }
-.transferStepDone {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s3);
-  padding: var(--s3);
-  border-radius: var(--radius);
-  background: var(--verified);
-  border: 1px solid var(--line);
-}
-.transferStepDone > svg {
-  color: var(--success);
-  flex: none;
-  margin-top: 2px;
-}
-.transferStepDone p {
-  margin: var(--s1) 0 var(--s2);
-  color: var(--muted);
-  font-size: var(--small);
-}

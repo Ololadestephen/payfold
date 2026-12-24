@@ -604,9 +604,9 @@ it("shows Step 1 complete for direct Compute + HYPE gift, then Transfer successf
   fireEvent.click(
     await screen.findByRole("button", { name: "Approve 0.05 Compute" }),
   );
-  expect(
-    await screen.findByText("Step 1 of 2 complete: Compute approved."),
-  ).toBeTruthy();
+  const toast = await screen.findByText(/Compute approval included on Elysium/);
+  expect(toast.closest(".txNotice")).toBeTruthy();
+  expect(document.querySelector(".transferStepDone")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: /Review payment/ }));
   fireEvent.click(

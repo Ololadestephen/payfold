@@ -114,7 +114,7 @@ it("shows Transfer successful and Send again after a standalone USDC transfer", 
   expect(await screen.findByLabelText("Receiving wallet")).toBeTruthy();
 });
 
-it("shows inline Step 1 complete banner after Compute approval before Step 2 transfer", async () => {
+it("announces Step 1 approval in the top-right notice without duplicating it inside the form", async () => {
   installDialogShim();
   const account = {
     address: config.payer,
@@ -173,9 +173,9 @@ it("shows inline Step 1 complete banner after Compute approval before Step 2 tra
   fireEvent.click(
     await screen.findByRole("button", { name: "Approve 0.05 Compute" }),
   );
-  expect(
-    await screen.findByText("Step 1 of 2 complete: Compute approved."),
-  ).toBeTruthy();
+  const toast = await screen.findByText(/Compute approval included on Elysium/);
+  expect(toast.closest(".txNotice")).toBeTruthy();
+  expect(document.querySelector(".transferStepDone")).toBeNull();
 
   fireEvent.click(screen.getByText("Review Compute transfer"));
   fireEvent.click(

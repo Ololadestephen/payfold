@@ -19,11 +19,6 @@ export type CompletedTransfer = {
   mailRetryable?: boolean;
 };
 
-export type ApprovedStep = {
-  step: "approve" | "revoke";
-  hash: Hex;
-};
-
 export type VerifiedTransfer = Awaited<ReturnType<typeof verifyTransfer>>;
 
 export type TransferOutcome =
@@ -83,34 +78,6 @@ export function describeTransferOutcome(
       finalized: result.finalized !== false,
     },
   };
-}
-
-export function StepApprovedNotice({
-  approved,
-  buttonLabel,
-}: {
-  approved: ApprovedStep;
-  buttonLabel: string;
-}) {
-  const isApprove = approved.step === "approve";
-  return (
-    <div className="transferStepDone" role="status">
-      <CircleCheck size={18} aria-hidden />
-      <div>
-        <strong>
-          {isApprove
-            ? "Step 1 of 2 complete: Compute approved."
-            : "Previous Compute approval cleared."}
-        </strong>
-        <p>
-          {isApprove
-            ? `Click ${buttonLabel} below to finish sending your payment.`
-            : `Click ${buttonLabel} below to approve the exact amount.`}
-        </p>
-        <TxHash hash={approved.hash} label="approval transaction hash" />
-      </div>
-    </div>
-  );
 }
 
 export function TransferSuccess({
