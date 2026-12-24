@@ -1,10 +1,30 @@
 import { EmailListDraft } from "./EmailListDraft";
 import { useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import type { Account } from "../../account";
 import { amount, display } from "../../amounts";
 import { MAINNET, type Config } from "../../network/local";
 import { TransferForm } from "../../payroll/TransferForm";
+import { CopyValue, explorerTxUrl, short } from "../../ui";
 import { teamApi, TeamFailure, type Directory, type EmailPayment } from "./api";
+
+const MAX_RESENDS = 3;
+
+function formatCompact(value: string) {
+  const [whole, frac] = value.split(".");
+  if (!frac || frac.length <= 6) return value;
+  const trimmed = frac.slice(0, 6).replace(/0+$/, "");
+  return trimmed ? `${whole}.${trimmed}` : whole;
+}
+
+function shortTimestamp(ms: number) {
+  return new Date(ms).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 function emailGiftKey(scope: string, id: string) {
   return `payfold:email-gift:${scope}:${id}`;
@@ -47,13 +67,13 @@ export function clearReviewedEmailGift(scope: string, id: string) {
 export function emailDeliveryStatus(mail: string | null) {
   switch (mail) {
     case "Submitted":
-      return "Email submitted to Resend. Delivery hasn’t been confirmed.";
+      return "Email sent";
     case "Rejected":
-      return "Email rejected. Share the receipt link privately.";
+      return "Paid · Email rejected. Share the receipt link privately. Don’t send again.";
     case "Preview":
-      return "Preview only. No email sent.";
+      return "Preview only";
     default:
-      return "Email status unknown. Check Resend before contacting the recipient.";
+      return "Email status unknown";
   }
 }
 
@@ -62,69 +82,140 @@ export function EmailPaymentList({
   excludeId,
   live,
   busy,
+  resendingId,
   onConfirm,
+  onResend,
 }: {
   payments: EmailPayment[];
   excludeId?: string;
   live: boolean;
   busy: boolean;
+  resendingId?: string;
   onConfirm: (id: string, hash: string) => void;
+  onResend?: (id: string) => void;
 }) {
   const rows = payments.filter((row) => row.id !== excludeId);
   if (!rows.length) return null;
   return (
-    <ul className="teamRows">
-      {rows.map((row) => (
-        <li key={row.id}>
-          <strong>
-            {row.shares} Compute
-            {row.nativeGift ? ` + ${row.nativeGift} HYPE` : ""} · {row.email}
-          </strong>
-          <p>
-            {new Date(row.created).toLocaleString()} · {row.recipient}
-          </p>
-          {row.hash ? (
-            <>
-              <p role="status">
-                Paid · {emailDeliveryStatus(row.mail)} Don’t send again.
-              </p>
-              <a className="textLink" href={"#/transaction/" + row.hash}>
-                View transaction
-              </a>
-              <label>
-                Recipient receipt link
-                <input
-                  readOnly
-                  value={location.origin + "/#/paid/" + row.hash}
-                  onFocus={(e) => e.target.select()}
-                />
-              </label>
-            </>
-          ) : (
-            <details>
-              <summary>Prepared · Check Activity if you already signed</summary>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onConfirm(
-                    row.id,
-                    String(new FormData(e.currentTarget).get("hash")),
-                  );
-                }}
-              >
-                <label>
-                  Original transaction hash
-                  <input name="hash" required pattern="0x[a-fA-F0-9]{64}" />
-                </label>
-                <button disabled={busy} className="outline">
-                  Verify and record payment
-                  {live ? " and notify recipient" : ""}
-                </button>
-              </form>
-            </details>
-          )}
-        </li>
-      ))}
+    <ul className="emailPaymentList">
+      {rows.map((row) => {
+        const compactShares = formatCompact(row.shares);
+        const exactShares =
+          row.shares +
+          " Compute" +
+          (row.nativeGift ? ` + ${row.nativeGift} HYPE` : "");
+        const mailFailed =
+          row.mail === "Rejected" || row.mail === "Unconfirmed";
+        const canResend =
+          !!row.hash &&
+          live &&
+          !!onResend &&
+          (row.resendCount ?? 0) < MAX_RESENDS;
+        return (
+          <li key={row.id} className="emailPaymentRow">
+            <div className="emailPaymentTop">
+              <strong title={exactShares}>
+                {compactShares} Compute
+                {row.nativeGift ? ` + ${row.nativeGift} HYPE` : ""}
+              </strong>
+              <span className="emailPaymentRecipient">{row.email}</span>
+            </div>
+            <p className="emailPaymentMeta">
+              <span>{shortTimestamp(row.created)}</span>
+              <span title={row.recipient}>{short(row.recipient)}</span>
+            </p>
+            {row.hash ? (
+              <>
+                <div className="emailPaymentBadges" role="status">
+                  <span
+                    className={
+                      row.recipientSeenAt
+                        ? "statusPill signedIn"
+                        : "statusPill"
+                    }
+                    title={
+                      row.recipientSeenAt
+                        ? "Signed in " + shortTimestamp(row.recipientSeenAt)
+                        : undefined
+                    }
+                  >
+                    {row.recipientSeenAt
+                      ? "Recipient signed in"
+                      : "Not signed in yet"}
+                  </span>
+                  <span
+                    className={
+                      mailFailed ? "statusPill warn" : "statusPill"
+                    }
+                  >
+                    {emailDeliveryStatus(row.mail)}
+                  </span>
+                </div>
+                <div className="emailPaymentActions">
+                  {canResend && (
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={busy || resendingId === row.id}
+                      onClick={() => onResend(row.id)}
+                    >
+                      {resendingId === row.id
+                        ? "Sending…"
+                        : "Send notification again"}
+                    </button>
+                  )}
+                  <CopyValue
+                    link
+                    value={location.origin + "/#/paid/" + row.hash}
+                    label="recipient receipt link"
+                  />
+                  {MAINNET ? (
+                    <a
+                      className="textLink txHashLink"
+                      href={explorerTxUrl(row.hash)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={"View " + row.hash + " on Elysium explorer"}
+                    >
+                      {short(row.hash)}
+                      <ExternalLink size={14} aria-hidden />
+                    </a>
+                  ) : (
+                    <a
+                      className="textLink"
+                      href={"#/transaction/" + row.hash}
+                    >
+                      View receipt
+                    </a>
+                  )}
+                </div>
+              </>
+            ) : (
+              <details className="emailRecovery">
+                <summary>Not verified yet · Enter tx hash</summary>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onConfirm(
+                      row.id,
+                      String(new FormData(e.currentTarget).get("hash")),
+                    );
+                  }}
+                >
+                  <label>
+                    Original transaction hash
+                    <input name="hash" required pattern="0x[a-fA-F0-9]{64}" />
+                  </label>
+                  <button disabled={busy} className="outline">
+                    Verify and record payment
+                    {live ? " and notify recipient" : ""}
+                  </button>
+                </form>
+              </details>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -147,6 +238,7 @@ export function EmailPayroll({
   const quantity = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<EmailPayment>();
   const [busy, setBusy] = useState(false);
+  const [resendingId, setResendingId] = useState<string>();
   const [error, setError] = useState("");
   function save(row: EmailPayment) {
     update([row, ...payments.filter((p) => p.id !== row.id)]);
@@ -198,6 +290,21 @@ export function EmailPayroll({
       );
     } finally {
       setBusy(false);
+    }
+  }
+  async function resend(id: string) {
+    setResendingId(id);
+    setError("");
+    try {
+      save(await request("resendPayment", { id }));
+    } catch (e) {
+      setError(
+        e instanceof TeamFailure
+          ? e.message
+          : "Couldn’t send the notification right now. Share the receipt link instead.",
+      );
+    } finally {
+      setResendingId(undefined);
     }
   }
   return (
@@ -291,7 +398,9 @@ export function EmailPayroll({
         excludeId={draft?.id}
         live={list.live}
         busy={busy}
+        resendingId={resendingId}
         onConfirm={(id, hash) => void confirm(id, hash)}
+        onResend={(id) => void resend(id)}
       />
     </div>
   );

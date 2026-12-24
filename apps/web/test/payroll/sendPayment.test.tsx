@@ -716,3 +716,76 @@ it("still shows Transfer successful when email confirmation awaits finality and 
   expect(submitTransfer).toHaveBeenCalledTimes(1);
   expect(confirmAttempts).toBe(2);
 });
+
+it("tucks recent email payments in a collapsible drawer with sign-in status and resend button", async () => {
+  const paidRow = {
+    id: "pay-history-1",
+    email: "alice@example.com",
+    shares: "0.023096545280900705",
+    nativeGift: "0.001",
+    payer: config.payer,
+    recipient: config.recipient,
+    hash: txHash,
+    mail: "Submitted",
+    created: 1_700_000_000_000,
+  };
+  const seenRow = {
+    ...paidRow,
+    id: "pay-history-2",
+    email: "bob@example.com",
+    shares: "0.05",
+    nativeGift: undefined,
+    recipientSeenAt: 1_700_000_120_000,
+  };
+  const request = vi.fn(async (action: string) => {
+    if (action === "list")
+      return {
+        sent: [],
+        received: [],
+        payments: [paidRow, seenRow],
+        live: true,
+        canInvite: true,
+      };
+    if (action === "resendPayment")
+      return { ...paidRow, resendCount: 1, mail: "Submitted" };
+    throw Error("unexpected action " + action);
+  });
+  vi.mocked(teamApi).mockReturnValue({
+    request: request as ReturnType<typeof teamApi>["request"],
+    invite: vi.fn(),
+  });
+
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: privyAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={privyAccount}
+          connect={vi.fn()}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+
+  const summary = await screen.findByText("Recent email payments (2)");
+  const drawer = summary.closest("details")!;
+  expect(drawer.open).toBe(false);
+  expect(screen.queryByLabelText("Recipient receipt link")).toBeNull();
+  expect(screen.getByText("0.023096 Compute + 0.001 HYPE")).toBeTruthy();
+  expect(screen.getByText("Not signed in yet")).toBeTruthy();
+  expect(screen.getByText("Recipient signed in")).toBeTruthy();
+
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Send notification again" })[0],
+  );
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith("resendPayment", {
+      id: "pay-history-1",
+    }),
+  );
+  expect(
+    await screen.findByText("Notification sent to alice@example.com."),
+  ).toBeTruthy();
+});

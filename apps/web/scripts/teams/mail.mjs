@@ -29,6 +29,7 @@ export function teamMailer(env, request = fetch, mainnet = false) {
       shares,
       nativeGift,
       workspace,
+      attempt,
     }) {
       const response = await request("https://api.resend.com/emails", {
         method: "POST",
@@ -37,7 +38,9 @@ export function teamMailer(env, request = fetch, mainnet = false) {
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer " + apiKey,
-          "Idempotency-Key": "payfold-invite-" + id,
+          "Idempotency-Key": attempt
+            ? "payfold-invite-" + id + "-r" + attempt
+            : "payfold-invite-" + id,
         },
         body: JSON.stringify({
           from: "Payfold <" + from + ">",

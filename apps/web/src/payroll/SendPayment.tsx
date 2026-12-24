@@ -95,6 +95,7 @@ export function SendPayment({ config, account, connect }: Props) {
     notice: string;
   }>({ directoryError: "", notice: "" });
   const [completed, setCompleted] = useState<CompletedTransfer>();
+  const [resendingId, setResendingId] = useState<string>();
   const [status, setStatus] = useState({ busy: false, error: "" });
 
   const {
@@ -338,6 +339,47 @@ export function SendPayment({ config, account, connect }: Props) {
     } finally {
       setStatus((s) => ({ ...s, busy: false }));
     }
+  }
+
+  async function resendEmail(id: string) {
+    if (!emailSender) return;
+    setResendingId(id);
+    clearError();
+    try {
+      const row = await teamApi(emailSender, config.deploymentBlockHash).request(
+        "resendPayment",
+        { id },
+      );
+      saveEmailRow(row);
+      const failed = row.mail === "Rejected" || row.mail === "Unconfirmed";
+      notify(
+        failed
+          ? "Email wasn’t delivered. Share the receipt link privately."
+          : "Notification sent to " + row.email + ".",
+        failed ? "attention" : "success",
+      );
+    } catch (err) {
+      const message =
+        err instanceof TeamFailure
+          ? err.message
+          : "Couldn’t send the notification right now. Share the receipt link instead.";
+      setError(message);
+      notify(message, "attention");
+    } finally {
+      setResendingId(undefined);
+    }
+  }
+
+  async function refreshEmailDirectory() {
+    if (!emailSender) return;
+    const list = await teamApi(emailSender, config.deploymentBlockHash).request(
+      "list",
+    );
+    setEmailState((e) => ({
+      ...e,
+      directory: list,
+      directoryError: "",
+    }));
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -750,41 +792,45 @@ export function SendPayment({ config, account, connect }: Props) {
           />
 
           {walletOnlyEmail && !directory && emailSender && (
-            <p className="hint">
+            <p className="hint sendHistoryPrompt">
               <button
                 type="button"
                 className="textLink"
                 disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const list = await teamApi(
-                      emailSender,
-                      config.deploymentBlockHash,
-                    ).request("list");
-                    setEmailState((e) => ({
-                      ...e,
-                      directory: list,
-                      directoryError: "",
-                    }));
-                  })
-                }
+                onClick={() => void run(refreshEmailDirectory)}
               >
-                Check previous email payments
+                Recent email payments
               </button>
             </p>
           )}
 
           {directory?.payments && directory.payments.length > 0 && (
-            <section className="sendHistory">
-              <h2>Recent email payments</h2>
-              <EmailPaymentList
-                payments={directory.payments}
-                excludeId={emailDraft?.id}
-                live={directory.live}
-                busy={busy}
-                onConfirm={(id, hash) => void confirmEmail(id, hash)}
-              />
-            </section>
+            <details className="overviewPanel sendHistoryPanel">
+              <summary>
+                Recent email payments ({directory.payments.length})
+              </summary>
+              <div className="sendHistoryBody">
+                <div className="sendHistoryBar">
+                  <button
+                    type="button"
+                    className="textLink"
+                    disabled={busy}
+                    onClick={() => void run(refreshEmailDirectory)}
+                  >
+                    Refresh status
+                  </button>
+                </div>
+                <EmailPaymentList
+                  payments={directory.payments}
+                  excludeId={emailDraft?.id}
+                  live={directory.live}
+                  busy={busy}
+                  resendingId={resendingId}
+                  onConfirm={(id, hash) => void confirmEmail(id, hash)}
+                  onResend={(id) => void resendEmail(id)}
+                />
+              </div>
+            </details>
           )}
         </>
       )}

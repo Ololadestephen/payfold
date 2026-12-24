@@ -143,6 +143,7 @@ const walletPaymentActions = new Set([
   "list",
   "preparePayment",
   "confirmPayment",
+  "resendPayment",
 ]);
   return async (user, scope, input) => {
     const { action, id, token } = input;
@@ -160,6 +161,9 @@ const walletPaymentActions = new Set([
       typeof action === "string" &&
       action.startsWith("workspace")
     ) {
+      if (!user.walletAuth && action === "workspaceList") {
+        store.payments.markRecipientSeen(scope, user);
+      }
       if (input.delivery === "email" || action === "workspaceResend")
         requireTeam(
           canEmail,
@@ -204,6 +208,7 @@ const walletPaymentActions = new Set([
               : {}),
           };
         }
+        store.payments.markRecipientSeen(scope, user);
         return {
           ...store.list(scope, user),
           live: canEmail,
@@ -222,6 +227,8 @@ const walletPaymentActions = new Set([
         });
       case "confirmPayment":
         return pay.finish(scope, user, input);
+      case "resendPayment":
+        return pay.resend(scope, user, input.id);
       case "paymentReceipt":
         return store.payments.receipt(scope, user, input.hash);
       case "review":

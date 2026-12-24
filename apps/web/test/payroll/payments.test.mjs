@@ -157,3 +157,120 @@ it("records a single payment on simultaneous confirmations and lost mail respons
     mail: "Unconfirmed",
   });
 });
+
+it("tracks when the recipient signs in and supports rate-limited notification resends", async ({
+  onTestFinished,
+}) => {
+  let now = 1_700_000_000_000;
+  const store = teamStore(":memory:", randomBytes(32), () => now);
+  onTestFinished(() => store.close());
+  const value = parseEther("0.01");
+  const from = owner.wallet;
+  const to = member.wallet;
+  const receipt = {
+    transactionHash: hash,
+    status: "success",
+    blockNumber: 11n,
+    blockHash,
+    logs: [
+      {
+        address: compute,
+        topics: encodeEventTopics({
+          abi: erc20Abi,
+          eventName: "Transfer",
+          args: { from, to },
+        }),
+        data: toHex(value, { size: 32 }),
+      },
+    ],
+  };
+  const tx = {
+    hash,
+    blockHash,
+    from,
+    to: compute,
+    value: 0n,
+    input: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "transfer",
+      args: [to, value],
+    }),
+  };
+  const node = {
+    getBlockNumber: () => 10n,
+    getTransactionReceipt: () => receipt,
+    getTransaction: () => tx,
+    getBlock: () => ({ hash: blockHash, number: 11n }),
+  };
+  const send = vi.fn(async () => Response.json({ id: "mail-ok" }));
+  const mailer = teamMailer(
+    {
+      PAYFOLD_MAIL: "resend",
+      PAYFOLD_FROM: "sender@example.org",
+      PAYFOLD_TREASURY: from,
+      RESEND_API_KEY: "re_fixture",
+    },
+    send,
+  );
+  const service = teamService({
+    store,
+    origin: "http://127.0.0.1:5173",
+    mailer,
+    clock: () => now,
+    payroll: {
+      recipient: async () => member,
+      treasury: from,
+      fork: forkPayments(node, async () => ({ config })),
+    },
+  });
+
+  const { id } = await service(owner, scope, prepare);
+  // Cannot resend before payment is verified
+  await expect(
+    service(owner, scope, { action: "resendPayment", id }),
+  ).rejects.toThrow(/Verify the payment/);
+
+  await service(owner, scope, { action: "confirmPayment", id, hash });
+  expect(
+    (await service(owner, scope, { action: "list" })).payments[0]
+      .recipientSeenAt,
+  ).toBeUndefined();
+
+  // Cooldown blocks immediate resend after a successful send
+  await expect(
+    service(owner, scope, { action: "resendPayment", id }),
+  ).rejects.toThrow(/Wait a minute/);
+
+  // After 60s, resend succeeds with a distinct Idempotency-Key (works for walletAuth senders too)
+  now += 61_000;
+  const resent1 = await service(
+    { ...owner, walletAuth: true },
+    scope,
+    { action: "resendPayment", id },
+  );
+  expect(resent1.resendCount).toBe(1);
+  expect(resent1.mail).toBe("Submitted");
+  expect(send.mock.calls[0][1].headers["Idempotency-Key"]).toBe(
+    "payfold-invite-" + id,
+  );
+  expect(send.mock.calls[1][1].headers["Idempotency-Key"]).toBe(
+    "payfold-invite-" + id + "-r1",
+  );
+
+  // Cap at 3 resends
+  now += 61_000;
+  await service(owner, scope, { action: "resendPayment", id });
+  now += 61_000;
+  await service(owner, scope, { action: "resendPayment", id });
+  now += 61_000;
+  await expect(
+    service(owner, scope, { action: "resendPayment", id }),
+  ).rejects.toThrow(/resend limit reached/);
+
+  // Recipient signs into Payfold and calls list -> marks recipientSeenAt automatically
+  now += 5_000;
+  await service(member, scope, { action: "list" });
+  const afterSignIn = (await service(owner, scope, { action: "list" }))
+    .payments[0];
+  expect(afterSignIn.recipientSeenAt).toBe(now);
+});

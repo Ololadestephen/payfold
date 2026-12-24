@@ -173,6 +173,9 @@ export type EmailPayment = {
   hash: Hex | null;
   mail: string | null;
   created: number;
+  recipientSeenAt?: number;
+  resendCount?: number;
+  resentAt?: number;
 };
 export type Directory = {
   payments?: EmailPayment[];
@@ -220,6 +223,7 @@ type Result = Record<
   list: Directory;
   preparePayment: EmailPayment;
   confirmPayment: EmailPayment;
+  resendPayment: EmailPayment;
   paymentReceipt: EmailPayment;
   review: Invitation;
   accept: Pick<

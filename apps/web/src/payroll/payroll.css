@@ -185,3 +185,131 @@
 .transferSuccessActions > * {
   flex: 1 1 10rem;
 }
+.sendHistoryPanel {
+  max-width: 40rem;
+  margin-top: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  background: var(--surface);
+  padding-inline: var(--inset);
+  overflow-wrap: anywhere;
+}
+.sendHistoryPanel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.sendHistoryPanel > summary::-webkit-details-marker {
+  display: none;
+}
+.sendHistoryPanel > summary::after {
+  content: "+";
+  color: var(--muted);
+  font-size: var(--lead);
+}
+.sendHistoryPanel[open] > summary::after {
+  content: "−";
+}
+.sendHistoryPanel[open] {
+  padding-bottom: var(--s4);
+}
+.sendHistoryPrompt {
+  max-width: 40rem;
+  margin-top: var(--s3);
+}
+.sendHistoryBody {
+  display: grid;
+  gap: var(--s3);
+}
+.sendHistoryBar {
+  display: flex;
+  justify-content: flex-end;
+}
+.emailPaymentList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--s3);
+}
+.emailPaymentRow {
+  display: grid;
+  gap: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.emailPaymentRow:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.emailPaymentTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1) var(--s3);
+  font-variant-numeric: tabular-nums;
+}
+.emailPaymentRecipient {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.emailPaymentMeta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  color: var(--muted);
+  font-size: var(--small);
+}
+.emailPaymentBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--s2);
+  border-radius: 999px;
+  font-size: var(--small);
+  background: var(--tint);
+  color: var(--muted);
+}
+.statusPill.signedIn {
+  background: var(--verified);
+  color: var(--success);
+  font-weight: 600;
+}
+.statusPill.warn {
+  background: var(--tint);
+  color: var(--danger);
+}
+.emailPaymentActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s1);
+}
+.emailPaymentActions .outline {
+  min-height: 36px;
+  padding: var(--s1) var(--s3);
+  font-size: var(--small);
+}
+.emailRecovery {
+  font-size: var(--small);
+}
+.emailRecovery > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.emailRecovery form {
+  margin-top: var(--s2);
+  display: grid;
+  gap: var(--s2);
+}

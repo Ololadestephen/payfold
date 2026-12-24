@@ -20,7 +20,16 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
  created INTEGER NOT NULL, hash TEXT UNIQUE, mail TEXT, details BLOB NOT NULL);
  CREATE INDEX IF NOT EXISTS payments_owner ON email_payments(scope,owner);`);
   function view(row) {
-    const { email, recipient, payer, shares, nativeGift } = open(row);
+    const {
+      email,
+      recipient,
+      payer,
+      shares,
+      nativeGift,
+      recipientSeenAt,
+      resendCount,
+      resentAt,
+    } = open(row);
     return {
       email,
       recipient,
@@ -31,6 +40,9 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
       hash: row.hash,
       mail: row.mail,
       created: row.created,
+      ...(recipientSeenAt ? { recipientSeenAt } : {}),
+      ...(resendCount ? { resendCount } : {}),
+      ...(resentAt ? { resentAt } : {}),
     };
   }
   function limit(user) {
@@ -106,7 +118,34 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
       row && user.emails.includes(open(row).email),
       "Sign in with the email and wallet that received this payment.",
     );
+    const stored = open(row);
+    if (!stored.recipientSeenAt) {
+      const updated = seal(row.id, { ...stored, recipientSeenAt: clock() });
+      db.prepare("UPDATE email_payments SET details=? WHERE id=?").run(
+        updated,
+        row.id,
+      );
+      return view({ ...row, details: updated });
+    }
     return view(row);
+  }
+  function markRecipientSeen(scope, user) {
+    if (!user || user.walletAuth || !user.emails?.length) return;
+    const rows = db
+      .prepare(
+        "SELECT id, details FROM email_payments WHERE scope=? AND member=? AND hash IS NOT NULL",
+      )
+      .all(scope, userKey(user));
+    const now = clock();
+    for (const row of rows) {
+      const stored = open(row);
+      if (!stored.recipientSeenAt && user.emails.includes(stored.email)) {
+        db.prepare("UPDATE email_payments SET details=? WHERE id=?").run(
+          seal(row.id, { ...stored, recipientSeenAt: now }),
+          row.id,
+        );
+      }
+    }
   }
   async function finish(scope, user, { id, hash, nativeGift }, verify, notify) {
     requireTeam(
@@ -138,10 +177,11 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
       proof?.nativeGift && proof.nativeGift > 0n
         ? display(proof.nativeGift, 18)
         : "0";
-    const updatedDetails =
-      confirmedGift !== (stored.nativeGift ?? "0")
-        ? seal(id, { ...stored, nativeGift: confirmedGift })
-        : row.details;
+    const updatedDetails = seal(id, {
+      ...stored,
+      nativeGift: confirmedGift,
+      confirmedAt: clock(),
+    });
     requireTeam(
       db
         .prepare(
@@ -162,7 +202,51 @@ export function paymentStore({ db, seal, open, userKey, clock }) {
     }
     return read(scope, user, id);
   }
-  return { limit, prepare, list, receipt, finish };
+  async function resend(scope, user, id, notify) {
+    requireTeam(typeof id === "string" && id.length > 0, "Payment unavailable.");
+    const draft = read(scope, user, id);
+    requireTeam(draft.hash, "Verify the payment before sending a notification.");
+    const row = db.prepare("SELECT * FROM email_payments WHERE id=?").get(id);
+    const stored = open(row);
+    const count = stored.resendCount ?? 0;
+    requireTeam(
+      count < 3,
+      "Notification resend limit reached. Share the receipt link privately.",
+      429,
+    );
+    const now = clock();
+    const lastSent =
+      draft.mail === "Rejected"
+        ? (stored.resentAt ?? 0)
+        : (stored.resentAt ?? stored.confirmedAt ?? 0);
+    requireTeam(
+      now - lastSent >= 60_000,
+      "Wait a minute before sending another notification.",
+      429,
+    );
+    limit(user);
+    const nextCount = count + 1;
+    const updatedDetails = seal(id, {
+      ...stored,
+      resendCount: nextCount,
+      resentAt: now,
+    });
+    db.prepare(
+      "UPDATE email_payments SET mail='Unconfirmed',details=? WHERE id=?",
+    ).run(updatedDetails, id);
+    try {
+      const mail = await notify({
+        ...draft,
+        hash: draft.hash,
+        attempt: nextCount,
+      });
+      db.prepare("UPDATE email_payments SET mail=? WHERE id=?").run(mail, id);
+    } catch {
+      // Delivery may have succeeded. Never resend automatically.
+    }
+    return read(scope, user, id);
+  }
+  return { limit, prepare, list, receipt, markRecipientSeen, finish, resend };
 }
 
 export function payrollService({
@@ -244,5 +328,19 @@ export function payrollService({
         : "Preview",
     );
   }
-  return { enabled, prepare, finish };
+  async function resend(scope, user, id) {
+    requireTeam(
+      enabled(user),
+      "Only the local treasury can send payment notifications.",
+      403,
+    );
+    requireTeam(
+      mailer.live,
+      "Email notifications are unavailable in preview mode. Share the receipt link instead.",
+    );
+    return payments.resend(scope, user, id, (draft) =>
+      mailer.send({ ...draft, link: origin + "/#/paid/" + draft.hash }),
+    );
+  }
+  return { enabled, prepare, finish, resend };
 }
