@@ -30,3 +30,28 @@ test-results/
 /apps/web/scorecard.png
 /apps/web/.vite/
 /apps/web/tsconfig.desloppify.json
+
+# Private service configuration and signing material
+*.env
+.envrc
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mnemonic
+secrets/
+keystore/
+id_ed25519
+id_rsa
+
+# Local team records, SQLite sidecars and exports
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.sql.gz
+*.backup
+*.bak
+*.log
