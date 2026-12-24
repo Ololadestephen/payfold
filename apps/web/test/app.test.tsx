@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { numberToHex } from "viem";
 import { config, openInvoice } from "./localFixture";
 import { installDialogShim } from "./dom";
 import { compute } from "../src/network/protocol";
+import { LOCAL_CHAIN_ID } from "../src/network/local";
 import { App } from "../src/app";
 
 const mocks = vi.hoisted(() => ({ loadConfig: vi.fn(), useInvoice: vi.fn() }));
@@ -26,6 +28,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  sessionStorage.clear();
   vi.unstubAllEnvs();
   cleanup();
   vi.unstubAllGlobals();
@@ -89,4 +92,61 @@ it("identifies a receipt tab even when the hash is invalid", async () => {
   expect(
     screen.getByRole("link", { name: "View activity" }).getAttribute("href"),
   ).toBe("#/activity");
+});
+
+it("keeps a connected browser wallet signed in after leaving to the landing page and returning", async () => {
+  const request = vi.fn(async ({ method }: { method: string }) => {
+    if (method === "eth_requestAccounts" || method === "eth_accounts")
+      return [config.payer];
+    if (method === "eth_chainId") return numberToHex(LOCAL_CHAIN_ID);
+    if (method === "eth_getBlockByNumber")
+      return { hash: config.deploymentBlockHash };
+    throw Error("Unexpected method: " + method);
+  });
+  vi.stubGlobal("ethereum", { request, on: vi.fn(), removeListener: vi.fn() });
+
+  render(<App />);
+  await screen.findByRole("heading", { name: "Invoice #0001" });
+  fireEvent.click(screen.getByRole("navigation").querySelector("button")!);
+  fireEvent.click(screen.getByRole("button", { name: /Continue with wallet/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Browser wallet" }));
+  await screen.findByRole("button", {
+    name: new RegExp(config.payer.slice(0, 6)),
+  });
+  expect(mocks.useInvoice).toHaveBeenLastCalledWith(
+    config,
+    1n,
+    config.payer,
+    0,
+  );
+
+  // Leave to the landing page and re-enter the app
+  act(() => {
+    history.replaceState(null, "", "/#/");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(
+    await screen.findByRole("link", { name: /Launch app/i }),
+  ).toBeTruthy();
+
+  act(() => {
+    history.replaceState(null, "", "/#/app");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  await screen.findByRole("heading", { name: "Invoice #0001" });
+  expect(
+    screen.getByRole("button", {
+      name: new RegExp(config.payer.slice(0, 6)),
+    }),
+  ).toBeTruthy();
+  expect(mocks.useInvoice).toHaveBeenLastCalledWith(
+    config,
+    1n,
+    config.payer,
+    0,
+  );
+  // Only connected once — no re-prompt after navigating back from landing page
+  expect(
+    request.mock.calls.filter(([c]) => c.method === "eth_requestAccounts"),
+  ).toHaveLength(1);
 });

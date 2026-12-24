@@ -389,7 +389,7 @@ it("offers Buy Compute directly in Send and connects or opens the purchase form"
 
   const browserAccount = {
     ...privyAccount,
-    name: "OKX Wallet",
+    name: "Browser wallet",
     team: undefined,
   };
   localStorage.setItem(

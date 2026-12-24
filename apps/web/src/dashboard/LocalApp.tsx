@@ -12,8 +12,10 @@ import { Brand } from "../site/Brand";
 import { TeamInvitation } from "../team/directory/TeamInvitation";
 import { subscribeInvite, pendingInvite } from "../team/directory/link";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -32,17 +34,44 @@ import { invoiceLink, routeFor } from "../links";
 import { useInvoice } from "../invoice/read";
 import { explain } from "../network/errors";
 import { useTransactions } from "../settlement/session";
-import type { Account } from "../account";
+import {
+  clearBrowserSession,
+  reconnectBrowser,
+  saveBrowserSession,
+  type Account,
+} from "../account";
 import { WalletPicker } from "./wallet";
 import { InvoiceCard } from "../invoice/card";
 import { TxHash, short } from "../ui";
 import { Editor } from "../invoice/editor";
 
-function Workspace({ config, hash }: { config: Config; hash: string }) {
+function Workspace({
+  config,
+  hash,
+  account,
+  setAccount: updateAccount,
+  walletResetNotice,
+  clearWalletResetNotice,
+}: {
+  config: Config;
+  hash: string;
+  account?: Account;
+  setAccount: (account?: Account) => void;
+  walletResetNotice: string;
+  clearWalletResetNotice: () => void;
+}) {
   const [picker, setPicker] = useState(false);
-  const [account, setAccount] = useState<Account>();
   const [intent, setIntent] = useState<Intent | undefined>(() =>
     returningFromGoogle() ? "return" : undefined,
+  );
+  const setAccount = useCallback(
+    (next?: Account) => {
+      if (next && !next.local && next.name === "Browser wallet")
+        saveBrowserSession(config, next.address);
+      else clearBrowserSession(config);
+      updateAccount(next);
+    },
+    [config, updateAccount],
   );
   const connected = account?.name === privyWalletName ? account : undefined;
   const session = useTransactions(config, account?.address);
@@ -70,21 +99,22 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
     session.setMessage("");
   }, [hash, session.setMessage]);
   useEffect(() => {
-    if (!account || account.local) return;
-    const reset = () => {
-      setAccount(undefined);
-      session.setMessage("Wallet changed. Reconnect to review again.");
-    };
-    const provider = account.provider;
-    provider.on("accountsChanged", reset);
-    provider.on("chainChanged", reset);
-    provider.on("disconnect", reset);
+    if (!walletResetNotice) return;
+    session.setMessage(walletResetNotice);
+    clearWalletResetNotice();
+  }, [walletResetNotice, clearWalletResetNotice, session.setMessage]);
+  const reconnected = useRef(false);
+  useEffect(() => {
+    if (account || reconnected.current) return;
+    reconnected.current = true;
+    let active = true;
+    void reconnectBrowser(config).then((restored) => {
+      if (active && restored) updateAccount(restored);
+    });
     return () => {
-      provider.removeListener("accountsChanged", reset);
-      provider.removeListener("chainChanged", reset);
-      provider.removeListener("disconnect", reset);
+      active = false;
     };
-  }, [account, session.setMessage]);
+  }, [account, config, updateAccount]);
   const connect = () => (connected ? setIntent("manage") : setPicker(true));
   const { blocked, attempt, warning, message } = session;
   const shared = { config, account, session, connect };
@@ -301,14 +331,38 @@ function Problem({
     </div>
   );
 }
-export default function LocalApp({ hash }: { hash: string }) {
-  const [config, setConfig] = useState<Config>();
+export default function LocalApp({
+  hash,
+  account,
+  setAccount,
+  config: cachedConfig,
+  setConfig: cacheConfig,
+  walletResetNotice = "",
+  clearWalletResetNotice = () => {},
+}: {
+  hash: string;
+  account?: Account;
+  setAccount?: (account?: Account) => void;
+  config?: Config;
+  setConfig?: (config: Config) => void;
+  walletResetNotice?: string;
+  clearWalletResetNotice?: () => void;
+}) {
+  const [localConfig, setLocalConfig] = useState<Config>();
+  const [localAccount, setLocalAccount] = useState<Account>();
   const [error, setError] = useState("");
+  const config = cachedConfig ?? localConfig;
+  const activeAccount = setAccount ? account : localAccount;
+  const updateAccount = setAccount ?? setLocalAccount;
   useEffect(() => {
+    if (config) return;
     loadConfig()
-      .then(setConfig)
+      .then((loaded) => {
+        if (cacheConfig) cacheConfig(loaded);
+        else setLocalConfig(loaded);
+      })
       .catch((e) => setError(explain(e)));
-  }, []);
+  }, [config, cacheConfig]);
   if (error)
     return (
       <>
@@ -330,5 +384,16 @@ export default function LocalApp({ hash }: { hash: string }) {
         </main>
       </>
     );
-  return config ? <Workspace config={config} hash={hash} /> : <Loading />;
+  return config ? (
+    <Workspace
+      config={config}
+      hash={hash}
+      account={activeAccount}
+      setAccount={updateAccount}
+      walletResetNotice={walletResetNotice}
+      clearWalletResetNotice={clearWalletResetNotice}
+    />
+  ) : (
+    <Loading />
+  );
 }

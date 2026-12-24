@@ -68,9 +68,9 @@ describe("wallet picker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("uses the OKX provider and waits for a separate network switch request", async () => {
+  it("uses the browser wallet provider and waits for a separate network switch request", async () => {
     const onChange = vi.fn();
-    const otherWallet = vi.fn();
+    const okxRequest = vi.fn();
     let chainId = "0x1";
     const target = `0x${LOCAL_CHAIN_ID.toString(16)}`;
     const request = vi.fn(async ({ method }: { method: string }) => {
@@ -88,17 +88,18 @@ describe("wallet picker", () => {
           throw Error(method);
       }
     });
-    const okx = { request };
-    vi.stubGlobal("ethereum", { request: otherWallet });
-    vi.stubGlobal("okxwallet", okx);
+    const ethereum = { request };
+    vi.stubGlobal("ethereum", ethereum);
+    vi.stubGlobal("okxwallet", { request: okxRequest });
     render(
       <WalletPicker config={config} onChange={onChange} close={vi.fn()} />,
     );
 
     fireEvent.click(screen.getByText("Continue with wallet"));
-    fireEvent.click(screen.getByRole("button", { name: "OKX Wallet" }));
+    expect(screen.queryByRole("button", { name: "OKX Wallet" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Browser wallet" }));
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "OKX Wallet reported chain ID 1",
+      "Browser wallet reported chain ID 1",
     );
     expect(request.mock.calls.map(([call]) => call.method)).toEqual([
       "eth_requestAccounts",
@@ -107,14 +108,14 @@ describe("wallet picker", () => {
     expect(onChange).not.toHaveBeenCalled();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Switch network in OKX Wallet" }),
+      screen.getByRole("button", { name: "Switch network in Browser wallet" }),
     );
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith({
         address: config.payer,
         local: false,
-        name: "OKX Wallet",
-        provider: okx,
+        name: "Browser wallet",
+        provider: ethereum,
       }),
     );
     expect(request).toHaveBeenCalledWith({
@@ -125,7 +126,7 @@ describe("wallet picker", () => {
       method: "eth_getBlockByNumber",
       params: ["0xa", false],
     });
-    expect(otherWallet).not.toHaveBeenCalled();
+    expect(okxRequest).not.toHaveBeenCalled();
   });
 });
 
@@ -164,7 +165,7 @@ it("shows only three sign-in choices and discovers providers inside wallet", asy
   fireEvent.click(google);
   expect(signIn.mock.calls).toEqual([["email"], ["google"]]);
   fireEvent.click(wallet);
-  expect(screen.getByText("OKX Wallet")).toBeTruthy();
+  expect(screen.queryByText("OKX Wallet")).toBeNull();
   expect(screen.getByText("Browser wallet")).toBeTruthy();
   expect(okx.request).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Back to sign in"));

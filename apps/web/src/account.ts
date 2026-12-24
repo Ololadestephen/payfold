@@ -125,21 +125,83 @@ export function localAccount(
 }
 
 export type BrowserWallet = {
-  name: "OKX Wallet" | "Browser wallet";
+  name: "Browser wallet";
   provider: EIP1193Provider;
 };
 
 export function browserWallets(): BrowserWallet[] {
-  const { okxwallet, ethereum } = window as Window & {
-    okxwallet?: EIP1193Provider;
+  const { ethereum } = window as Window & {
     ethereum?: EIP1193Provider;
   };
-  const wallets: BrowserWallet[] = [];
-  if (typeof okxwallet?.request === "function")
-    wallets.push({ name: "OKX Wallet", provider: okxwallet });
-  if (ethereum !== okxwallet && typeof ethereum?.request === "function")
-    wallets.push({ name: "Browser wallet", provider: ethereum });
-  return wallets;
+  return typeof ethereum?.request === "function"
+    ? [{ name: "Browser wallet", provider: ethereum }]
+    : [];
+}
+
+function browserSessionKey(config: Config) {
+  return "payfold:browser-wallet:" + config.deploymentBlockHash;
+}
+
+export function saveBrowserSession(config: Config, address: Address) {
+  try {
+    sessionStorage.setItem(browserSessionKey(config), address);
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+export function clearBrowserSession(config: Config) {
+  try {
+    sessionStorage.removeItem(browserSessionKey(config));
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
+
+function wrapBrowserAccount(
+  account: Address,
+  name: BrowserWallet["name"],
+  provider: EIP1193Provider,
+): Account {
+  return {
+    address: getAddress(account),
+    name,
+    local: false,
+    provider: MAINNET
+      ? {
+          on: provider.on.bind(provider),
+          removeListener: provider.removeListener.bind(provider),
+          request: (async (input: {
+            method: string;
+            params?: readonly unknown[];
+          }) => {
+            if (input.method !== "eth_sendTransaction")
+              return provider.request(
+                input as Parameters<EIP1193Provider["request"]>[0],
+              );
+            const tx = input.params?.[0] as
+              | Parameters<typeof capTransaction>[0]
+              | undefined;
+            if (!tx?.to || !tx.data || !isAddressEqual(tx.from, account))
+              throw Error("Check the sending wallet.");
+            const bounded = await capTransaction({
+              ...tx,
+              to: tx.to,
+              data: tx.data,
+            });
+            if (
+              Number(await provider.request({ method: "eth_chainId" })) !==
+              LOCAL_CHAIN_ID
+            )
+              throw Error("Select Elysium.");
+            return provider.request({
+              method: "eth_sendTransaction",
+              params: [bounded],
+            });
+          }) as EIP1193Provider["request"],
+        }
+      : provider,
+  };
 }
 
 export class WalletNetworkMismatch extends Error {
@@ -180,42 +242,47 @@ export async function connectBrowser(
     throw Error(
       `Wrong deployment. ${name} must use this Payfold session’s RPC.`,
     );
-  return {
-    address: getAddress(account),
-    name,
-    local: false,
-    provider: MAINNET
-      ? {
-          on: provider.on.bind(provider),
-          removeListener: provider.removeListener.bind(provider),
-          request: (async (input: {
-            method: string;
-            params?: readonly unknown[];
-          }) => {
-            if (input.method !== "eth_sendTransaction")
-              return provider.request(
-                input as Parameters<EIP1193Provider["request"]>[0],
-              );
-            const tx = input.params?.[0] as
-              Parameters<typeof capTransaction>[0] | undefined;
-            if (!tx?.to || !tx.data || !isAddressEqual(tx.from, account))
-              throw Error("Check the sending wallet.");
-            const bounded = await capTransaction({
-              ...tx,
-              to: tx.to,
-              data: tx.data,
-            });
-            if (
-              Number(await provider.request({ method: "eth_chainId" })) !==
-              99901
-            )
-              throw Error("Select Elysium.");
-            return provider.request({
-              method: "eth_sendTransaction",
-              params: [bounded],
-            });
-          }) as EIP1193Provider["request"],
-        }
-      : provider,
-  };
+  return wrapBrowserAccount(account, name, provider);
+}
+
+export async function reconnectBrowser(
+  config: Config,
+  wallet = browserWallets()[0],
+): Promise<Account | undefined> {
+  let saved: string | null = null;
+  try {
+    saved = sessionStorage.getItem(browserSessionKey(config));
+  } catch {
+    return undefined;
+  }
+  if (!saved || !isAddress(saved) || !wallet) {
+    if (saved) clearBrowserSession(config);
+    return undefined;
+  }
+  const { provider, name } = wallet;
+  try {
+    const accounts = await provider.request({ method: "eth_accounts" });
+    const account = Array.isArray(accounts) ? accounts[0] : undefined;
+    if (!account || !isAddress(account) || !isAddressEqual(account, saved)) {
+      clearBrowserSession(config);
+      return undefined;
+    }
+    const chain = Number(await provider.request({ method: "eth_chainId" }));
+    if (chain !== LOCAL_CHAIN_ID) {
+      clearBrowserSession(config);
+      return undefined;
+    }
+    const block = await provider.request({
+      method: "eth_getBlockByNumber",
+      params: [`0x${BigInt(config.deploymentBlock).toString(16)}`, false],
+    });
+    if (block?.hash !== config.deploymentBlockHash) {
+      clearBrowserSession(config);
+      return undefined;
+    }
+    return wrapBrowserAccount(account, name, provider);
+  } catch {
+    clearBrowserSession(config);
+    return undefined;
+  }
 }

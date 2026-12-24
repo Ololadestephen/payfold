@@ -39,7 +39,7 @@ it("rejects a browser wallet connected to another Anvil session before any signa
   const wallet = {
     address: config.payer,
     local: false,
-    name: "OKX Wallet",
+    name: "Browser wallet",
     provider: {
       request: async ({ method }: { method: string }) => {
         methods.push(method);

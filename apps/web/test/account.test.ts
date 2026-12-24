@@ -2,11 +2,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeFunctionData, numberToHex } from "viem";
 import { abi } from "../src/abi";
-import { connectBrowser, localAccount } from "../src/account";
+import {
+  clearBrowserSession,
+  connectBrowser,
+  localAccount,
+  reconnectBrowser,
+  saveBrowserSession,
+} from "../src/account";
 import { config } from "./localFixture";
 import { LOCAL_CHAIN_ID } from "../src/network/local";
 
-afterEach(vi.unstubAllGlobals);
+afterEach(() => {
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 describe("wallet connection", () => {
   it("reports a missing or empty wallet", async () => {
@@ -77,5 +86,33 @@ describe("wallet connection", () => {
         ],
       }),
     ).rejects.toThrow(/Invalid local transaction/);
+  });
+
+  it("silently reconnects a previously authorized browser wallet without prompting", async () => {
+    const request = vi.fn(async ({ method }: { method: string }) => {
+      if (method === "eth_accounts") return [config.payer];
+      if (method === "eth_chainId") return numberToHex(LOCAL_CHAIN_ID);
+      if (method === "eth_getBlockByNumber")
+        return { hash: config.deploymentBlockHash };
+      throw Error("Unexpected method: " + method);
+    });
+    vi.stubGlobal("ethereum", { request, on: vi.fn(), removeListener: vi.fn() });
+    expect(await reconnectBrowser(config)).toBeUndefined();
+    expect(request).not.toHaveBeenCalled();
+
+    saveBrowserSession(config, config.payer);
+    await expect(reconnectBrowser(config)).resolves.toMatchObject({
+      address: config.payer,
+      name: "Browser wallet",
+      local: false,
+    });
+    expect(request.mock.calls.map(([c]) => c.method)).toEqual([
+      "eth_accounts",
+      "eth_chainId",
+      "eth_getBlockByNumber",
+    ]);
+
+    clearBrowserSession(config);
+    expect(await reconnectBrowser(config)).toBeUndefined();
   });
 });

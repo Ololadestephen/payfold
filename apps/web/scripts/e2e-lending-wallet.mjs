@@ -81,7 +81,7 @@ try {
     });
   });
   await page.addInitScript(() => {
-    window.okxwallet = {
+    window.ethereum = {
       on() {},
       removeListener() {},
       async request(input) {
@@ -95,7 +95,7 @@ try {
   await page.goto("http://127.0.0.1:5173/#/borrow");
   await click("Sign in");
   await click("Continue with wallet");
-  await click("OKX Wallet");
+  await click("Browser wallet");
   await click("Morpho simulation");
   await enter("Deposit", "1");
   await click("Approve Compute");

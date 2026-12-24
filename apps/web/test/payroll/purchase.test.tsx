@@ -36,7 +36,7 @@ afterEach(() => {
 });
 const account = {
   address: config.payer,
-  name: "OKX Wallet",
+  name: "Browser wallet",
   local: false as const,
   provider: { request: vi.fn() } as unknown as EIP1193Provider,
 };
