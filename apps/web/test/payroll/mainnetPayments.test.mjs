@@ -252,5 +252,35 @@ describe("hosted mainnet dual-RPC payment verification", () => {
     await expect(
       splitGift.verify(scope, { ...draft, nativeGift: undefined }, txHash),
     ).rejects.toThrow(/confirmation pending/);
+
+    // Missing finalized tag on one restarted RPC succeeds ONLY when it matches the other RPC's finalized block hash
+    const finHash = "0x" + "f".repeat(64);
+    const baseMissing = makeReader({ txHash, finalizedNumber: 12n, finalizedHash: finHash });
+    const restartedReader = {
+      ...baseMissing,
+      getBlock: async (arg) => {
+        if (arg?.blockTag === "finalized")
+          throw new Error("finalized block not found");
+        if (arg?.blockNumber === 1n) return { number: 1n, hash: scope };
+        if (arg?.blockNumber === 12n) return { number: 12n, hash: finHash };
+        return baseMissing.getBlock(arg);
+      },
+    };
+    const healthyReader = makeReader({ txHash, finalizedNumber: 12n, finalizedHash: finHash, txBlockHash: finHash });
+    const resilient = mainnetPayments(release, [restartedReader, healthyReader]);
+    expect(await resilient.head(scope)).toBe(14n);
+    const restartedMismatch = {
+      ...restartedReader,
+      getBlock: async (arg) => {
+        if (arg?.blockTag === "finalized")
+          throw new Error("finalized block not found");
+        if (arg?.blockNumber === 1n) return { number: 1n, hash: scope };
+        if (arg?.blockNumber === 12n) return { number: 12n, hash: "0x" + "9".repeat(64) };
+        return baseMissing.getBlock(arg);
+      },
+    };
+    await expect(
+      mainnetPayments(release, [restartedMismatch, healthyReader]).head(scope),
+    ).rejects.toThrow(/deployment not verified/);
   });
 });

@@ -46,24 +46,42 @@ export function mainnetPayments(release, readers = nodes) {
     "Invalid Payfold release.",
   );
   const blockNumber = BigInt(height);
+  function isMissingFinalized(error) {
+    return (
+      error instanceof Error &&
+      /finalized block not found/i.test(error.message)
+    );
+  }
+  async function readOptionalFinalized(reader) {
+    try {
+      return await reader.getBlock({ blockTag: "finalized" });
+    } catch (error) {
+      if (isMissingFinalized(error)) return null;
+      throw error;
+    }
+  }
   async function check(reader) {
     const [chain, block, finalized, code, asset, latest] = await Promise.all([
       reader.getChainId(),
       reader.getBlock({ blockNumber }),
-      reader.getBlock({ blockTag: "finalized" }),
+      readOptionalFinalized(reader),
       reader.getCode({ address }),
       reader.getCode({ address: compute }),
       reader.getBlockNumber({ cacheTime: 0 }),
     ]);
+    const validFinalized =
+      finalized === null ||
+      (finalized.number >= blockNumber &&
+        finalized.number <= latest &&
+        isHash(finalized.hash) &&
+        finalized.hash !== zeroHash &&
+        (finalized.number !== blockNumber || finalized.hash === scope));
     requireTeam(
       chain === 99901 &&
         block.number === blockNumber &&
         block.hash === scope &&
-        finalized.number >= blockNumber &&
-        finalized.number <= latest &&
-        isHash(finalized.hash) &&
-        finalized.hash !== zeroHash &&
-        (finalized.number !== blockNumber || finalized.hash === scope) &&
+        latest >= blockNumber &&
+        validFinalized &&
         code &&
         keccak256(code) === runtime &&
         asset &&
@@ -71,31 +89,54 @@ export function mainnetPayments(release, readers = nodes) {
       "Elysium deployment not verified. No email sent.",
       503,
     );
-    return { latest, finalized };
+    return { reader, latest, finalized };
+  }
+  async function checkAll() {
+    const [a, b] = await Promise.all(readers.map(check));
+    if (a.finalized && b.finalized) return [a, b];
+    const anchor = a.finalized ? a : b.finalized ? b : null;
+    const missing = a.finalized ? b : a;
+    requireTeam(
+      anchor !== null,
+      "Elysium deployment not verified. No email sent.",
+      503,
+    );
+    const matched = await missing.reader.getBlock({
+      blockNumber: anchor.finalized.number,
+    });
+    requireTeam(
+      missing.latest >= anchor.finalized.number &&
+        matched.number === anchor.finalized.number &&
+        matched.hash === anchor.finalized.hash,
+      "Elysium deployment not verified. No email sent.",
+      503,
+    );
+    missing.finalized = anchor.finalized;
+    return [a, b];
   }
   async function head(session) {
     requireTeam(session === scope);
-    const [a, b] = await Promise.all(readers.map(check));
+    const [a, b] = await checkAll();
     return a.latest > b.latest ? a.latest : b.latest;
   }
   async function verify(session, draft, hash) {
     requireTeam(session === scope);
-    const proofs = await Promise.all(
-      readers.map(async (reader) => {
-        const [{ finalized }, proof] = await Promise.all([
-          check(reader),
-          verifyTransfer(reader, draft, hash, address),
-        ]);
-        requireTeam(
-          proof.blockNumber <= finalized.number &&
-            (proof.blockNumber !== finalized.number ||
-              proof.hash === finalized.hash),
-          "Payment is awaiting finality. Check Activity and verify the original transaction later.",
-          409,
-        );
-        return proof;
-      }),
-    );
+    const [checks, proofs] = await Promise.all([
+      checkAll(),
+      Promise.all(
+        readers.map((reader) => verifyTransfer(reader, draft, hash, address)),
+      ),
+    ]);
+    checks.forEach(({ finalized }, i) => {
+      const proof = proofs[i];
+      requireTeam(
+        proof.blockNumber <= finalized.number &&
+          (proof.blockNumber !== finalized.number ||
+            proof.hash === finalized.hash),
+        "Payment is awaiting finality. Check Activity and verify the original transaction later.",
+        409,
+      );
+    });
     requireTeam(
       proofs[0].hash === proofs[1].hash &&
         proofs[0].blockNumber === proofs[1].blockNumber &&

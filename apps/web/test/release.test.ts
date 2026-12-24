@@ -95,3 +95,73 @@ it("confirms dual-RPC inclusion before L1 finality and distinguishes finalized b
   );
   vi.unstubAllGlobals();
 });
+
+it("cross-verifies finalized head when one RPC temporarily returns finalized block not found", async () => {
+  const targetHash = ("0x" + "11".repeat(32)) as `0x${string}`;
+  const finHash = ("0x" + "22".repeat(32)) as `0x${string}`;
+  let mismatchCanonical = false;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "[]"));
+    const items = Array.isArray(body) ? body : [body];
+    const isMontra = String(url).includes("montramarkets");
+    const out = items.map(
+      ({ id, method, params }: { id: number; method: string; params: string[] }) => {
+        if (method === "eth_chainId")
+          return { id, jsonrpc: "2.0", result: "0x1863d" };
+        if (method === "eth_getBlockByNumber") {
+          const tag = params[0];
+          if (tag === "latest")
+            return {
+              id,
+              jsonrpc: "2.0",
+              result: { number: "0x30", hash: finHash },
+            };
+          if (tag === "finalized") {
+            if (isMontra)
+              return {
+                id,
+                jsonrpc: "2.0",
+                error: { code: -32000, message: "finalized block not found" },
+              };
+            return {
+              id,
+              jsonrpc: "2.0",
+              result: { number: "0x25", hash: finHash },
+            };
+          }
+          if (tag === "0x25")
+            return {
+              id,
+              jsonrpc: "2.0",
+              result: {
+                number: "0x25",
+                hash:
+                  mismatchCanonical && isMontra
+                    ? ("0x" + "ee".repeat(32))
+                    : finHash,
+              },
+            };
+          return {
+            id,
+            jsonrpc: "2.0",
+            result: { number: "0x10", hash: targetHash },
+          };
+        }
+        throw Error("Unexpected method: " + method);
+      },
+    );
+    return Response.json(Array.isArray(body) ? out : out[0]);
+  });
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("MODE", "mainnet");
+  vi.resetModules();
+  const { confirmPublicBlock } = await import("../src/network/release");
+
+  await expect(confirmPublicBlock(0x10n, targetHash)).resolves.toBeUndefined();
+
+  mismatchCanonical = true;
+  await expect(confirmPublicBlock(0x10n, targetHash)).rejects.toThrow(
+    "Waiting for both networks",
+  );
+  vi.unstubAllGlobals();
+});

@@ -40,15 +40,45 @@ function coversBlock(head: BlockRef, number: bigint, hash: Hex) {
     (head.number !== number || head.hash === hash)
   );
 }
+function isMissingFinalized(error: unknown) {
+  return (
+    error instanceof Error &&
+    /finalized block not found/i.test(error.message)
+  );
+}
+async function readOptionalFinalized(reader: (typeof readers)[number]) {
+  try {
+    return await reader.getBlock({ blockTag: "finalized" });
+  } catch (error) {
+    if (isMissingFinalized(error)) return null;
+    throw error;
+  }
+}
+async function crossConfirmFinalized(
+  missingReader: (typeof readers)[number],
+  latest: bigint,
+  finalized: NonNullable<BlockRef>,
+) {
+  if (finalized.number === null || !finalized.hash || latest < finalized.number)
+    return false;
+  const matched = await missingReader
+    .getBlock({ blockNumber: finalized.number })
+    .catch(() => null);
+  return (
+    matched !== null &&
+    matched.number === finalized.number &&
+    matched.hash === finalized.hash
+  );
+}
 export async function confirmPublicInclusion(number: bigint, hash: Hex) {
   if (number <= 0n || !isHash(hash) || hash === zeroHash)
     throw Error("Invalid block reference.");
-  const statuses = await Promise.all(
+  const checks = await Promise.all(
     readers.map(async (reader) => {
       const [chain, latest, finalized, block] = await Promise.all([
         reader.getChainId(),
         reader.getBlock({ blockTag: "latest" }),
-        reader.getBlock({ blockTag: "finalized" }).catch(() => null),
+        readOptionalFinalized(reader).catch(() => null),
         reader.getBlock({ blockNumber: number }),
       ]);
       const valid =
@@ -60,32 +90,29 @@ export async function confirmPublicInclusion(number: bigint, hash: Hex) {
         throw Error(
           "Waiting for both networks to confirm the same Elysium block.",
         );
-      return coversBlock(finalized, number, hash);
+      return { reader, latest: latest.number, finalized };
     }),
   );
-  return { finalized: statuses.every(Boolean) };
+  const covered = checks.map((c) => coversBlock(c.finalized, number, hash));
+  if (covered.every(Boolean)) return { finalized: true };
+  if (checks.every((c) => c.finalized !== null)) return { finalized: false };
+  const anchor = checks.find((c) => coversBlock(c.finalized, number, hash));
+  const missing = checks.find((c) => c.finalized === null);
+  if (!anchor?.finalized || !missing) return { finalized: false };
+  return {
+    finalized: await crossConfirmFinalized(
+      missing.reader,
+      missing.latest,
+      anchor.finalized,
+    ),
+  };
 }
 export async function confirmPublicBlock(number: bigint, hash: Hex) {
-  if (number <= 0n || !isHash(hash) || hash === zeroHash)
-    throw Error("Invalid block reference.");
-  await Promise.all(
-    readers.map(async (reader) => {
-      const [chain, head, block] = await Promise.all([
-        reader.getChainId(),
-        reader.getBlock({ blockTag: "finalized" }),
-        reader.getBlock({ blockNumber: number }),
-      ]);
-      const valid =
-        chain === ELYSIUM_CHAIN_ID &&
-        block.number === number &&
-        block.hash === hash &&
-        coversBlock(head, number, hash);
-      if (!valid)
-        throw Error(
-          "Waiting for both networks to confirm the same Elysium block.",
-        );
-    }),
-  );
+  const { finalized } = await confirmPublicInclusion(number, hash);
+  if (!finalized)
+    throw Error(
+      "Waiting for both networks to confirm the same Elysium block.",
+    );
 }
 export function feeLimits() {
   const price = import.meta.env.VITE_PAYFOLD_MAX_GAS_PRICE_WEI;
@@ -141,7 +168,36 @@ export function releaseTransport() {
     const request = async (
       ...[input, options]: Parameters<typeof underlying.request>
     ) => {
-      const response = await underlying.request(input, options);
+      let response: unknown;
+      try {
+        response = await underlying.request(input, options);
+      } catch (error) {
+        const params = Array.isArray(input.params) ? input.params : [];
+        if (
+          input.method === "eth_getBlockByNumber" &&
+          params[0] === "finalized" &&
+          isMissingFinalized(error)
+        ) {
+          const fallback = (await readers[1].request(
+            input as Parameters<(typeof readers)[1]["request"]>[0],
+          )) as { number?: Hex; hash?: Hex } | null;
+          if (!fallback?.number || !fallback?.hash) throw error;
+          const matched = (await underlying.request(
+            {
+              method: "eth_getBlockByNumber",
+              params: [fallback.number, Boolean(params[1])],
+            },
+            options,
+          )) as { number?: Hex; hash?: Hex } | null;
+          if (
+            matched?.number !== fallback.number ||
+            matched?.hash !== fallback.hash
+          )
+            throw error;
+          return matched;
+        }
+        throw error;
+      }
       if (input.method === "eth_getTransactionReceipt" && response) {
         const receipt = response as { blockNumber: Hex; blockHash: Hex };
         // Null preserves viem's pending-receipt polling until both RPCs agree on inclusion.
