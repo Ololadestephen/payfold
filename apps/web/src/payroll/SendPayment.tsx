@@ -5,7 +5,7 @@ import {
   type SendDraft,
 } from "./sendDraft";
 import { useEffect, useState, type FormEvent } from "react";
-import { isHash, type Hex } from "viem";
+import { isHash, type Address, type Hex } from "viem";
 import { Send } from "lucide-react";
 import type { Account } from "../account";
 import { amount, display } from "../amounts";
@@ -31,7 +31,6 @@ import { classifyDestination, resolveComputeAmount } from "./destination";
 import { GasGiftOption } from "./GasGiftOption";
 import { parseOptionalGift } from "./gasGift";
 import {
-  decimals,
   pendingTransfer,
   reviewTransfer,
   submitTransfer,
@@ -44,8 +43,22 @@ import {
   TransferReviewModal,
   type TransferReview,
 } from "./TransferForm";
+import {
+  describeTransferOutcome,
+  StepApprovedNotice,
+  TransferSuccess,
+  type ApprovedStep,
+  type CompletedTransfer,
+} from "./TransferSuccess";
 import { BuyCompute } from "../team/BuyCompute";
 import "./payroll.css";
+
+type EmailCompletionDetails = {
+  email: string;
+  shares: string;
+  to: Address;
+  finalized?: boolean;
+};
 
 type Props = {
   config: Config;
@@ -76,6 +89,7 @@ export function SendPayment({ config, account, connect }: Props) {
     balance?: bigint;
     pending?: ReturnType<typeof pendingTransfer>;
     review?: TransferReview;
+    approvedStep?: ApprovedStep;
   }>({});
   const [emailState, setEmailState] = useState<{
     directory?: Directory;
@@ -83,6 +97,7 @@ export function SendPayment({ config, account, connect }: Props) {
     draft?: EmailPayment;
     notice: string;
   }>({ directoryError: "", notice: "" });
+  const [completed, setCompleted] = useState<CompletedTransfer>();
   const [status, setStatus] = useState({ busy: false, error: "" });
 
   const {
@@ -92,7 +107,7 @@ export function SendPayment({ config, account, connect }: Props) {
     giftEnabled,
     giftText,
   } = form;
-  const { balance, pending, review } = walletState;
+  const { balance, pending, review, approvedStep } = walletState;
   const {
     directory,
     directoryError,
@@ -104,6 +119,10 @@ export function SendPayment({ config, account, connect }: Props) {
   const setError = (msg: string) => setStatus((s) => ({ ...s, error: msg }));
   const setReview = (next?: TransferReview) =>
     setWalletState((w) => ({ ...w, review: next }));
+  const clearApproved = () =>
+    setWalletState((w) =>
+      w.approvedStep ? { ...w, approvedStep: undefined } : w,
+    );
   const setEmailDraft = (next?: EmailPayment) =>
     setEmailState((e) => ({ ...e, draft: next }));
   const resetForm = () =>
@@ -242,83 +261,92 @@ export function SendPayment({ config, account, connect }: Props) {
     if (!account) return;
     const result = await verifyTransfer(config, account.address, supplied);
     setWalletState((w) => ({ ...w, pending: undefined }));
-    if (result.status === "reverted") {
-      notify(
-        result.step === "send" && (result.order.nativeGift ?? 0n) > 0n
-          ? "Transfer reverted. No Compute or HYPE moved. You can remove the HYPE gift and review again."
-          : "Transfer reverted. No payment was made.",
-        "attention",
-        result.hash,
-      );
+    const outcome = describeTransferOutcome(result, "Review payment");
+    if (outcome.kind === "reverted") {
+      notify(outcome.message, "attention", outcome.hash);
       return;
     }
-    if (result.step === "approve" || result.step === "revoke") {
-      const pendingFinality = result.finalized === false;
-      notify(
-        result.step === "approve"
-          ? pendingFinality
-            ? "Compute approval included on Elysium (awaiting finality). Click Review payment to send Compute and HYPE."
-            : "Compute approval confirmed. Click Review payment to send Compute and HYPE."
-          : pendingFinality
-            ? "Previous Compute approval cleared on Elysium (awaiting finality). Review again to continue."
-            : "Previous Compute approval cleared. Review again to continue.",
-        "success",
-        result.hash,
-      );
+    if (outcome.kind === "step") {
+      setWalletState((w) => ({
+        ...w,
+        approvedStep: { step: outcome.step, hash: outcome.hash },
+      }));
+      notify(outcome.message, "success", outcome.hash);
       return;
     }
-    const { order } = result;
-    const giftSuffix =
-      order.nativeGift && order.nativeGift > 0n
-        ? " + " + display(order.nativeGift) + " HYPE"
-        : "";
-    notify(
-      display(order.value, decimals[order.currency]) +
-        " " +
-        order.currency +
-        giftSuffix +
-        (result.finalized === false
-          ? " included on Elysium (awaiting finality)."
-          : " sent."),
-      "success",
-      result.hash,
-    );
+    setWalletState((w) => ({ ...w, approvedStep: undefined }));
+    notify(outcome.message, "success", outcome.completed.hash);
+    setCompleted(outcome.completed);
     resetForm();
   }
 
-  async function confirmEmail(id: string, hash: string, nativeGift?: string) {
+  async function confirmEmail(
+    id: string,
+    hash: string,
+    nativeGift?: string,
+    details?: EmailCompletionDetails,
+  ) {
     if (!emailSender) return;
-    setEmailDraft(undefined);
     setStatus({ busy: true, error: "" });
     const persistedGift =
       nativeGift ?? readReviewedEmailGift(config.deploymentBlockHash, id);
+    const trimmed = hash.trim();
+    const validHash = isHash(trimmed) ? (trimmed as Hex) : undefined;
     try {
       const row = await teamApi(emailSender, config.deploymentBlockHash).request(
         "confirmPayment",
         {
           id,
-          hash: hash.trim(),
+          hash: trimmed,
           ...(persistedGift ? { nativeGift: persistedGift } : {}),
         },
       );
       clearReviewedEmailGift(config.deploymentBlockHash, id);
       saveEmailRow(row);
+      setEmailDraft(undefined);
       resetForm();
-      if (row.mail === "Rejected" || row.mail === "Unconfirmed") {
-        setEmailState((e) => ({
-          ...e,
-          notice:
-            "Payment confirmed on-chain, but the email notification wasn’t delivered. Share the receipt link below instead of paying again.",
-        }));
+      const mailFailed = row.mail === "Rejected" || row.mail === "Unconfirmed";
+      const notice = mailFailed
+        ? "Payment confirmed on-chain, but the email notification wasn’t delivered. Share the receipt link below instead of paying again."
+        : "";
+      if (notice) setEmailState((e) => ({ ...e, notice }));
+      if (row.hash) {
+        setCompleted({
+          currency: "Compute",
+          amountText: row.shares,
+          giftText: row.nativeGift,
+          to: row.recipient,
+          email: row.email,
+          hash: row.hash,
+          finalized: true,
+          emailId: row.id,
+          mailStatus: row.mail,
+          mailNotice: notice || undefined,
+        });
       }
     } catch (err) {
-      const trimmed = hash.trim();
       const message =
         err instanceof TeamFailure
           ? err.message
           : "Your transfer succeeded, but we couldn’t record or send the email notification. Don’t pay again. Verify the original transaction hash under Recent email payments below.";
       setError(message);
-      notify(message, "attention", isHash(trimmed) ? (trimmed as Hex) : undefined);
+      notify(message, "attention", validHash);
+      setEmailDraft(undefined);
+      if (details && validHash) {
+        setCompleted({
+          currency: "Compute",
+          amountText: details.shares,
+          giftText: persistedGift,
+          to: details.to,
+          email: details.email,
+          hash: validHash,
+          finalized: details.finalized ?? false,
+          emailId: id,
+          mailNotice: message,
+          mailRetryable: true,
+        });
+        resetForm();
+      }
     } finally {
       setStatus((s) => ({ ...s, busy: false }));
     }
@@ -468,6 +496,33 @@ export function SendPayment({ config, account, connect }: Props) {
                 busy={busy}
                 onVerify={(hash) => void run(() => verifyDirect(hash))}
               />
+            ) : completed ? (
+              <TransferSuccess
+                completed={completed}
+                busy={busy}
+                onSendAgain={() => {
+                  setCompleted(undefined);
+                  setEmailState((e) => ({ ...e, notice: "" }));
+                  clearError();
+                  resetForm();
+                }}
+                onRetryEmail={
+                  completed.emailId && completed.email
+                    ? () =>
+                        void confirmEmail(
+                          completed.emailId!,
+                          completed.hash,
+                          completed.giftText,
+                          {
+                            email: completed.email!,
+                            shares: completed.amountText,
+                            to: completed.to,
+                            finalized: completed.finalized,
+                          },
+                        )
+                    : undefined
+                }
+              />
             ) : emailDraft ? (
               <div className="stack">
                 <h2>Review email payment</h2>
@@ -497,8 +552,13 @@ export function SendPayment({ config, account, connect }: Props) {
                         emailDraft.id,
                         nativeGift,
                       ),
-                    verified: (hash, nativeGift) =>
-                      confirmEmail(emailDraft.id, hash, nativeGift),
+                    verified: (hash, nativeGift, finalized) =>
+                      confirmEmail(emailDraft.id, hash, nativeGift, {
+                        email: emailDraft.email,
+                        shares: emailDraft.shares,
+                        to: emailDraft.recipient,
+                        finalized,
+                      }),
                   }}
                 />
                 <button
@@ -517,6 +577,12 @@ export function SendPayment({ config, account, connect }: Props) {
                     {balance > 0n && <UsdEstimate shares={balance} />}
                   </p>
                 )}
+                {approvedStep && !isEmail && (
+                  <StepApprovedNotice
+                    approved={approvedStep}
+                    buttonLabel="Review payment"
+                  />
+                )}
                 <label htmlFor="send-recipient">
                   Email or wallet address
                   <input
@@ -532,6 +598,7 @@ export function SendPayment({ config, account, connect }: Props) {
                     onChange={(e) => {
                       setForm((f) => ({ ...f, recipient: e.target.value }));
                       clearError();
+                      clearApproved();
                     }}
                   />
                 </label>
@@ -630,6 +697,7 @@ export function SendPayment({ config, account, connect }: Props) {
                   onChange={(e) => {
                     setForm((f) => ({ ...f, amount: e.target.value }));
                     clearError();
+                    clearApproved();
                   }}
                 />
 
@@ -687,8 +755,8 @@ export function SendPayment({ config, account, connect }: Props) {
               </form>
             )}
 
-            {error && <p role="alert">{error}</p>}
-            {emailNotice && <p role="status">{emailNotice}</p>}
+            {!completed && error && <p role="alert">{error}</p>}
+            {!completed && emailNotice && <p role="status">{emailNotice}</p>}
             {busy && <p role="status">Checking payment…</p>}
           </section>
 

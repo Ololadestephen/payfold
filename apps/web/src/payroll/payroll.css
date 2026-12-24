@@ -151,3 +151,56 @@
 .sendPayment .amountMode .choice {
   min-height: 44px;
 }
+.transferSuccess {
+  display: grid;
+  gap: var(--s4);
+}
+.transferSuccessHead {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.transferSuccessHead > svg {
+  color: var(--success);
+  flex: none;
+}
+.transferSuccessHead h2 {
+  margin: 0;
+}
+.transferSuccessHead .hint {
+  margin-top: var(--s1);
+  color: var(--muted);
+}
+.transferSuccessTx {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+.transferSuccessActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.transferSuccessActions > * {
+  flex: 1 1 10rem;
+}
+.transferStepDone {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--verified);
+  border: 1px solid var(--line);
+}
+.transferStepDone > svg {
+  color: var(--success);
+  flex: none;
+  margin-top: 2px;
+}
+.transferStepDone p {
+  margin: var(--s1) 0 var(--s2);
+  color: var(--muted);
+  font-size: var(--small);
+}

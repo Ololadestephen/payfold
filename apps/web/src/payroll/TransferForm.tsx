@@ -1,7 +1,7 @@
 import { MAINNET } from "../network/release";
 import type { Account } from "../account";
 import { useEffect, useState } from "react";
-import { type Address } from "viem";
+import { isAddressEqual, type Address } from "viem";
 import { display } from "../amounts";
 import { UsdEstimate } from "../MarketPrice";
 import { useTransactionNotice } from "../TransactionNotice";
@@ -9,6 +9,13 @@ import { usePortfolioWallet } from "../contributor/portfolio/WalletContext";
 import { explain } from "../network/errors";
 import type { Config } from "../network/local";
 import { Modal, TxHash } from "../ui";
+import {
+  describeTransferOutcome,
+  StepApprovedNotice,
+  TransferSuccess,
+  type ApprovedStep,
+  type CompletedTransfer,
+} from "./TransferSuccess";
 import { GasGiftOption } from "./GasGiftOption";
 import {
   isLowNativeBalance,
@@ -175,7 +182,11 @@ type Props = {
   emailPayment?: {
     email: string;
     beforeSign?: (nativeGift?: string) => void;
-    verified: (hash: string, nativeGift?: string) => Promise<void>;
+    verified: (
+      hash: string,
+      nativeGift?: string,
+      finalized?: boolean,
+    ) => Promise<void>;
   };
 };
 export function TransferForm(props: Props) {
@@ -216,6 +227,8 @@ function Payment({
   const [review, setReview] =
     useState<Awaited<ReturnType<typeof reviewTransfer>>>();
   const [pending, setPending] = useState<ReturnType<typeof pendingTransfer>>();
+  const [approvedStep, setApprovedStep] = useState<ApprovedStep>();
+  const [completed, setCompleted] = useState<CompletedTransfer>();
   const [status, setStatus] = useState({ busy: false, error: "" });
   const { to, text, giftEnabled, giftText } = draft;
   const { busy, error } = status;
@@ -278,63 +291,38 @@ function Payment({
   async function verify(supplied?: string) {
     const result = await verifyTransfer(config, from, supplied);
     setPending(undefined);
-
-    if (result.status === "reverted") {
-      notify(
-        result.step === "send" && (result.order.nativeGift ?? 0n) > 0n
-          ? "Transfer reverted. No Compute or HYPE moved. You can remove the HYPE gift and review again."
-          : "Transfer reverted. No payment was made.",
-        "attention",
-        result.hash,
-      );
-      return;
-    }
-    if (result.step === "approve" || result.step === "revoke") {
-      const pendingFinality = result.finalized === false;
-      notify(
-        result.step === "approve"
-          ? pendingFinality
-            ? "Compute approval included on Elysium (awaiting finality). Review again to sign the payment and HYPE gift."
-            : "Compute approval confirmed. Review again to sign the payment and HYPE gift."
-          : pendingFinality
-            ? "Previous Compute approval cleared on Elysium (awaiting finality). Review again to continue."
-            : "Previous Compute approval cleared. Review again to continue.",
-        "success",
-        result.hash,
-      );
-      return;
-    }
-    const { order } = result;
-    const giftSuffix =
-      order.nativeGift && order.nativeGift > 0n
-        ? " + " + display(order.nativeGift) + " HYPE"
-        : "";
-    notify(
-      display(order.value, decimals[order.currency]) +
-        " " +
-        order.currency +
-        giftSuffix +
-        (result.finalized === false
-          ? " included on Elysium (awaiting finality)."
-          : " sent."),
-      "success",
-      result.hash,
+    const outcome = describeTransferOutcome(
+      result,
+      `Review ${currency} transfer`,
     );
+    if (outcome.kind === "reverted") {
+      notify(outcome.message, "attention", outcome.hash);
+      return;
+    }
+    if (outcome.kind === "step") {
+      setApprovedStep({ step: outcome.step, hash: outcome.hash });
+      notify(outcome.message, "success", outcome.hash);
+      return;
+    }
+    setApprovedStep(undefined);
+    notify(outcome.message, "success", outcome.completed.hash);
     if (emailPayment) {
+      const { order } = result;
       if (
         order.currency === currency &&
-        order.to === destination &&
+        destination &&
+        isAddressEqual(order.to, destination) &&
         format(order.value) === initial &&
-        order.from === from
+        isAddressEqual(order.from, from)
       )
         await emailPayment.verified(
-          result.hash,
-          order.nativeGift && order.nativeGift > 0n
-            ? display(order.nativeGift)
-            : undefined,
+          outcome.completed.hash,
+          outcome.completed.giftText,
+          outcome.completed.finalized,
         );
       return;
     }
+    setCompleted(outcome.completed);
     setDraft({
       to: destination ?? "",
       text: "",
@@ -365,7 +353,7 @@ function Payment({
   }
   return (
     <div className="payrollForm">
-      {balance !== undefined && (
+      {balance !== undefined && !completed && (
         <p>
           Available · {format(balance)} {currency}
         </p>
@@ -375,6 +363,15 @@ function Payment({
           pending={pending}
           busy={busy}
           onVerify={(hash) => void run(() => verify(hash))}
+        />
+      ) : completed ? (
+        <TransferSuccess
+          completed={completed}
+          busy={busy}
+          onSendAgain={() => {
+            setCompleted(undefined);
+            setStatus({ busy: false, error: "" });
+          }}
         />
       ) : (
         <form
@@ -400,6 +397,12 @@ function Payment({
             });
           }}
         >
+          {approvedStep && (
+            <StepApprovedNotice
+              approved={approvedStep}
+              buttonLabel={`Review ${currency} transfer`}
+            />
+          )}
           <label>
             Receiving wallet
             <input
@@ -414,6 +417,7 @@ function Payment({
               onChange={(e) => {
                 setDraft((d) => ({ ...d, to: e.target.value }));
                 setReview(undefined);
+                setApprovedStep(undefined);
               }}
             />
           </label>
@@ -428,6 +432,7 @@ function Payment({
               onChange={(e) => {
                 setDraft((d) => ({ ...d, text: e.target.value }));
                 setReview(undefined);
+                setApprovedStep(undefined);
               }}
             />
           </label>

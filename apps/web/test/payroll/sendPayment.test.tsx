@@ -164,6 +164,11 @@ it("sends directly to a wallet without creating a team and shows estimated HYPE 
   await waitFor(() => expect(submitTransfer).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(verifyTransfer).toHaveBeenCalledTimes(1));
   expect(await screen.findByText("0.05 Compute sent.")).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: "Transfer successful" }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  expect(await screen.findByLabelText("Email or wallet address")).toBeTruthy();
 });
 
 it("explains Privy requirement for email sends on a regular wallet while keeping wallet path", async () => {
@@ -507,4 +512,207 @@ it("lets a connected browser wallet prepare and send an email payment without pr
       hash: txHash,
     }),
   );
+  expect(
+    await screen.findByRole("heading", { name: "Transfer successful" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/Notification email sent to friend@example\.com/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  expect(await screen.findByLabelText("Email or wallet address")).toBeTruthy();
+});
+
+it("shows Step 1 complete for direct Compute + HYPE gift, then Transfer successful after Step 2", async () => {
+  const approveHash = ("0x" + "22".repeat(32)) as `0x${string}`;
+  const order = {
+    currency: "Compute" as const,
+    from: config.payer,
+    to: config.recipient,
+    value: 50_000_000_000_000_000n,
+    nativeGift: 100_000_000_000_000n,
+  };
+  vi.mocked(reviewTransfer)
+    .mockResolvedValueOnce({
+      order,
+      step: "approve",
+      allowance: 0n,
+      gas: 46_000n,
+      gasPrice: 1_000_000_000n,
+      estimatedFee: 46_000_000_000_000n,
+      nativeBalance: 1_000_000_000_000_000_000n,
+      nonce: 1,
+      block: "10",
+      anchor: config.deploymentBlockHash,
+    })
+    .mockResolvedValueOnce({
+      order,
+      step: "send",
+      allowance: order.value,
+      gas: 80_000n,
+      gasPrice: 1_000_000_000n,
+      estimatedFee: 80_000_000_000_000n,
+      nativeBalance: 1_000_000_000_000_000_000n,
+      nonce: 2,
+      block: "11",
+      anchor: config.deploymentBlockHash,
+    });
+  vi.mocked(submitTransfer)
+    .mockResolvedValueOnce(approveHash)
+    .mockResolvedValueOnce(txHash);
+  vi.mocked(verifyTransfer)
+    .mockResolvedValueOnce({
+      order,
+      step: "approve",
+      hash: approveHash,
+      status: "success",
+      finalized: false,
+    })
+    .mockResolvedValueOnce({
+      order,
+      step: "send",
+      hash: txHash,
+      status: "success",
+      finalized: true,
+    });
+
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: walletAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={walletAccount}
+          connect={vi.fn()}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+
+  fireEvent.change(await screen.findByLabelText("Email or wallet address"), {
+    target: { value: config.recipient },
+  });
+  fireEvent.change(screen.getByLabelText("Amount (Compute)"), {
+    target: { value: "0.05" },
+  });
+  fireEvent.click(screen.getByLabelText(/Include gas/));
+  fireEvent.change(screen.getByLabelText("Extra HYPE for recipient"), {
+    target: { value: "0.0001" },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: /Review payment/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Approve 0.05 Compute" }),
+  );
+  expect(
+    await screen.findByText("Step 1 of 2 complete: Compute approved."),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: /Review payment/ }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Confirm transfer & HYPE gift",
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Transfer successful" }),
+  ).toBeTruthy();
+  expect(screen.getByText("0.05 Compute + 0.0001 HYPE")).toBeTruthy();
+});
+
+it("still shows Transfer successful when email confirmation awaits finality and retries without paying again", async () => {
+  const prepared = {
+    id: "pay-finality-1",
+    email: "waiting@example.com",
+    shares: "0.05",
+    payer: config.payer,
+    recipient: config.recipient,
+    hash: null,
+    mail: null,
+    created: 1_700_000_000_000,
+  };
+  vi.mocked(verifyTransfer).mockResolvedValue({
+    order: {
+      currency: "Compute",
+      from: config.payer,
+      to: config.recipient,
+      value: 50_000_000_000_000_000n,
+    },
+    step: "send",
+    hash: txHash,
+    status: "success",
+    finalized: false,
+  });
+  let confirmAttempts = 0;
+  const request = vi.fn(async (action: string) => {
+    if (action === "list")
+      return {
+        sent: [],
+        received: [],
+        payments: [],
+        live: true,
+        canInvite: true,
+      };
+    if (action === "preparePayment") return prepared;
+    if (action === "confirmPayment") {
+      confirmAttempts += 1;
+      if (confirmAttempts === 1) {
+        throw new TeamFailure(
+          "Your transfer is included on Elysium and waiting for finality before sending the email.",
+        );
+      }
+      return { ...prepared, hash: txHash, mail: "Submitted" };
+    }
+    throw Error("unexpected action " + action);
+  });
+  vi.mocked(teamApi).mockReturnValue({
+    request: request as ReturnType<typeof teamApi>["request"],
+    invite: vi.fn(),
+  });
+
+  render(
+    <TransactionNotices>
+      <WalletContext.Provider
+        value={{ account: privyAccount, setAccount: vi.fn() }}
+      >
+        <SendPayment
+          config={fixedConfig}
+          account={privyAccount}
+          connect={vi.fn()}
+        />
+      </WalletContext.Provider>
+    </TransactionNotices>,
+  );
+
+  await waitFor(() => expect(request).toHaveBeenCalledWith("list"));
+  fireEvent.change(screen.getByLabelText("Email or wallet address"), {
+    target: { value: "waiting@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText("Amount (Compute)"), {
+    target: { value: "0.05" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Review Compute transfer" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Confirm transfer" }),
+  );
+
+  expect(
+    await screen.findByRole("heading", { name: "Transfer successful" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Included on Elysium (awaiting finality)."),
+  ).toBeTruthy();
+  const retryButton = screen.getByRole("button", {
+    name: "Check & send notification email",
+  });
+  fireEvent.click(retryButton);
+
+  expect(
+    await screen.findByText(/Notification email sent to waiting@example\.com/),
+  ).toBeTruthy();
+  expect(submitTransfer).toHaveBeenCalledTimes(1);
+  expect(confirmAttempts).toBe(2);
 });
