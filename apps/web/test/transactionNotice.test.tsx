@@ -102,13 +102,10 @@ describe("Transaction notifications", () => {
         .getAttribute("href"),
     ).toBe("#/transaction/" + hash);
     expect(
-      screen.getByRole("button", { name: "Copy transaction hash" }).title,
-    ).toBe(hash);
-    fireEvent.click(screen.getByText("Decline"));
-    expect(screen.queryByRole("link")).toBeNull();
-    expect(
       screen.queryByRole("button", { name: "Copy transaction hash" }),
     ).toBeNull();
+    fireEvent.click(screen.getByText("Decline"));
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
 afterEach(cleanup);
@@ -291,5 +288,9 @@ it("links transaction hashes directly to the Elysium explorer on mainnet", async
     "https://elysium.kinetiq.xyz/tx/" + hash,
   );
   expect(toastExplorer.getAttribute("target")).toBe("_blank");
+  expect(screen.queryByRole("link", { name: "View transaction" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Copy transaction hash" }),
+  ).toBeNull();
   vi.unstubAllEnvs();
 });

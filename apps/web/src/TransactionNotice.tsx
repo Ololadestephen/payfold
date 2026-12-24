@@ -1,6 +1,6 @@
 import type { Hex } from "viem";
 import { MAINNET } from "./network/release";
-import { CopyValue, explorerTxUrl, short } from "./ui";
+import { explorerTxUrl, short } from "./ui";
 import {
   createContext,
   useCallback,
@@ -74,7 +74,7 @@ export function TransactionNotices({ children }: { children: ReactNode }) {
             </strong>
             {notice.hash && (
               <div className="txLinks">
-                {MAINNET && (
+                {MAINNET ? (
                   <a
                     href={explorerTxUrl(notice.hash)}
                     target="_blank"
@@ -84,19 +84,15 @@ export function TransactionNotices({ children }: { children: ReactNode }) {
                     {short(notice.hash)}
                     <ExternalLink size={14} aria-hidden />
                   </a>
+                ) : (
+                  <a
+                    href={"#/transaction/" + notice.hash}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    View transaction
+                  </a>
                 )}
-                <a
-                  href={"#/transaction/" + notice.hash}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View transaction
-                </a>
-                <CopyValue
-                  iconOnly={MAINNET}
-                  label="transaction hash"
-                  value={notice.hash}
-                />
               </div>
             )}
           </div>
