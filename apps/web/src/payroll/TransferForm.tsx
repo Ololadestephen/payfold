@@ -8,7 +8,7 @@ import { useTransactionNotice } from "../TransactionNotice";
 import { usePortfolioWallet } from "../contributor/portfolio/WalletContext";
 import { explain } from "../network/errors";
 import type { Config } from "../network/local";
-import { Modal } from "../ui";
+import { Modal, TxHash } from "../ui";
 import { GasGiftOption } from "./GasGiftOption";
 import {
   isLowNativeBalance,
@@ -151,7 +151,9 @@ export function PendingTransferBox({
         Check the previous {pending.order.currency} transfer to{" "}
         {pending.order.to} before sending again.
       </p>
-      {!pending.hash && (
+      {pending.hash ? (
+        <TxHash full hash={pending.hash} label="pending transfer hash" />
+      ) : (
         <label>
           Transaction hash from your wallet
           <input required name="hash" />
@@ -288,10 +290,15 @@ function Payment({
       return;
     }
     if (result.step === "approve" || result.step === "revoke") {
+      const pendingFinality = result.finalized === false;
       notify(
         result.step === "approve"
-          ? "Compute approval confirmed. Review again to sign the payment and HYPE gift."
-          : "Previous Compute approval cleared. Review again to continue.",
+          ? pendingFinality
+            ? "Compute approval included on Elysium (awaiting finality). Review again to sign the payment and HYPE gift."
+            : "Compute approval confirmed. Review again to sign the payment and HYPE gift."
+          : pendingFinality
+            ? "Previous Compute approval cleared on Elysium (awaiting finality). Review again to continue."
+            : "Previous Compute approval cleared. Review again to continue.",
         "success",
         result.hash,
       );
@@ -307,7 +314,9 @@ function Payment({
         " " +
         order.currency +
         giftSuffix +
-        " sent.",
+        (result.finalized === false
+          ? " included on Elysium (awaiting finality)."
+          : " sent."),
       "success",
       result.hash,
     );
@@ -346,6 +355,11 @@ function Payment({
         );
       }
       const tx = await submitTransfer(config, account, checked);
+      notify(
+        "Transaction signed. Waiting for Elysium confirmation…",
+        "success",
+        tx,
+      );
       await verify(tx);
     });
   }

@@ -166,13 +166,20 @@ export function useTransactions(config: Config, account?: Address) {
     setBusy(true);
     setMessage("");
     try {
-      await submitFromTab(config, signer, action, location.hash, (attempt) =>
-        setNotice({ scope, attempt }),
-      );
+      await submitFromTab(config, signer, action, location.hash, (attempt) => {
+        setNotice({ scope, attempt });
+        if (attempt.hash)
+          notify(
+            "Transaction signed. Waiting for Elysium confirmation…",
+            "success",
+            attempt.hash,
+          );
+      });
     } catch (error) {
+      const message = explain(error);
       setNotice(undefined);
-      if (action.kind === "batch") notify(explain(error), "attention");
-      else setMessage(explain(error));
+      notify(message, "attention");
+      if (action.kind !== "batch") setMessage(message);
       refresh();
     } finally {
       lock.current = false;

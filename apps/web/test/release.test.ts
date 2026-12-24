@@ -20,13 +20,78 @@ it("rejects missing or malformed release fees", () => {
   vi.stubEnv("VITE_PAYFOLD_MAX_FEE_WEI", "200");
   expect(feeLimits()).toEqual({ price: 1n, fee: 200n });
 });
-it("allows for slow Elysium finality without replacement scans", async () => {
+it("polls Elysium receipts for dual-RPC inclusion without replacement scans", async () => {
   vi.stubEnv("MODE", "mainnet");
   vi.resetModules();
   const { receiptWait } = await import("../src/network/release");
   expect(receiptWait(400)).toEqual({
-    timeout: 1200000,
-    pollingInterval: 10000,
+    timeout: 120000,
+    pollingInterval: 2500,
     checkReplacement: false,
   });
+});
+
+it("confirms dual-RPC inclusion before L1 finality and distinguishes finalized blocks", async () => {
+  const blockHash = ("0x" + "ab".repeat(32)) as `0x${string}`;
+  const finalizedHash = ("0x" + "cd".repeat(32)) as `0x${string}`;
+  let finalizedNum = "0x10";
+  let mismatchSecond = false;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "[]"));
+    const items = Array.isArray(body) ? body : [body];
+    const isSecond = String(url).includes("kinetiq");
+    const out = items.map(
+      ({ id, method, params }: { id: number; method: string; params: string[] }) => {
+        if (method === "eth_chainId")
+          return { id, jsonrpc: "2.0", result: "0x1863d" };
+        if (method === "eth_getBlockByNumber") {
+          const tag = params[0];
+          if (tag === "latest")
+            return {
+              id,
+              jsonrpc: "2.0",
+              result: { number: "0x20", hash: blockHash },
+            };
+          if (tag === "finalized")
+            return {
+              id,
+              jsonrpc: "2.0",
+              result: { number: finalizedNum, hash: finalizedHash },
+            };
+          return {
+            id,
+            jsonrpc: "2.0",
+            result: {
+              number: "0x20",
+              hash:
+                mismatchSecond && isSecond
+                  ? ("0x" + "ff".repeat(32))
+                  : blockHash,
+            },
+          };
+        }
+        throw Error("Unexpected method: " + method);
+      },
+    );
+    return Response.json(Array.isArray(body) ? out : out[0]);
+  });
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("MODE", "mainnet");
+  vi.resetModules();
+  const { confirmPublicInclusion } = await import("../src/network/release");
+
+  expect(await confirmPublicInclusion(0x20n, blockHash)).toEqual({
+    finalized: false,
+  });
+
+  finalizedNum = "0x25";
+  expect(await confirmPublicInclusion(0x20n, blockHash)).toEqual({
+    finalized: true,
+  });
+
+  mismatchSecond = true;
+  await expect(confirmPublicInclusion(0x20n, blockHash)).rejects.toThrow(
+    "Waiting for both networks",
+  );
+  vi.unstubAllGlobals();
 });

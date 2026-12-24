@@ -35,7 +35,7 @@ import { useTransactions } from "../settlement/session";
 import type { Account } from "../account";
 import { WalletPicker } from "./wallet";
 import { InvoiceCard } from "../invoice/card";
-import { CopyValue, short } from "../ui";
+import { TxHash, short } from "../ui";
 import { Editor } from "../invoice/editor";
 
 function Workspace({ config, hash }: { config: Config; hash: string }) {
@@ -202,9 +202,9 @@ function Workspace({ config, hash }: { config: Config; hash: string }) {
                 <a href={session.recoveredInvoice}>Open recovered invoice</a>
               )}
               {attempt?.hash && (
-                <CopyValue
+                <TxHash
                   full
-                  value={attempt.hash}
+                  hash={attempt.hash}
                   label="pending transaction hash"
                 />
               )}

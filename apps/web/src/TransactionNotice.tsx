@@ -1,5 +1,6 @@
 import type { Hex } from "viem";
-import { CopyValue } from "./ui";
+import { MAINNET } from "./network/release";
+import { CopyValue, explorerTxUrl, short } from "./ui";
 import {
   createContext,
   useCallback,
@@ -9,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CircleCheck, CircleAlert, X } from "lucide-react";
+import { CircleCheck, CircleAlert, ExternalLink, X } from "lucide-react";
 import "./styles/transactionNotice.css";
 
 type Tone = "success" | "attention";
@@ -21,20 +22,26 @@ const lifetimeMs = 5000;
 
 export function TransactionNotices({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Notice>();
-  const notify = useCallback<Notify>(
-    (message, tone = "success", hash) => setNotice({ message, tone, hash }),
-    [],
-  );
+  const [paused, setPaused] = useState(false);
+  const notify = useCallback<Notify>((message, tone = "success", hash) => {
+    setPaused(false);
+    setNotice({ message, tone, hash });
+  }, []);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!notice) return;
-    // A manual popover can appear above the purchase dialog without taking focus.
+    // A manual popover can appear above dialogs without taking focus.
     const element = panel.current;
-    if (element?.showPopover && !element.matches(":popover-open"))
-      element.showPopover();
+    try {
+      if (element?.showPopover && !element.matches(":popover-open"))
+        element.showPopover();
+    } catch {
+      // Fall back to fixed positioning if the popover API rejects the call.
+    }
+    if (paused) return;
     const timer = window.setTimeout(() => setNotice(undefined), lifetimeMs);
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [notice, paused]);
   return (
     <Notifications.Provider value={notify}>
       {children}
@@ -48,6 +55,13 @@ export function TransactionNotices({ children }: { children: ReactNode }) {
               : undefined
           }
           data-tone={notice.tone}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+              setPaused(false);
+          }}
         >
           {notice.tone === "success" ? (
             <CircleCheck aria-hidden />
@@ -60,6 +74,17 @@ export function TransactionNotices({ children }: { children: ReactNode }) {
             </strong>
             {notice.hash && (
               <div className="txLinks">
+                {MAINNET && (
+                  <a
+                    href={explorerTxUrl(notice.hash)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={"View " + notice.hash + " on Elysium explorer"}
+                  >
+                    {short(notice.hash)}
+                    <ExternalLink size={14} aria-hidden />
+                  </a>
+                )}
                 <a
                   href={"#/transaction/" + notice.hash}
                   target="_blank"

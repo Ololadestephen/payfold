@@ -7,7 +7,7 @@ import { usePortfolioWallet } from "../contributor/portfolio/WalletContext";
 import { WalletPicker } from "../dashboard/wallet";
 import { explain } from "../network/errors";
 import type { Config } from "../network/local";
-import { CopyValue, Modal } from "../ui";
+import { CopyValue, Modal, TxHash } from "../ui";
 import { quotePurchase, type PurchaseQuote } from "./purchase";
 import {
   pendingPurchase,
@@ -110,6 +110,12 @@ function PurchaseForm({
       const saved = pendingPurchase(config, buyer);
       setTransaction({ pending: saved });
       if (!saved) throw Error("Check wallet history before trying again.");
+      if (saved.hash && !pending)
+        notify(
+          "Transaction signed. Waiting for Elysium confirmation…",
+          "success",
+          saved.hash,
+        );
       if (!saved.hash && !hash) return;
       const result = await verifyPurchase(config, buyer, hash);
       setTransaction({});
@@ -124,8 +130,10 @@ function PurchaseForm({
       );
       onPurchased();
     } catch (e) {
+      const message = explain(e);
       setQuote(undefined);
-      setError(explain(e));
+      setError(message);
+      notify(message, "attention");
     } finally {
       setBusy(false);
     }
@@ -143,10 +151,10 @@ function PurchaseForm({
           in gas at block {receipt.block.toLocaleString("en-US")}. No invoices
           were paid.
         </small>
-        <CopyValue
+        <TxHash
           full
           label="purchase transaction hash"
-          value={receipt.hash}
+          hash={receipt.hash}
         />
       </>
     );
@@ -158,10 +166,10 @@ function PurchaseForm({
           again.
         </p>
         {pending.hash ? (
-          <CopyValue
+          <TxHash
             full
             label="purchase transaction hash"
-            value={pending.hash}
+            hash={pending.hash}
           />
         ) : (
           <label>

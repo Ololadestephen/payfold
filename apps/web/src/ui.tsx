@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Copy, Link2, X, ChevronDown, Box } from "lucide-react";
+import { Copy, ExternalLink, Link2, X, ChevronDown, Box } from "lucide-react";
 import endpoints from "./network/montra-endpoints.json";
 import { assets, compute, type Config } from "./network/protocol";
 import { NETWORK_NAME, SANDBOX } from "./network/local";
@@ -22,6 +22,35 @@ export function SandboxBanner() {
 
 export function short(text: string) {
   return text.slice(0, 6) + "…" + text.slice(-4);
+}
+export function explorerTxUrl(hash: string) {
+  return endpoints.explorer + "/tx/" + hash;
+}
+export function TxHash({
+  hash,
+  label = "transaction hash",
+  full = false,
+}: {
+  hash: string;
+  label?: string;
+  full?: boolean;
+}) {
+  if (!MAINNET) return <CopyValue full={full} value={hash} label={label} />;
+  return (
+    <span className="txHashControl">
+      <a
+        className="textLink txHashLink"
+        href={explorerTxUrl(hash)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={"View " + hash + " on Elysium explorer"}
+      >
+        {full ? hash : short(hash)}
+        <ExternalLink size={14} aria-hidden />
+      </a>
+      <CopyValue value={hash} label={label} />
+    </span>
+  );
 }
 const MILLISECONDS_PER_SECOND = 1_000;
 

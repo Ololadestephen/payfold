@@ -81,6 +81,19 @@ describe("Transaction notifications", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("pauses auto-dismiss while hovered so links remain clickable", () => {
+    fireEvent.click(screen.getByText("Borrow"));
+    const panel = screen.getByRole("status").closest(".txNotice")!;
+    fireEvent.mouseEnter(panel);
+    tick(10000);
+    expect(screen.getByRole("status").textContent).toBe("Loan confirmed");
+    fireEvent.mouseLeave(panel);
+    tick(4999);
+    expect(screen.getByRole("status").textContent).toBe("Loan confirmed");
+    tick(1);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("links to the local receipt and clears the previous hash on a decline", () => {
     fireEvent.click(screen.getByText("Borrow"));
     expect(
@@ -228,4 +241,51 @@ it("renders dedicated transaction details for held repayment, held withdrawal an
   ).toBeTruthy();
   expect(screen.getByText(/No funds transferred/)).toBeTruthy();
   vi.restoreAllMocks();
+});
+
+it("links transaction hashes directly to the Elysium explorer on mainnet", async () => {
+  vi.stubEnv("MODE", "mainnet");
+  vi.resetModules();
+  const { TransactionNotices: MainnetNotices, useTransactionNotice: useNotice } =
+    await import("../src/TransactionNotice");
+  const { TxHash } = await import("../src/ui");
+  function MainnetTrigger() {
+    const notify = useNotice();
+    return (
+      <>
+        <button
+          onClick={() =>
+            notify(
+              "Transaction signed. Waiting for Elysium confirmation…",
+              "success",
+              hash as `0x${string}`,
+            )
+          }
+        >
+          Send
+        </button>
+        <TxHash full hash={hash} label="pending transfer hash" />
+      </>
+    );
+  }
+  render(
+    <MainnetNotices>
+      <MainnetTrigger />
+    </MainnetNotices>,
+  );
+  const inlineExplorer = screen.getByRole("link", { name: hash });
+  expect(inlineExplorer.getAttribute("href")).toBe(
+    "https://elysium.kinetiq.xyz/tx/" + hash,
+  );
+  expect(inlineExplorer.getAttribute("target")).toBe("_blank");
+
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const toastExplorer = screen.getByRole("link", {
+    name: hash.slice(0, 6) + "…" + hash.slice(-4),
+  });
+  expect(toastExplorer.getAttribute("href")).toBe(
+    "https://elysium.kinetiq.xyz/tx/" + hash,
+  );
+  expect(toastExplorer.getAttribute("target")).toBe("_blank");
+  vi.unstubAllEnvs();
 });

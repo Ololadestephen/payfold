@@ -1,4 +1,4 @@
-import { MAINNET } from "./network/release";
+import { MAINNET, confirmPublicInclusion } from "./network/release";
 import {
   directPaymentEvent,
   fixedEvent,
@@ -22,18 +22,21 @@ import {
 } from "./network/local";
 import { compute, usdc } from "./lending/market";
 import { lendingCall } from "./lending/history";
-import { CopyValue, date } from "./ui";
+import { CopyValue, TxHash, date, explorerTxUrl } from "./ui";
 import { display } from "./amounts";
 
 async function readReceipt(hash: string) {
   requireCheck(isHash(hash), "Invalid transaction hash.");
   const config = await loadConfig();
   const receipt = await client.getTransactionReceipt({ hash });
-  const [block] = await Promise.all([
+  const [block, inclusion] = await Promise.all([
     client.getBlock({
       blockNumber: receipt.blockNumber,
       includeTransactions: true,
     }),
+    MAINNET
+      ? confirmPublicInclusion(receipt.blockNumber, receipt.blockHash)
+      : Promise.resolve({ finalized: true }),
     checkLocalChain(config, receipt.blockNumber),
     checkLocalDeployment(config, receipt.blockNumber),
   ]);
@@ -52,6 +55,7 @@ async function readReceipt(hash: string) {
     fixed ?? direct ?? lendingCall(tx, config.lendingOracle, config.address);
   return {
     receipt,
+    finalized: inclusion.finalized,
     fixed,
     operation,
     direct,
@@ -119,11 +123,11 @@ export default function ReceiptPage({ hash }: { hash: string }) {
       {MAINNET && isHash(hash) && (
         <a
           className="textLink"
-          href={"https://elysium.kinetiq.xyz/tx/" + hash}
+          href={explorerTxUrl(hash)}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
         >
-          View on explorer
+          View on Elysium explorer
         </a>
       )}
       {failed ? (
@@ -134,8 +138,12 @@ export default function ReceiptPage({ hash }: { hash: string }) {
       ) : receipt ? (
         <>
           <strong>
-            {receipt.status === "success" ? "Confirmed" : "Reverted"} · Block{" "}
-            {receipt.blockNumber.toLocaleString("en-US")}
+            {receipt.status === "reverted"
+              ? "Reverted"
+              : details.finalized
+                ? "Confirmed"
+                : "Included on Elysium (awaiting finality)"}{" "}
+            · Block {receipt.blockNumber.toLocaleString("en-US")}
           </strong>
           <p>
             {details.operation && details.operation.action + " · "}
@@ -195,9 +203,9 @@ export default function ReceiptPage({ hash }: { hash: string }) {
           ))}
           <div className="receiptHash">
             <p>Transaction hash</p>
-            <CopyValue
+            <TxHash
               full
-              value={receipt.transactionHash}
+              hash={receipt.transactionHash}
               label="transaction hash"
             />
             <p>Sender</p>

@@ -56,6 +56,7 @@ it("requires only one wallet transfer and records its hash automatically", async
     step: "send",
     hash,
     status: "success",
+    finalized: true,
   });
   const paid = { ...draft, hash, mail: "Submitted" };
   const actions: string[] = [];

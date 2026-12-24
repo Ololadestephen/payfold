@@ -7,7 +7,7 @@ import type { Account } from "../../account";
 import { display } from "../../amounts";
 import { client, loadConfig, type Config } from "../../network/local";
 import { assets } from "../../network/montra";
-import { CopyValue, Delivery, Modal } from "../../ui";
+import { CopyValue, Delivery, Modal, TxHash } from "../../ui";
 import { WalletPicker } from "../../dashboard/wallet";
 import type { PortfolioSnapshot } from "./readPortfolio";
 import { verifyRedemption, type RedemptionTerms } from "./redemption";
@@ -142,6 +142,12 @@ export function RedemptionAction({
         throw Error("Portfolio block changed. Review a fresh estimate.");
       await submitRedemption(config, account, terms);
       const saved = readRedemption(config, terms.holder);
+      if (saved?.hash)
+        notify(
+          "Transaction signed. Waiting for Elysium confirmation…",
+          "success",
+          saved.hash,
+        );
       if (saved) await reconcile(config, saved);
     });
   }
@@ -186,9 +192,9 @@ export function RedemptionAction({
           </p>
           {attempt.hash && config && (
             <>
-              <CopyValue
+              <TxHash
                 full
-                value={attempt.hash}
+                hash={attempt.hash}
                 label="redemption transaction hash"
               />
               <button
@@ -236,9 +242,9 @@ export function RedemptionAction({
       {receipt && (
         <div className="proof">
           <strong>Redemption verified</strong>
-          <CopyValue
+          <TxHash
             full
-            value={receipt.request.hash}
+            hash={receipt.request.hash}
             label="redemption transaction hash"
           />
           <Delivery

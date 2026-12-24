@@ -9,9 +9,16 @@ import {
 import { readTransport } from "./readTransport";
 import endpoints from "./montra-endpoints.json";
 export const MAINNET = import.meta.env.MODE === "mainnet";
+const ELYSIUM_CHAIN_ID = 99901;
+const MAINNET_RECEIPT_TIMEOUT_MS = 120000;
+const MAINNET_RECEIPT_POLL_MS = 2500;
 export function receiptWait(interval?: number) {
   return MAINNET
-    ? { timeout: 1200000, pollingInterval: 10000, checkReplacement: false }
+    ? {
+        timeout: MAINNET_RECEIPT_TIMEOUT_MS,
+        pollingInterval: MAINNET_RECEIPT_POLL_MS,
+        checkReplacement: false,
+      }
     : interval
       ? { pollingInterval: interval }
       : {};
@@ -22,6 +29,42 @@ const readers = [endpoints.marketRpc, endpoints.secondaryRpc].map((url) =>
     cacheTime: 0,
   }),
 );
+type BlockRef = { number: bigint | null; hash: Hex | null } | null;
+function coversBlock(head: BlockRef, number: bigint, hash: Hex) {
+  return (
+    head !== null &&
+    head.number !== null &&
+    !!head.hash &&
+    head.hash !== zeroHash &&
+    head.number >= number &&
+    (head.number !== number || head.hash === hash)
+  );
+}
+export async function confirmPublicInclusion(number: bigint, hash: Hex) {
+  if (number <= 0n || !isHash(hash) || hash === zeroHash)
+    throw Error("Invalid block reference.");
+  const statuses = await Promise.all(
+    readers.map(async (reader) => {
+      const [chain, latest, finalized, block] = await Promise.all([
+        reader.getChainId(),
+        reader.getBlock({ blockTag: "latest" }),
+        reader.getBlock({ blockTag: "finalized" }).catch(() => null),
+        reader.getBlock({ blockNumber: number }),
+      ]);
+      const valid =
+        chain === ELYSIUM_CHAIN_ID &&
+        block.number === number &&
+        block.hash === hash &&
+        coversBlock(latest, number, hash);
+      if (!valid)
+        throw Error(
+          "Waiting for both networks to confirm the same Elysium block.",
+        );
+      return coversBlock(finalized, number, hash);
+    }),
+  );
+  return { finalized: statuses.every(Boolean) };
+}
 export async function confirmPublicBlock(number: bigint, hash: Hex) {
   if (number <= 0n || !isHash(hash) || hash === zeroHash)
     throw Error("Invalid block reference.");
@@ -32,15 +75,12 @@ export async function confirmPublicBlock(number: bigint, hash: Hex) {
         reader.getBlock({ blockTag: "finalized" }),
         reader.getBlock({ blockNumber: number }),
       ]);
-      if (
-        chain !== 99901 ||
-        head.number < number ||
-        block.number !== number ||
-        block.hash !== hash ||
-        !head.hash ||
-        head.hash === zeroHash ||
-        (head.number === number && head.hash !== hash)
-      )
+      const valid =
+        chain === ELYSIUM_CHAIN_ID &&
+        block.number === number &&
+        block.hash === hash &&
+        coversBlock(head, number, hash);
+      if (!valid)
         throw Error(
           "Waiting for both networks to confirm the same Elysium block.",
         );
@@ -75,7 +115,7 @@ export function boundedGas(
 }
 type Tx = { from: Address; to: Address; data: Hex; value?: Hex; chainId?: Hex };
 export async function capTransaction(tx: Tx) {
-  if (tx.chainId !== undefined && Number(tx.chainId) !== 99901)
+  if (tx.chainId !== undefined && Number(tx.chainId) !== ELYSIUM_CHAIN_ID)
     throw Error("Select Elysium.");
   const [chain, gas, price] = await Promise.all([
     readers[0].getChainId(),
@@ -87,11 +127,11 @@ export async function capTransaction(tx: Tx) {
     }),
     readers[0].getGasPrice(),
   ]);
-  if (chain !== 99901) throw Error("Unexpected network.");
+  if (chain !== ELYSIUM_CHAIN_ID) throw Error("Unexpected network.");
   return {
     ...tx,
     ...boundedGas(gas, price, feeLimits()),
-    chainId: numberToHex(99901),
+    chainId: numberToHex(ELYSIUM_CHAIN_ID),
   };
 }
 export function releaseTransport() {
@@ -104,9 +144,9 @@ export function releaseTransport() {
       const response = await underlying.request(input, options);
       if (input.method === "eth_getTransactionReceipt" && response) {
         const receipt = response as { blockNumber: Hex; blockHash: Hex };
-        // Null preserves viem's pending-receipt polling until both RPCs agree.
+        // Null preserves viem's pending-receipt polling until both RPCs agree on inclusion.
         try {
-          await confirmPublicBlock(
+          await confirmPublicInclusion(
             BigInt(receipt.blockNumber),
             receipt.blockHash,
           );

@@ -15,7 +15,7 @@ import {
   type ConversionStep,
 } from "../../network/conversionRoute";
 import { loadConfig, type Config } from "../../network/local";
-import { CopyValue, Modal, date } from "../../ui";
+import { CopyValue, Modal, TxHash, date } from "../../ui";
 import { WalletPicker } from "../../dashboard/wallet";
 import {
   discardQueuedConversion,
@@ -235,7 +235,14 @@ export function ConversionAction({
       try {
         await submitConversion(local, signer, holder, dialog.review);
       } finally {
-        setProgress({ entry: pendingConversion(local, holder) });
+        const pending = pendingConversion(local, holder);
+        setProgress({ entry: pending });
+        if (pending?.hash)
+          notify(
+            "Transaction signed. Waiting for Elysium confirmation…",
+            "success",
+            pending.hash,
+          );
       }
       await reconcile();
     });
@@ -408,9 +415,9 @@ export function ConversionAction({
           )}
           {entry.hash ? (
             <>
-              <CopyValue
+              <TxHash
                 full
-                value={entry.hash}
+                hash={entry.hash}
                 label="conversion transaction hash"
               />
               <button
@@ -461,9 +468,9 @@ export function ConversionAction({
                   display(receipt.delivered, 6) +
                   " USDC"}
           </strong>
-          <CopyValue
+          <TxHash
             full
-            value={receipt.hash}
+            hash={receipt.hash}
             label="verified conversion transaction hash"
           />
         </div>

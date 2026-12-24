@@ -1,6 +1,7 @@
 import {
   MAINNET,
   boundedGas,
+  confirmPublicInclusion,
   feeLimits,
   receiptWait,
 } from "../network/release";
@@ -560,10 +561,13 @@ export async function verifyTransfer(
     ...receiptWait(),
     checkReplacement: false,
   });
-  const [tx, block, start] = await Promise.all([
+  const [tx, block, start, inclusion] = await Promise.all([
     client.getTransaction({ hash }),
     client.getBlock({ blockNumber: receipt.blockNumber }),
     client.getBlock({ blockNumber: BigInt(saved.block) }),
+    MAINNET
+      ? confirmPublicInclusion(receipt.blockNumber, receipt.blockHash)
+      : Promise.resolve({ finalized: true }),
     verifyFork(config, oracle, receipt.blockNumber),
   ]);
   requireCheck(
@@ -590,5 +594,11 @@ export async function verifyTransfer(
   }
   if (pendingTransfer(config, from)?.anchor === saved.anchor)
     localStorage.removeItem(transferKey(config, from));
-  return { order, step, hash, status: receipt.status };
+  return {
+    order,
+    step,
+    hash,
+    status: receipt.status,
+    finalized: inclusion.finalized,
+  };
 }

@@ -60,6 +60,18 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.txHashControl {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.txHashLink {
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
 .txDetails {
   overflow-wrap: anywhere;
   max-width: min(92vw, 660px);

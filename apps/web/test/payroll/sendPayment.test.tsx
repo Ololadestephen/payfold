@@ -101,6 +101,7 @@ beforeEach(() => {
     step: "send",
     hash: txHash,
     status: "success",
+    finalized: true,
   });
 });
 

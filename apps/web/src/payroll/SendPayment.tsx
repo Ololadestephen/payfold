@@ -5,6 +5,7 @@ import {
   type SendDraft,
 } from "./sendDraft";
 import { useEffect, useState, type FormEvent } from "react";
+import { isHash, type Hex } from "viem";
 import { Send } from "lucide-react";
 import type { Account } from "../account";
 import { amount, display } from "../amounts";
@@ -239,10 +240,15 @@ export function SendPayment({ config, account, connect }: Props) {
       return;
     }
     if (result.step === "approve" || result.step === "revoke") {
+      const pendingFinality = result.finalized === false;
       notify(
         result.step === "approve"
-          ? "Compute approval confirmed. Click Review payment to send Compute and HYPE."
-          : "Previous Compute approval cleared. Review again to continue.",
+          ? pendingFinality
+            ? "Compute approval included on Elysium (awaiting finality). Click Review payment to send Compute and HYPE."
+            : "Compute approval confirmed. Click Review payment to send Compute and HYPE."
+          : pendingFinality
+            ? "Previous Compute approval cleared on Elysium (awaiting finality). Review again to continue."
+            : "Previous Compute approval cleared. Review again to continue.",
         "success",
         result.hash,
       );
@@ -258,7 +264,9 @@ export function SendPayment({ config, account, connect }: Props) {
         " " +
         order.currency +
         giftSuffix +
-        " sent.",
+        (result.finalized === false
+          ? " included on Elysium (awaiting finality)."
+          : " sent."),
       "success",
       result.hash,
     );
@@ -290,10 +298,14 @@ export function SendPayment({ config, account, connect }: Props) {
             "Payment confirmed on-chain, but the email notification wasn’t delivered. Share the receipt link below instead of paying again.",
         }));
       }
-    } catch {
-      setError(
-        "Your transfer succeeded, but we couldn’t record or send the email notification. Don’t pay again. Verify the original transaction hash under Recent email payments below.",
-      );
+    } catch (err) {
+      const trimmed = hash.trim();
+      const message =
+        err instanceof TeamFailure
+          ? err.message
+          : "Your transfer succeeded, but we couldn’t record or send the email notification. Don’t pay again. Verify the original transaction hash under Recent email payments below.";
+      setError(message);
+      notify(message, "attention", isHash(trimmed) ? (trimmed as Hex) : undefined);
     } finally {
       setStatus((s) => ({ ...s, busy: false }));
     }
@@ -392,6 +404,11 @@ export function SendPayment({ config, account, connect }: Props) {
     setReview(undefined);
     void run(async () => {
       const tx = await submitTransfer(config, account, checked);
+      notify(
+        "Transaction signed. Waiting for Elysium confirmation…",
+        "success",
+        tx,
+      );
       await verifyDirect(tx);
     });
   }

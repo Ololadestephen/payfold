@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
+import { useTransactionNotice } from "../../../TransactionNotice";
 import { explain } from "../../../network/errors";
 
 export function usePortfolioAction() {
+  const notify = useTransactionNotice();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -15,7 +17,9 @@ export function usePortfolioAction() {
     try {
       await action();
     } catch (failure) {
-      setError(explain(failure));
+      const message = explain(failure);
+      setError(message);
+      notify(message, "attention");
     } finally {
       pending.current = false;
       setBusy(false);
