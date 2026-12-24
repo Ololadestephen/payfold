@@ -92,3 +92,30 @@ it("batches larger concurrent read waves on the Montra Elysium endpoint", async 
   expect(results).toEqual(Array(12).fill(99901));
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it("caps concurrent log reads to 5 per JSON-RPC batch on the Montra Elysium endpoint", async () => {
+  const batchSizes: number[] = [];
+  const fetch = vi.fn(async (_url, init) => {
+    const items = JSON.parse(init.body);
+    batchSizes.push(items.length);
+    return Response.json(
+      items.map(({ id }: { id: number }) => ({
+        id,
+        jsonrpc: "2.0",
+        result: [],
+      })),
+    );
+  });
+  vi.stubGlobal("fetch", fetch);
+  const rpc = createPublicClient({
+    cacheTime: 0,
+    transport: readTransport("https://rpc.montramarkets.xyz"),
+  });
+  await Promise.all(
+    Array.from({ length: 8 }, (_, i) =>
+      rpc.getLogs({ fromBlock: BigInt(i + 1), toBlock: BigInt(i + 1) }),
+    ),
+  );
+  expect(batchSizes.every((size) => size <= 5)).toBe(true);
+  expect(batchSizes.reduce((sum, size) => sum + size, 0)).toBe(8);
+});

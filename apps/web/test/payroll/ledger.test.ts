@@ -112,3 +112,35 @@ it("reads twelve newest ids at a time without losing earlier links", async () =>
     (await invoiceHistory(config, head, config.recipient)).entries,
   ).toHaveLength(13);
 });
+
+it("scans InvoiceCreated by indexed composite in 100k-block ranges and skips cancel/replace scans when no invoices match", async () => {
+  rpc.getContractEvents.mockResolvedValue([]);
+  const farHead = { hash: config.deploymentBlockHash, number: 150000n };
+  const result = await invoiceHistory(config, farHead, config.payer);
+  expect(result).toEqual({ entries: [], incomplete: false });
+  expect(rpc.getContractEvents).toHaveBeenCalledWith(
+    expect.objectContaining({
+      address: config.address,
+      eventName: "InvoiceCreated",
+      args: { composite: compute },
+      fromBlock: 10n,
+      toBlock: 100009n,
+    }),
+  );
+  expect(rpc.getContractEvents).toHaveBeenCalledWith(
+    expect.objectContaining({
+      address: config.address,
+      eventName: "InvoicePaid",
+      args: { payer: config.payer },
+      fromBlock: 100010n,
+      toBlock: 150000n,
+    }),
+  );
+  expect(
+    rpc.getContractEvents.mock.calls.some(
+      ([args]) =>
+        args.eventName === "InvoiceCanceled" ||
+        args.eventName === "InvoiceReplaced",
+    ),
+  ).toBe(false);
+});

@@ -253,8 +253,14 @@ export async function lendingHistory(
     : undefined;
   let current = head.number;
   if (candidates) {
-    for (const number of candidates)
-      entries.push(...(await blockEntries(number, config, wallet)));
+    for (let i = 0; i < candidates.length; i += 4) {
+      const batch = await Promise.all(
+        candidates
+          .slice(i, i + 4)
+          .map((number) => blockEntries(number, config, wallet)),
+      );
+      entries.push(...batch.flat());
+    }
   } else
     while (current >= start) {
       const batch = [];
