@@ -58,8 +58,8 @@ The live app uses real funds. Check the network, recipient, exact approval and m
 Planned work beyond the current Compute mainnet release. The deployed contract remains fixed to Compute; multi-composite settlement and lending updates would follow separate review and deployment.
 
 - **All four Montra composites** — Extend Send, Overview and asset redemption across Compute, Bedrock, Elon and Megacap so teams and recipients can hold or redeem any core Montra basket.
-- **Custom payroll composites** — Let employers create fixed-weight compensation baskets directly through Montra’s Composite Factory (including combinations of existing Montra composites) and distribute one transferable, redeemable token to any email or wallet.
-- **Sponsored gas onboarding** — Pair optional sender-funded HYPE gifts with paymaster-backed first transactions so new email recipients can convert, redeem or borrow without acquiring HYPE first.
+- **Custom payroll composites** — Let employers create compensation baskets with fixed asset quantities directly through Montra’s Composite Factory (including combinations of existing Montra composites) and distribute one transferable, redeemable token to any email or wallet.
+- **Sponsored gas onboarding** — Pair optional sender-funded HYPE gifts with paymaster-backed first transactions where supported so new email recipients can convert, redeem or borrow without acquiring HYPE first.
 - **Generalized settlement and independent audit** — Support any factory-verified Montra composite in invoices, atomic gas gifts and batch payroll, alongside an independent smart-contract audit before expanding liquidity.
 
 ## Run locally
